@@ -1,0 +1,17 @@
+{
+  "name": "字库阅读",
+  "short_name": "字库",
+  "description": "Read Chinese books with your 字库 word highlighting, synced with the Firefox add-on.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#202228",
+  "theme_color": "#202228",
+  "lang": "zh-CN",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

@@ -1,0 +1,27 @@
+// Offline support: keep the app and dictionary on the phone.
+const VERSION = 'ziku-reader-1.0.1-flat';
+const FILES = [
+  './', 'index.html', 'app.css', 'app.js', 'books.js', 'worker.js', 'manifest.webmanifest',
+  'fflate.min.js', 'sync.js', 'segmenter.js', 'zhuyin.js',
+  'seg.tsv', 'cedict.tsv', 'hsk.json',
+  'icon-192.png', 'icon-512.png', 'maskable-512.png'
+];
+
+self.addEventListener('install', (e) => {
+  e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
+});
+
+self.addEventListener('activate', (e) => {
+  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+});
+
+self.addEventListener('fetch', (e) => {
+  const url = new URL(e.request.url);
+  if (e.request.method !== 'GET' || url.origin !== self.location.origin) return; // GitHub sync goes straight to the network
+  e.respondWith(
+    caches.match(e.request, { ignoreSearch: true }).then(hit => hit || fetch(e.request).then(res => {
+      if (res.ok) { const copy = res.clone(); caches.open(VERSION).then(c => c.put(e.request, copy)); }
+      return res;
+    }))
+  );
+});

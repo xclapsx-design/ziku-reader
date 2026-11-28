@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#202228">
+  <title>字库阅读</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <!-- loading -->
+  <div id="loading" class="loading"><div class="logo">字</div><p id="loadingMsg">正在加载词典…</p></div>
+
+  <!-- library -->
+  <section id="library" class="view" hidden>
+    <header class="bar">
+      <h1>字库阅读</h1>
+      <button class="icon" id="openSettings" aria-label="设置">⚙</button>
+    </header>
+    <main class="lib">
+      <div class="statsRow"><span id="libKnown">–</span> 个认识的词 · <span id="libLearning">–</span> 个学习中 · <span id="libSync">未同步</span></div>
+      <label class="importBtn">＋ 导入书（EPUB / TXT）<input type="file" id="importFile" accept=".epub,.txt,application/epub+zip,text/plain" multiple hidden></label>
+      <div id="books"></div>
+      <p class="empty" id="emptyLib">还没有书。点上面的按钮，从手机里选一个 EPUB 或 TXT 文件。</p>
+    </main>
+  </section>
+
+  <!-- reader -->
+  <section id="reader" class="view" hidden>
+    <header class="bar">
+      <button class="icon" id="backToLib" aria-label="书架">‹</button>
+      <div class="rtitle"><div id="chapTitle"></div><div id="bookTitle" class="sub"></div></div>
+      <span class="pct" id="chapPct"></span>
+      <button class="icon" id="openToc" aria-label="目录">☰</button>
+    </header>
+    <main id="content" class="content"></main>
+  </section>
+
+  <!-- settings -->
+  <section id="settings" class="view" hidden>
+    <header class="bar">
+      <button class="icon" id="closeSettings" aria-label="返回">‹</button>
+      <h1>设置</h1>
+    </header>
+    <main class="form">
+      <h2>同步（和 Firefox 字库共用词库）</h2>
+      <p class="hint">在 github.com/settings/tokens 生成一个 classic 令牌，只勾选 gist 权限。电脑上 Firefox 字库设置页和这里粘贴同一个令牌。</p>
+      <input type="password" id="token" placeholder="ghp_…">
+      <div class="btns"><button id="connect">连接</button><button class="sec" id="syncNowBtn">立即同步</button><button class="sec" id="disconnect">断开</button></div>
+      <p class="hint" id="syncMsg"></p>
+
+      <h2>阅读</h2>
+      <label class="row">字号 <input type="range" id="fontSize" min="15" max="30" step="1"> <span id="fontSizeV"></span></label>
+      <label class="row">行距 <input type="range" id="lineHeight" min="1.5" max="2.4" step="0.1"> <span id="lineHeightV"></span></label>
+      <label class="row">主题
+        <select id="theme"><option value="auto">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option><option value="sepia">护眼</option></select>
+      </label>
+
+      <h2>颜色</h2>
+      <label class="row">学习中 <input type="color" id="learningColor"> <input type="range" id="learningOpacity" min="0.1" max="1" step="0.05"> <span id="loV"></span></label>
+      <label class="row">不认识 <input type="color" id="unknownColor"> <input type="range" id="unknownOpacity" min="0.1" max="1" step="0.05"> <span id="uoV"></span></label>
+      <p class="demo">我今天<span class="w s1">尝试</span>了一种新的<span class="w s2">烹饪</span>方法。</p>
+
+      <h2>词库</h2>
+      <label class="row">基础词表
+        <select id="hskSet">
+          <option value="both">HSK 2.0 + 3.0 一到六级</option>
+          <option value="old">只用 HSK 2.0</option>
+          <option value="new">只用 HSK 3.0</option>
+          <option value="none">不预设</option>
+        </select>
+      </label>
+      <label class="row"><input type="checkbox" id="splitKnown"> 词表外的词能拆成认识的词时，当认识的处理</label>
+      <p class="hint">这两项最好和电脑上的设置保持一致。</p>
+
+      <h2>数据</h2>
+      <div class="btns"><button class="sec" id="exportBtn">导出词库备份</button><button class="danger" id="clearBooks">删除所有书</button></div>
+      <p class="hint">书只存在这台手机上，不会上传。词库通过 GitHub 同步。</p>
+    </main>
+  </section>
+
+  <!-- table of contents -->
+  <div id="toc" class="drawer" hidden>
+    <div class="drawerInner"><h2>目录</h2><ol id="tocList"></ol></div>
+  </div>
+
+  <!-- word sheet -->
+  <div id="sheet" class="sheet" hidden>
+    <div class="grab"></div>
+    <div class="sword"><span id="sWord"></span><span id="sKey" class="sub"></span></div>
+    <div id="sPy" class="py"></div>
+    <div id="sZy" class="zy"></div>
+    <div id="sDefs" class="defs"></div>
+    <div id="sCombos" class="combos"></div>
+    <div class="seg">
+      <button data-st="0">认识</button><button data-st="1">学习中</button><button data-st="2">不认识</button>
+    </div>
+    <div class="actions">
+      <button id="sAnki">加到 Anki</button>
+      <button id="sSplit" class="sec">拆开</button>
+      <button id="sMerge" class="sec">和后一个词合并</button>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <script src="fflate.min.js"></script>
+  <script src="sync.js"></script>
+  <script src="books.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

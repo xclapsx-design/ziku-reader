@@ -2,7 +2,8 @@
 @media (prefers-color-scheme: dark) { :root { --bg:#1e1f22; --fg:#ececf0; --mut:#9a9aa3; --line:#3a3b40; --acc:#6f95ff; } }
 body { background:var(--bg); color:var(--fg); font:14px/1.5 system-ui, "PingFang SC", "Noto Sans CJK SC", sans-serif; margin:0; }
 body.popup { width:290px; padding:14px 16px; }
-h1 { font-size:20px; margin:0 0 10px; }
+h1 { font-size:20px; margin:0 0 2px; }
+.ver { color:var(--mut); font-size:12px; margin:0 0 10px; }
 h2 { font-size:16px; margin:28px 0 8px; padding-top:18px; border-top:1px solid var(--line); }
 .stats { display:flex; gap:10px; margin-bottom:10px; }
 .stats div { flex:1; border:1px solid var(--line); border-radius:8px; padding:8px; text-align:center; }

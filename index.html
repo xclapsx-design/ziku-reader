@@ -88,20 +88,23 @@
   </div>
 
   <!-- word sheet -->
-  <div id="sheet" class="sheet" hidden>
-    <div class="grab"></div>
-    <div class="sword"><span id="sWord"></span><span id="sKey" class="sub"></span></div>
-    <div id="sPy" class="py"></div>
-    <div id="sZy" class="zy"></div>
-    <div id="sDefs" class="defs"></div>
-    <div id="sCombos" class="combos"></div>
+  <!-- word bubble: small by default, 更多 opens the rest -->
+  <div id="sheet" class="bubble" hidden>
+    <div class="sword"><span id="sWord"></span><span id="sKey" class="sub"></span><span id="sPy" class="py"></span></div>
+    <div id="sDef1" class="def1"></div>
     <div class="seg">
-      <button data-st="0">认识</button><button data-st="1">学习中</button><button data-st="2">不认识</button>
+      <button data-st="0">认识</button><button data-st="1">学习中</button><button data-st="2">不认识</button><button id="sMoreBtn" class="more">更多</button>
     </div>
-    <div class="actions">
-      <button id="sAnki">加到 Anki</button>
-      <button id="sSplit" class="sec">拆开</button>
-      <button id="sMerge" class="sec">和后一个词合并</button>
+    <div id="sMore" hidden>
+      <div id="sZy" class="zy"></div>
+      <div id="sDefs" class="defs"></div>
+      <div id="sZh" class="zh"></div>
+      <div id="sCombos" class="combos"></div>
+      <div class="actions">
+        <button id="sAnki">加到 Anki</button>
+        <button id="sSplit" class="sec">拆开</button>
+        <button id="sMerge" class="sec">和后一个词合并</button>
+      </div>
     </div>
   </div>
 

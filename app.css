@@ -66,16 +66,23 @@ button.icon { background: transparent; color: var(--fg); font-size: 24px; paddin
 .drawerInner li { padding: 11px 8px; border-bottom: 1px solid var(--line); }
 .drawerInner li.cur { color: var(--acc); font-weight: 600; }
 
-.sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 15; background: var(--card); border-top: 1px solid var(--line); border-radius: 16px 16px 0 0; box-shadow: 0 -6px 24px rgba(0,0,0,.18); padding: 6px 16px calc(env(safe-area-inset-bottom) + 14px); max-height: 62vh; overflow: auto; }
-.grab { width: 40px; height: 4px; border-radius: 2px; background: var(--line); margin: 4px auto 8px; }
-.sword { font-size: 28px; display: flex; align-items: baseline; gap: 8px; }
-.py { color: var(--acc); font-size: 16px; }
+.bubble { position: fixed; z-index: 15; width: min(92vw, 360px); background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 6px 24px rgba(0,0,0,.22); padding: 8px 10px 10px; max-height: 46vh; overflow: auto; }
+.sword { font-size: 22px; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.sword .sub { font-size: 14px; color: var(--mut); }
+.py { color: var(--acc); font-size: 15px; }
+.def1 { font-size: 13px; color: var(--mut); margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.zh { margin-top: 6px; font-size: 14px; border-top: 1px solid var(--line); padding-top: 5px; }
+.zh .h { font-size: 11px; color: #2e9e5b; }
+.zh .ex { color: var(--mut); font-size: 13px; margin-left: 12px; }
+.seg button.more { flex: 0 0 auto; padding-left: 12px; padding-right: 12px; color: var(--mut); border-left: 1px solid var(--line); font-size: 14px; }
+.w.flash { animation: zkflash .6s; }
+@keyframes zkflash { 0% { background: rgba(46,158,91,.55); } 100% { background: transparent; } }
 .zy { color: #8a6fd6; font-size: 15px; }
 .defs { margin-top: 6px; font-size: 14px; }
 .defs div { margin-bottom: 3px; }
 .combos { margin-top: 6px; font-size: 14px; color: #b88a00; }
-.seg { display: flex; margin-top: 12px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
-.seg button { flex: 1; border-radius: 0; background: transparent; color: var(--fg); }
+.seg { display: flex; margin-top: 8px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.seg button { flex: 1; border-radius: 0; background: transparent; color: var(--fg); padding: 9px 6px; }
 .seg button.on[data-st="0"] { background: #2e9e5b; color: #fff; }
 .seg button.on[data-st="1"] { background: #e0b000; color: #fff; }
 .seg button.on[data-st="2"] { background: #d64545; color: #fff; }

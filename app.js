@@ -268,11 +268,78 @@
   $('toc').onclick = (e) => { if (e.target === $('toc')) $('toc').hidden = true; };
 
   // ---------------- word sheet ----------------
+  // one tap: small bubble with the meaning; double tap: mark the word 认识 straight away
+  let tapSpan = null, tapTimer = null, tapAt = 0;
   $('content').addEventListener('click', (e) => {
     const sp = e.target.closest('.w');
-    if (sp) openSheet(sp);
-    else closeSheet();
+    if (!sp) { clearTimeout(tapTimer); closeSheet(); return; }
+    const now = Date.now();
+    if (sp === tapSpan && now - tapAt < 320) {
+      clearTimeout(tapTimer); tapSpan = null;
+      closeSheet();
+      setWordStatus(sp.dataset.k, KNOWN);
+      sp.classList.remove('flash'); void sp.offsetWidth; sp.classList.add('flash');
+      return;
+    }
+    tapSpan = sp; tapAt = now;
+    clearTimeout(tapTimer);
+    tapTimer = setTimeout(() => { tapSpan = null; openSheet(sp); }, 260);
   });
+  $('content').addEventListener('dblclick', (e) => { if (e.target.closest('.w')) e.preventDefault(); });
+  window.addEventListener('scroll', () => { if (selSpan) placeBubble(selSpan); }, { passive: true });
+
+  function placeBubble(sp) {
+    const b = $('sheet'), r = sp.getBoundingClientRect(), vw = window.innerWidth, vh = window.innerHeight;
+    const w = b.offsetWidth, h = b.offsetHeight;
+    let left = Math.min(Math.max(8, r.left + r.width / 2 - w / 2), vw - w - 8);
+    let top = r.bottom + 8;
+    if (top + h > vh - 8 && r.top - h - 8 > 8) top = r.top - h - 8;
+    b.style.left = left + 'px';
+    b.style.top = Math.max(8, Math.min(top, vh - h - 8)) + 'px';
+  }
+
+  // Chinese-Chinese definitions from 萌典 (moedict.tw), only when 更多 is opened
+  const zhCache = new Map();
+  async function moe(forms) {
+    for (const f of forms) {
+      if (zhCache.has(f)) return zhCache.get(f);
+      try {
+        const r = await fetch('https://www.moedict.tw/uni/' + encodeURIComponent(f));
+        if (!r.ok) continue;
+        const j = await r.json();
+        if (j && Array.isArray(j.heteronyms)) { zhCache.set(f, j); return j; }
+      } catch (e) { return null; }
+    }
+    return null;
+  }
+  const strip = (t) => String(t || '').replace(/[`~]/g, '').trim();
+  let lastInfo = null;
+  async function showMore() {
+    const sp = selSpan; if (!sp) return;
+    $('sMore').hidden = false; $('sMoreBtn').hidden = true;
+    placeBubble(sp);
+    const zh = $('sZh');
+    zh.replaceChildren(Object.assign(document.createElement('div'), { className: 'h', textContent: '萌典加载中…' }));
+    const forms = [...new Set([...(lastInfo ? lastInfo.entries.map(x => x.trad) : []), sp.dataset.k])];
+    const j = await moe(forms);
+    if (selSpan !== sp) return;
+    zh.replaceChildren();
+    const head = document.createElement('div'); head.className = 'h';
+    if (!j) { head.textContent = '萌典里没有这个词（或者现在没联网）'; zh.appendChild(head); return; }
+    head.textContent = '萌典（国语辞典）'; zh.appendChild(head);
+    let n = 0;
+    for (const hh of j.heteronyms) for (const d of (hh.definitions || [])) {
+      if (n >= 4) break;
+      n++;
+      const div = document.createElement('div');
+      div.textContent = n + '. ' + (d.type ? '〔' + d.type + '〕' : '') + strip(d.def);
+      zh.appendChild(div);
+      const ex = strip((d.example || [])[0] || (d.quote || [])[0] || '');
+      if (ex) { const e2 = document.createElement('div'); e2.className = 'ex'; e2.textContent = ex; zh.appendChild(e2); }
+    }
+    placeBubble(sp);
+  }
+  $('sMoreBtn').onclick = showMore;
 
   function statusOfSpan(sp) { return Number((sp.className.match(/s(\d)/) || [0, 0])[1]); }
 
@@ -283,23 +350,25 @@
     const key = sp.dataset.k, form = sp.textContent;
     $('sWord').textContent = form;
     $('sKey').textContent = form !== key ? key : '';
-    $('sPy').textContent = '…'; $('sZy').textContent = ''; $('sDefs').replaceChildren(); $('sCombos').textContent = '';
+    $('sPy').textContent = '…'; $('sZy').textContent = ''; $('sDef1').textContent = ''; $('sDefs').replaceChildren(); $('sCombos').textContent = ''; $('sZh').replaceChildren();
+    $('sMore').hidden = true; $('sMoreBtn').hidden = false;
     markSeg(statusOfSpan(sp));
     $('sheet').hidden = false;
-    const sheetTop = window.innerHeight - $('sheet').offsetHeight;
-    const r = sp.getBoundingClientRect();
-    if (r.bottom > sheetTop - 10) window.scrollBy({ top: r.bottom - sheetTop + 60, behavior: 'smooth' });
+    placeBubble(sp);
     const info = await call('lookup', { key });
     if (selSpan !== sp) return;
+    lastInfo = info;
     if (info.entries.length) {
       $('sPy').textContent = [...new Set(info.entries.map(x => x.pinyin))].join(' / ');
       $('sZy').textContent = [...new Set(info.entries.map(x => x.zhuyin))].join(' / ');
+      $('sDef1').textContent = info.entries[0].defs.split('; ').slice(0, 2).join('; ');
       $('sDefs').replaceChildren(...info.entries.slice(0, 3).map(x => { const d = document.createElement('div'); d.textContent = x.defs; return d; }));
     } else {
       $('sPy').textContent = '';
-      $('sDefs').textContent = '（词典里没有这个词）';
+      $('sDef1').textContent = '（英文词典里没有这个词，点“更多”看萌典）';
     }
     $('sCombos').textContent = info.combos.length ? '常见词组：' + info.combos.join('  ') : '';
+    placeBubble(sp);
   }
 
   function closeSheet() {
@@ -332,7 +401,8 @@
   }
 
   for (const b of document.querySelectorAll('.seg button')) {
-    b.onclick = () => { if (selSpan) setWordStatus(selSpan.dataset.k, Number(b.dataset.st)); };
+    if (!b.dataset.st) continue;
+    b.onclick = () => { if (selSpan) { setWordStatus(selSpan.dataset.k, Number(b.dataset.st)); closeSheet(); } };
   }
 
   const SENT_END = /[。！？!?；;…]/;

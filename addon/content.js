@@ -430,7 +430,7 @@
   }
 
   // ---------------- phone: press and hold a word ----------------
-  let panel = null, panelOcc = null, panelRange = null, holdTimer = 0, holdXY = null, holdFired = false;
+  let panel = null, panelOcc = null, panelRange = null, holdTimer = 0, holdXY = null, holdFired = false, tapStart = null;
   const clearSel = () => { try { const s = window.getSelection(); if (s && !s.isCollapsed) s.removeAllRanges(); } catch (e) { /* ignore */ } };
   function closePanel() {
     if (panel) panel.classList.remove('zk-show');
@@ -456,17 +456,33 @@
     const form = o.node.data.slice(o.start, o.end);
     panel.replaceChildren(el('div', 'zk-word', form));
     panel.classList.add('zk-show');
-    let info, zh = null;
-    try { [info, zh] = await Promise.all([getInfo(o.key), wantsZh() ? getZh(o.key) : null]); } catch (e) { return; }
+    placePanel();
+    let info;
+    try { info = await getInfo(o.key); } catch (e) { return; }
     if (panelOcc !== o) return;
-    renderPanel(o, form, info, zh);
+    renderPanel(o, form, info, false, null);
   }
-  function renderPanel(o, form, info, zh) {
+  // small bubble next to the word: pinyin, one short meaning, the three status buttons and 更多
+  function placePanel() {
+    if (!panel || !panelRange) return;
+    const r = panelRange.getBoundingClientRect(), vw = window.innerWidth, vh = window.innerHeight;
+    const w = panel.offsetWidth, h = panel.offsetHeight;
+    const left = Math.min(Math.max(8, r.left + r.width / 2 - w / 2), vw - w - 8);
+    let top = r.bottom + 8;
+    if (top + h > vh - 8 && r.top - h - 8 > 8) top = r.top - h - 8;
+    panel.style.setProperty('left', left + 'px', 'important');
+    panel.style.setProperty('top', Math.max(8, Math.min(top, vh - h - 8)) + 'px', 'important');
+  }
+  function renderPanel(o, form, info, more, zh) {
     panel.replaceChildren();
     const x = el('div', 'zk-x', '✕');
     x.addEventListener('click', (e) => { e.stopPropagation(); closePanel(); });
     panel.appendChild(x);
-    fillWordInfo(panel, o, form, info, zh);
+    const head = el('div', 'zk-head');
+    head.appendChild(el('span', 'zk-word', form === o.key ? form : `${form}（${o.key}）`));
+    if (info.entries.length) head.appendChild(el('span', 'zk-py', [...new Set(info.entries.map(e => e.pinyin))].join(' / ')));
+    panel.appendChild(head);
+    if (!more) panel.appendChild(el('div', 'zk-def1', info.entries.length ? info.entries[0].defs.split('; ').slice(0, 2).join('; ') : '（英文词典里没有这个词，点“更多”）'));
     const st = statusOf.get(o.key) ?? UNKNOWN;
     const setSt = (n) => {
       applyStatus(o.key, n);
@@ -477,19 +493,51 @@
     row.append(btn('zk-k' + (st === KNOWN ? ' zk-on' : ''), '认识', () => setSt(KNOWN)),
       btn('zk-l' + (st === LEARNING ? ' zk-on' : ''), '学习中', () => setSt(LEARNING)),
       btn('zk-u' + (st === UNKNOWN ? ' zk-on' : ''), '不认识', () => setSt(UNKNOWN)));
-    const row2 = el('div', 'zk-row');
-    row2.append(btn('zk-sm', '和后一个词合并', () => { closePanel(); mergeWithNext(o); }),
-      btn('zk-sm', '拆开', () => {
-        closePanel();
-        if (form.length < 2) { toast('单字没法再拆'); return; }
-        send({ type: 'splitWord', form, key: o.key }).then(r => toast(r.ok ? `「${form}」以后会拆开` : r.error));
-      }),
-      btn('zk-sm', { en: '英 → 中', zh: '中 → 中英', both: '中英 → 英' }[defLang()], async () => {
-        cycleLang();
-        const z = wantsZh() ? await getZh(o.key).catch(() => null) : null;
-        if (panelOcc === o) renderPanel(o, form, info, z);
-      }));
-    panel.append(row, row2);
+    if (!more) row.append(btn('zk-m', '更多', async () => {
+      renderPanel(o, form, info, true, null);
+      const z = await getZh(o.key).catch(() => null);
+      if (panelOcc === o) renderPanel(o, form, info, true, z || { ok: false, entries: [] });
+    }));
+    panel.appendChild(row);
+    if (more) {
+      const box = el('div', 'zk-more');
+      // full English + 萌典 definitions regardless of the hover-popup language setting
+      const keep = settings.defLang; settings.defLang = 'both';
+      fillWordInfo(box, o, form, info, zh);
+      settings.defLang = keep;
+      box.removeChild(box.firstChild); // the word itself is already in the header
+      const py = box.querySelector('.zk-py'); if (py) py.remove();
+      const row2 = el('div', 'zk-row');
+      row2.append(btn('zk-sm', '和后一个词合并', () => { closePanel(); mergeWithNext(o); }),
+        btn('zk-sm', '拆开', () => {
+          closePanel();
+          if (form.length < 2) { toast('单字没法再拆'); return; }
+          send({ type: 'splitWord', form, key: o.key }).then(r => toast(r.ok ? `「${form}」以后会拆开` : r.error));
+        }));
+      box.appendChild(row2);
+      panel.appendChild(box);
+    }
+    placePanel();
+  }
+  // double tap a word: mark it 认识 right away
+  let lastTap = null;
+  function flash(o) {
+    try { const r = makeRange(o); hoverHl.add(r); setTimeout(() => hoverHl.delete(r), 600); } catch (e) { /* ignore */ }
+  }
+  function onTap(e, x, y) {
+    const o = occAtPoint(x, y), now = Date.now();
+    if (!o) { lastTap = null; return; }
+    if (lastTap && now - lastTap.t < 330 && lastTap.o.key === o.key && Math.hypot(x - lastTap.x, y - lastTap.y) < 30) {
+      lastTap = null;
+      if (e.cancelable) e.preventDefault(); // no double-tap zoom
+      closePanel();
+      applyStatus(o.key, KNOWN);
+      send({ type: 'setStatus', key: o.key, status: KNOWN }).catch(() => {});
+      flash(o);
+      clearSel();
+      return;
+    }
+    lastTap = { o, t: now, x, y };
   }
   function onTouchStart(e) {
     if (!active || !settings.touchPanel) return;
@@ -497,6 +545,7 @@
     if (e.touches.length !== 1) { clearTimeout(holdTimer); holdXY = null; return; }
     const t = e.touches[0];
     holdXY = [t.clientX, t.clientY];
+    tapStart = [t.clientX, t.clientY, Date.now()];
     holdFired = false;
     clearTimeout(holdTimer);
     holdTimer = setTimeout(() => {
@@ -516,6 +565,11 @@
   }
   function onTouchEnd(e) {
     clearTimeout(holdTimer); holdXY = null;
+    if (!holdFired && tapStart && e.type === 'touchend' && e.changedTouches.length === 1) {
+      const t = e.changedTouches[0];
+      if (Date.now() - tapStart[2] < 350 && Math.hypot(t.clientX - tapStart[0], t.clientY - tapStart[1]) < 10) onTap(e, t.clientX, t.clientY);
+    }
+    tapStart = null;
     if (holdFired) { if (e.cancelable) e.preventDefault(); clearSel(); setTimeout(clearSel, 60); setTimeout(clearSel, 300); setTimeout(() => { holdFired = false; }, 400); }
   }
   function onContextMenu(e) {
@@ -633,6 +687,7 @@
     window.addEventListener('mousemove', onMouseMove, { passive: true, capture: true });
     window.addEventListener('mouseout', onMouseOut, true);
     window.addEventListener('scroll', requestHover, { passive: true, capture: true });
+    window.addEventListener('scroll', placePanel, { passive: true, capture: true });
     window.addEventListener('keydown', onKeyDown, true);
     window.addEventListener('keyup', onKeyUp, true);
     window.addEventListener('blur', onBlur);
@@ -654,6 +709,7 @@
     window.removeEventListener('mousemove', onMouseMove, true);
     window.removeEventListener('mouseout', onMouseOut, true);
     window.removeEventListener('scroll', requestHover, true);
+    window.removeEventListener('scroll', placePanel, true);
     window.removeEventListener('keydown', onKeyDown, true);
     window.removeEventListener('keyup', onKeyUp, true);
     window.removeEventListener('blur', onBlur);

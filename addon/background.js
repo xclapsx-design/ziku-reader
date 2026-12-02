@@ -336,24 +336,30 @@ function buildCss() {
 #zk-tooltip .zk-zhh, #zk-panel .zk-zhh { ${line('11px/1.4', '#8fd19e')} }
 #zk-tooltip .zk-ex, #zk-panel .zk-ex { ${line('12px/1.45', '#a9a9b0', 'margin: 1px 0 0 14px !important;')} }
 #zk-toast { ${box} right: 16px !important; bottom: 16px !important; padding: 8px 12px !important; font: 13px/1.4 system-ui, "PingFang SC", sans-serif !important; }
-#zk-panel { ${box} pointer-events: auto !important; left: 0 !important; right: 0 !important; bottom: 0 !important; border-radius: 16px 16px 0 0 !important;
-  padding: 12px 16px calc(14px + env(safe-area-inset-bottom)) !important; max-height: 60vh !important; overflow-y: auto !important; box-sizing: border-box !important; }
+#zk-panel { ${box} pointer-events: auto !important; width: min(92vw, 360px) !important; border-radius: 14px !important;
+  padding: 8px 10px 10px !important; max-height: 46vh !important; overflow-y: auto !important; box-sizing: border-box !important; }
 #zk-panel.zk-show { display: block !important; }
-#zk-panel .zk-word { ${line('28px/1.3', '#fff', 'padding-right: 44px !important;')} }
+#zk-panel .zk-head { all: initial !important; display: flex !important; align-items: baseline !important; gap: 8px !important; flex-wrap: wrap !important; padding-right: 30px !important; }
+#zk-panel .zk-head .zk-word { display: inline !important; font: 22px/1.3 system-ui, "PingFang SC", sans-serif !important; color: #fff !important; }
+#zk-panel .zk-head .zk-py { display: inline !important; margin: 0 !important; font-size: 15px !important; }
+#zk-panel .zk-def1 { ${line('13px/1.4', '#bdbdc4', 'white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important;')} }
+#zk-panel .zk-more { all: initial !important; display: block !important; margin-top: 6px !important; }
+#zk-panel .zk-word { ${line('22px/1.3', '#fff')} }
 #zk-panel .zk-py { ${line('17px/1.4', '#9fc3ff', 'margin-top: 2px !important;')} }
 #zk-panel .zk-zy { ${line('15px/1.4', '#c9b6ff')} }
 #zk-panel .zk-def { ${line('15px/1.5', '#e6e6e6', 'margin-top: 4px !important;')} }
 #zk-panel .zk-ex { font-size: 14px !important; }
 #zk-panel .zk-combo { ${line('14px/1.5', '#ffe08a', 'margin-top: 6px !important;')} }
-#zk-panel .zk-row { all: initial !important; display: flex !important; gap: 8px !important; margin-top: 12px !important; }
-#zk-panel .zk-b { all: initial !important; flex: 1 !important; display: flex !important; align-items: center !important; justify-content: center !important; min-height: 48px !important;
+#zk-panel .zk-row { all: initial !important; display: flex !important; gap: 6px !important; margin-top: 8px !important; }
+#zk-panel .zk-b { all: initial !important; flex: 1 !important; display: flex !important; align-items: center !important; justify-content: center !important; min-height: 40px !important;
   border-radius: 12px !important; font: 600 16px/1.2 system-ui, "PingFang SC", sans-serif !important; color: #fff !important; background: #33353b !important; text-align: center !important; cursor: pointer !important; }
-#zk-panel .zk-b.zk-sm { min-height: 40px !important; font-size: 14px !important; font-weight: 500 !important; }
+#zk-panel .zk-b.zk-sm { min-height: 36px !important; font-size: 13px !important; font-weight: 500 !important; }
+#zk-panel .zk-b.zk-m { flex: 0 0 auto !important; padding: 0 12px !important; font-size: 14px !important; font-weight: 500 !important; background: #4a4c53 !important; }
 #zk-panel .zk-b.zk-on { box-shadow: inset 0 0 0 3px #fff !important; }
 #zk-panel .zk-b.zk-k { background: #2e7d4f !important; }
 #zk-panel .zk-b.zk-l { background: ${s.learningColor} !important; color: #111 !important; }
 #zk-panel .zk-b.zk-u { background: ${s.unknownColor} !important; color: #111 !important; }
-#zk-panel .zk-x { all: initial !important; position: absolute !important; top: 8px !important; right: 10px !important; width: 40px !important; height: 40px !important;
+#zk-panel .zk-x { all: initial !important; position: absolute !important; top: 4px !important; right: 4px !important; width: 34px !important; height: 34px !important;
   display: flex !important; align-items: center !important; justify-content: center !important; font: 22px/1 system-ui, sans-serif !important; color: #aaa !important; cursor: pointer !important; }
 `;
 }

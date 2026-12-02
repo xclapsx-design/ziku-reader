@@ -6,8 +6,40 @@
   const DEFAULTS = {
     fontSize: 20, lineHeight: 1.9, theme: 'auto',
     learningColor: '#ffd400', learningOpacity: 0.5, unknownColor: '#ff6b6b', unknownOpacity: 0.5,
-    hskSet: 'both', splitKnown: true, ankiSetLearning: true
+    hskSet: 'both', splitKnown: true, ankiSetLearning: true,
+    gram: { on: true, lv: { 5: false, 6: true, 7: true }, hidden: [] }
   };
+
+  // ---------------- grammar (句型雷达, shared with the Firefox add-on) ----------------
+  const LVN = { 5: 'HSK 5', 6: 'HSK 6', 7: 'HSK 7–9' };
+  const TRAD_RE = /[們這說來會對時國過為學發還進門問開關見長點樣經裡於與並後從麼]/g, SIMP_RE = /[们这说来会对时国过为学发还进门问开关见长点样经里于与并后从么]/g;
+  let gramReady = false;
+  const gramSet = () => ({ ...DEFAULTS.gram, ...(settings.gram || {}), lv: { ...DEFAULTS.gram.lv, ...((settings.gram || {}).lv || {}) }, hidden: (settings.gram || {}).hidden || [] });
+  function markGrammar(p, text, spans) {
+    const g = gramSet();
+    if (!g.on || typeof GPEngine === 'undefined') return;
+    if (!gramReady) { GPEngine.compile(GP_PATTERNS); gramReady = true; }
+    const hits = GPEngine.find(text, (pt) => g.lv[pt.lv] && !g.hidden.includes(pt.id));
+    if (!hits.length) return;
+    const trad = (text.match(TRAD_RE) || []).length > (text.match(SIMP_RE) || []).length;
+    for (const h of hits) for (const [s, e] of h.ranges) for (const sp of spans) {
+      if (sp._a < e && sp._b > s) { sp.classList.add('g' + h.p.lv); (sp._g || (sp._g = [])).includes(h) || sp._g.push(Object.assign(h, { trad })); }
+    }
+  }
+  function gramHtml(hits, full) {
+    const frag = document.createDocumentFragment();
+    for (const h of hits) {
+      const p = h.p, t = h.trad;
+      const d = document.createElement('div'); d.className = 'gh'; d.textContent = '语法 · ' + LVN[p.lv] + ' · ' + (t ? p.nameT : p.name); frag.appendChild(d);
+      if (!full) continue;
+      const en = document.createElement('div'); en.textContent = p.en; frag.appendChild(en);
+      for (const x of (t ? p.exT : p.ex).slice(0, 2)) { const e2 = document.createElement('div'); e2.className = 'gex'; e2.textContent = x; frag.appendChild(e2); }
+      const b = document.createElement('button'); b.className = 'sec'; b.textContent = '「' + (t ? p.nameT : p.name) + '」我会了，不再标';
+      b.onclick = async () => { const g = gramSet(); g.hidden = [...new Set([...g.hidden, p.id])]; await saveSettings({ gram: g }); closeSheet(); toast('这个语法以后不再标出'); if (cur) renderChapter(cur.ch, Number((document.querySelector('#content p') || {}).dataset?.i || 0)); };
+      frag.appendChild(b);
+    }
+    return frag;
+  }
 
   // ---------------- storage (IndexedDB) ----------------
   let db;
@@ -193,16 +225,20 @@
       const p = document.createElement('p');
       p.dataset.i = i;
       let last = 0;
+      const spans = [];
       for (const [a, b, k, s] of segs[i]) {
         if (a > last) p.appendChild(document.createTextNode(text.slice(last, a)));
         const sp = document.createElement('span');
         sp.className = 'w s' + s;
         sp.dataset.k = k;
         sp.textContent = text.slice(a, b);
+        sp._a = a; sp._b = b;
+        spans.push(sp);
         p.appendChild(sp);
         last = b;
       }
       if (last < text.length) p.appendChild(document.createTextNode(text.slice(last)));
+      try { markGrammar(p, text, spans); } catch (e) { /* grammar is optional */ }
       frag.appendChild(p);
     });
     const nav = document.createElement('div');
@@ -316,7 +352,7 @@
   let lastInfo = null;
   async function showMore() {
     const sp = selSpan; if (!sp) return;
-    $('sMore').hidden = false; $('sMoreBtn').hidden = true;
+    $('sMore').hidden = false; $('sMoreBtn').hidden = true; $('sGram').hidden = !!(sp._g && sp._g.length);
     placeBubble(sp);
     const zh = $('sZh');
     zh.replaceChildren(Object.assign(document.createElement('div'), { className: 'h', textContent: '萌典加载中…' }));
@@ -352,6 +388,8 @@
     $('sKey').textContent = form !== key ? key : '';
     $('sPy').textContent = '…'; $('sZy').textContent = ''; $('sDef1').textContent = ''; $('sDefs').replaceChildren(); $('sCombos').textContent = ''; $('sZh').replaceChildren();
     $('sMore').hidden = true; $('sMoreBtn').hidden = false;
+    $('sGram').replaceChildren(); $('sGramFull').replaceChildren(); $('sGram').hidden = false;
+    if (sp._g && sp._g.length) { $('sGram').appendChild(gramHtml(sp._g, false)); $('sGramFull').appendChild(gramHtml(sp._g, true)); }
     markSeg(statusOfSpan(sp));
     $('sheet').hidden = false;
     placeBubble(sp);
@@ -571,6 +609,11 @@
       $(id).value = settings[id];
       $(id).oninput = () => saveSettings({ [id]: $(id).value });
     }
+    const showG = () => { const g = gramSet(); $('gOn').checked = g.on; $('g5').checked = !!g.lv[5]; $('g6').checked = !!g.lv[6]; $('g7').checked = !!g.lv[7]; $('gReset').disabled = !g.hidden.length; };
+    const saveG = async () => { const g = gramSet(); g.on = $('gOn').checked; g.lv = { 5: $('g5').checked, 6: $('g6').checked, 7: $('g7').checked }; await saveSettings({ gram: g }); showG(); };
+    for (const id of ['gOn', 'g5', 'g6', 'g7']) $(id).onchange = saveG;
+    $('gReset').onclick = async () => { const g = gramSet(); g.hidden = []; await saveSettings({ gram: g }); showG(); };
+    showG();
     $('hskSet').value = settings.hskSet;
     $('splitKnown').checked = settings.splitKnown;
     const wordSettingChanged = async () => {

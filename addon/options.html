@@ -55,6 +55,18 @@
   </div>
   <p class="demo">我今天<span id="demoL">尝试</span>了一种新的<span id="demoU">烹饪</span>方法。</p>
 
+  <h2>语法（句型雷达）</h2>
+  <div class="grid">
+    <label>标出语法</label>
+    <label class="row"><input type="checkbox" id="gOn"> 在网页上给语法结构画下划线（虚线 = HSK 5/6，实线 = HSK 7–9）</label>
+    <label>级别</label>
+    <div class="row"><label class="row"><input type="checkbox" id="g5"> HSK 5</label> <label class="row"><input type="checkbox" id="g6"> HSK 6</label> <label class="row"><input type="checkbox" id="g7"> HSK 7–9</label></div>
+    <label>鼠标悬停</label>
+    <label class="row"><input type="checkbox" id="gramHover"> 鼠标放在语法下划线上就显示解释（不用按 Shift）</label>
+    <label>不再标的语法</label>
+    <div class="row"><span id="gHidden"></span> <button class="sec" id="gReset">全部恢复</button></div>
+  </div>
+
   <h2>快捷键（鼠标放在词上时按）</h2>
   <div class="grid">
     <label for="keyKnown">设为认识</label><input type="text" id="keyKnown" maxlength="1">

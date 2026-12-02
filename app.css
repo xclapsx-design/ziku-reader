@@ -71,6 +71,15 @@ button.icon { background: transparent; color: var(--fg); font-size: 24px; paddin
 .sword .sub { font-size: 14px; color: var(--mut); }
 .py { color: var(--acc); font-size: 15px; }
 .def1 { font-size: 13px; color: var(--mut); margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.w.g5, .w.g6 { text-decoration: underline dashed 2px #8b5cf6; text-underline-offset: 5px; text-decoration-skip-ink: none; }
+.w.g5 { text-decoration-color: #a78bfa; }
+.w.g7 { text-decoration: underline solid 2px #6d28d9; text-underline-offset: 5px; text-decoration-skip-ink: none; }
+.gram { font-size: 13px; color: #7c3aed; margin-top: 2px; }
+.gram .gh { font-weight: 600; }
+.gram.full { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 5px; color: var(--fg); font-size: 14px; }
+.gram.full .gh { color: #7c3aed; margin-top: 4px; }
+.gram.full .gex { color: var(--mut); margin-left: 10px; }
+.gram.full button { margin-top: 6px; font-size: 13px; padding: 6px 10px; }
 .zh { margin-top: 6px; font-size: 14px; border-top: 1px solid var(--line); padding-top: 5px; }
 .zh .h { font-size: 11px; color: #2e9e5b; }
 .zh .ex { color: var(--mut); font-size: 13px; margin-left: 12px; }

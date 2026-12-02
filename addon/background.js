@@ -24,6 +24,8 @@ const DEFAULT_SETTINGS = {
   keyLang: 'q',
   defLang: 'en',            // 'en' | 'zh' | 'both': which dictionary the popup shows
   touchPanel: true,         // phone: press and hold a word to open the status panel
+  gram: { on: true, lv: { 5: false, 6: true, 7: true }, hidden: [] }, // 句型雷达 grammar marking
+  gramHover: true,          // show the grammar card when the mouse is on a grammar marker
   tooltip: 'shift',         // 'shift' | 'hover' | 'off'
   hoverUnderline: true,
   showBadge: true,
@@ -323,6 +325,9 @@ function buildCss() {
   return `
 ::highlight(zk-learning) { background-color: ${rgba(s.learningColor, s.learningOpacity)}; }
 ::highlight(zk-unknown) { background-color: ${rgba(s.unknownColor, s.unknownOpacity)}; }
+::highlight(zk-g5) { text-decoration: underline dashed 2px #a78bfa; }
+::highlight(zk-g6) { text-decoration: underline dashed 2px #8b5cf6; }
+::highlight(zk-g7) { text-decoration: underline solid 2px #6d28d9; }
 ::highlight(zk-hover) { text-decoration: ${s.hoverUnderline ? 'underline 2px rgba(80,120,255,0.9)' : 'none'}; }
 #zk-tooltip { ${box} max-width: 360px !important; padding: 8px 11px !important; }
 #zk-tooltip.zk-show, #zk-toast.zk-show { display: block !important; }
@@ -332,6 +337,10 @@ function buildCss() {
 #zk-tooltip .zk-def { ${line('13px/1.45', '#e6e6e6', 'margin-top: 3px !important;')} }
 #zk-tooltip .zk-combo { ${line('13px/1.5', '#ffe08a', 'margin-top: 5px !important;')} }
 #zk-tooltip .zk-st { ${line('11px/1.4', '#a0a0a0', 'margin-top: 6px !important;')} }
+#zk-tooltip .zk-g, #zk-panel .zk-g { ${line('13px/1.45', '#e6e6e6', 'margin-top: 6px !important; padding-top: 5px !important; border-top: 1px solid #3a3b40 !important;')} }
+#zk-tooltip .zk-gh, #zk-panel .zk-gh { ${line('13px/1.45', '#c4b5fd', 'font-weight: 600 !important; margin-top: 2px !important;')} }
+#zk-tooltip .zk-gen, #zk-panel .zk-gen { ${line('13px/1.45', '#e6e6e6', 'margin-top: 2px !important;')} }
+#zk-tooltip .zk-gex, #zk-panel .zk-gex { ${line('14px/1.5', '#d6ccff', 'margin: 2px 0 0 10px !important;')} }
 #zk-tooltip .zk-zh, #zk-panel .zk-zh { ${line('13px/1.45', '#e6e6e6', 'margin-top: 6px !important; padding-top: 5px !important; border-top: 1px solid #3a3b40 !important;')} }
 #zk-tooltip .zk-zhh, #zk-panel .zk-zhh { ${line('11px/1.4', '#8fd19e')} }
 #zk-tooltip .zk-ex, #zk-panel .zk-ex { ${line('12px/1.45', '#a9a9b0', 'margin: 1px 0 0 14px !important;')} }

@@ -87,6 +87,8 @@ button.icon { background: transparent; color: var(--fg); font-size: 24px; paddin
 .zh .ex { color: var(--mut); font-size: 13px; margin-left: 12px; }
 .seg button.more { flex: 0 0 auto; padding-left: 12px; padding-right: 12px; color: var(--mut); border-left: 1px solid var(--line); font-size: 14px; }
 .w.flash { animation: zkflash .6s; }
+@keyframes zkflashU { 0% { background: rgba(214,69,69,.6); } 100% { background: var(--unk); } }
+.w.flashU { animation: zkflashU .6s; }
 @keyframes zkflash { 0% { background: rgba(46,158,91,.55); } 100% { background: transparent; } }
 .zy { color: #8a6fd6; font-size: 15px; }
 .defs { margin-top: 6px; font-size: 14px; }

@@ -1,5 +1,9 @@
 (async () => {
   const $ = (id) => document.getElementById(id);
+  {
+    const r = self.ZK_RELEASE || {}, v = browser.runtime.getManifest().version;
+    $('ver').textContent = `v${v}${r.title ? ' · ' + r.title : ''}${r.date ? ' · ' + r.date : ''}`;
+  }
   const msg = (m) => browser.runtime.sendMessage(m);
   const DEFAULTS = {
     hskSet: 'both', splitKnown: true, learningColor: '#ffd400', learningOpacity: 0.5, unknownColor: '#ff6b6b', unknownOpacity: 0.5,

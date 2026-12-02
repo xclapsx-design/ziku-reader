@@ -1,5 +1,9 @@
 (async () => {
   const $ = (id) => document.getElementById(id);
+  {
+    const r = self.ZK_RELEASE || {}, v = browser.runtime.getManifest().version;
+    $('ver').textContent = `v${v}${r.title ? ' · ' + r.title : ''}${r.date ? ' · ' + r.date : ''}`;
+  }
   const stats = await browser.runtime.sendMessage({ type: 'stats' });
   $('known').textContent = stats.known.toLocaleString();
   $('learning').textContent = stats.learning.toLocaleString();

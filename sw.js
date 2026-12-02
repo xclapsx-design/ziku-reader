@@ -1,7 +1,7 @@
 // Offline support: keep the app and dictionary on the phone.
-const VERSION = 'ziku-reader-1.0.1-flat';
+const VERSION = 'ziku-reader-1.3.1';
 const FILES = [
-  './', 'index.html', 'app.css', 'app.js', 'books.js', 'worker.js', 'manifest.webmanifest',
+  './', 'index.html', 'release.js', 'app.css', 'app.js', 'books.js', 'worker.js', 'manifest.webmanifest',
   'fflate.min.js', 'sync.js', 'segmenter.js', 'zhuyin.js',
   'seg.tsv', 'cedict.tsv', 'hsk.json',
   'icon-192.png', 'icon-512.png', 'maskable-512.png'

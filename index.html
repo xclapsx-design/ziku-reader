@@ -17,7 +17,7 @@
   <!-- library -->
   <section id="library" class="view" hidden>
     <header class="bar">
-      <h1>字库阅读</h1>
+      <h1>字库阅读<small class="ver" id="ver"></small></h1>
       <button class="icon" id="openSettings" aria-label="设置">⚙</button>
     </header>
     <main class="lib">
@@ -43,7 +43,7 @@
   <section id="settings" class="view" hidden>
     <header class="bar">
       <button class="icon" id="closeSettings" aria-label="返回">‹</button>
-      <h1>设置</h1>
+      <h1>设置<small class="ver" id="ver2"></small></h1>
     </header>
     <main class="form">
       <h2>同步（和 Firefox 字库共用词库）</h2>
@@ -107,6 +107,7 @@
 
   <div id="toast" class="toast" hidden></div>
 
+  <script src="release.js"></script>
   <script src="fflate.min.js"></script>
   <script src="sync.js"></script>
   <script src="books.js"></script>

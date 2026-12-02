@@ -546,7 +546,22 @@
     history.replaceState({ v: 'library' }, '');
     showView('library', false);
     syncNow(false);
-    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+    {
+      const r = self.ZK_RELEASE || {}, t = r.version ? `v${r.version}${r.title ? ' · ' + r.title : ''}` : '';
+      for (const id of ['ver', 'ver2']) if ($(id)) $(id).textContent = t;
+    }
+    if ('serviceWorker' in navigator) {
+      const hadController = !!navigator.serviceWorker.controller;
+      navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => reg.update()).catch(() => {});
+      // a new version finished installing: offer a reload instead of waiting for the next launch
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (!hadController || document.querySelector('.upd')) return;
+        const b = document.createElement('button');
+        b.className = 'upd'; b.textContent = '字库阅读有新版本，点这里重新载入';
+        b.onclick = () => location.reload();
+        document.body.appendChild(b);
+      });
+    }
   }
   start().catch((e) => { $('loadingMsg').textContent = '加载失败：' + e.message; });
 })();

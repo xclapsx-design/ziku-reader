@@ -574,8 +574,11 @@
       lastTap = null;
       if (e.cancelable) e.preventDefault(); // no double-tap zoom
       closePanel();
-      applyStatus(o.key, KNOWN);
-      send({ type: 'setStatus', key: o.key, status: KNOWN }).catch(() => {});
+      // double tap: 认识 ⇄ 不认识 (学习中 also becomes 认识)
+      const next = (statusOf.get(o.key) ?? UNKNOWN) === KNOWN ? UNKNOWN : KNOWN;
+      applyStatus(o.key, next);
+      send({ type: 'setStatus', key: o.key, status: next }).catch(() => {});
+      toast(next === KNOWN ? '认识' : '不认识');
       flash(o);
       clearSel(); setTimeout(clearSel, 60); setTimeout(clearSel, 250);
       return;

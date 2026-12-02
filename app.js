@@ -318,8 +318,10 @@
     if (sp === tapSpan && now - tapAt < 320) {
       clearTimeout(tapTimer); tapSpan = null;
       closeSheet();
-      setWordStatus(sp.dataset.k, KNOWN);
-      sp.classList.remove('flash'); void sp.offsetWidth; sp.classList.add('flash');
+      // double tap: 认识 ⇄ 不认识 (学习中 also becomes 认识)
+      const next = statusOfSpan(sp) === KNOWN ? UNKNOWN : KNOWN;
+      setWordStatus(sp.dataset.k, next);
+      sp.classList.remove('flash', 'flashU'); void sp.offsetWidth; sp.classList.add(next === KNOWN ? 'flash' : 'flashU');
       clearSel(); setTimeout(clearSel, 60); setTimeout(clearSel, 250);
       return;
     }

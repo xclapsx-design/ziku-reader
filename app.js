@@ -167,7 +167,9 @@
         await bookDel(b.id);
         library = library.filter(x => x.id !== b.id);
         await saveLibrary();
+        const tombs = (await kvGet('bookTombs')) || {}; tombs[b.id] = Date.now(); await kvSet('bookTombs', tombs);
         renderLibrary();
+        scheduleBookSync(2000);
       };
       el.append(info, del);
       el.onclick = () => openBook(b.id);
@@ -189,6 +191,7 @@
         library.push({ id, title: parsed.title, author: parsed.author, nch: parsed.chapters.length, pos: { ch: 0, p: 0 }, added: Date.now(), opened: 0 });
         await saveLibrary();
         toast(`导入了《${parsed.title}》，${parsed.chapters.length} 章`);
+        scheduleBookSync(2000);
       } catch (e) {
         toast(`${f.name} 导入失败：${e.message}`, 5000);
       }
@@ -271,8 +274,10 @@
   function savePos(p) {
     if (!cur) return;
     cur.meta.pos = { ch: cur.ch, p };
+    cur.meta.posT = Date.now();
     clearTimeout(posTimer);
     posTimer = setTimeout(saveLibrary, 600);
+    scheduleBookSync(30000);
   }
   let scrollRaf = false;
   window.addEventListener('scroll', () => {
@@ -512,6 +517,152 @@
     toast(`「${merged}」现在算一个词了`);
   };
 
+
+  // ---------------- book sync: a private GitHub repo holds every book and where you are in it ----------------
+  // repo layout: library.json (titles, positions, deletions) + books/<id>.json.gz (the chapters)
+  let bauth = null;              // { repo: 'owner/name', token }
+  let bsyncing = false, bTimer = null, bState = { ok: null, msg: '', time: 0 };
+  const GH = 'https://api.github.com';
+  const b64FromBytes = (u8) => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
+  const bytesFromB64 = (b) => { const s = atob(b.replace(/\s/g, '')); const u8 = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u8[i] = s.charCodeAt(i); return u8; };
+  async function gh(path, opts = {}) {
+    const r = await fetch(GH + '/repos/' + bauth.repo + path, {
+      method: opts.method || 'GET', cache: 'no-store',
+      headers: { Authorization: 'Bearer ' + bauth.token, Accept: opts.raw ? 'application/vnd.github.raw+json' : 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', ...(opts.body ? { 'Content-Type': 'application/json' } : {}) },
+      body: opts.body ? JSON.stringify(opts.body) : undefined
+    });
+    if (r.status === 401 || r.status === 403) throw new Error('令牌不对或没有这个仓库的权限');
+    return r;
+  }
+  async function ghGetJson(path) {
+    const r = await gh(path);
+    if (r.status === 404) return { sha: null, data: null };
+    if (!r.ok) throw new Error('GitHub ' + r.status);
+    const j = await r.json();
+    return { sha: j.sha, data: JSON.parse(new TextDecoder().decode(bytesFromB64(j.content || ''))) };
+  }
+  async function ghPut(path, bytes, sha, message) {
+    const r = await gh(path, { method: 'PUT', body: { message, content: b64FromBytes(bytes), ...(sha ? { sha } : {}) } });
+    if (!r.ok) { const e = new Error('GitHub ' + r.status); e.status = r.status; throw e; }
+    return (await r.json()).content.sha;
+  }
+  async function ghDelete(path, message) {
+    const meta = await gh(path);
+    if (!meta.ok) return;
+    const { sha } = await meta.json();
+    await gh(path, { method: 'DELETE', body: { message, sha } });
+  }
+  const bookKey = (b) => (b.title || '') + '|' + b.nch;
+  async function uploadBook(meta) {
+    const book = await bookGet(meta.id);
+    if (!book) return false;
+    const gz = fflate.gzipSync(fflate.strToU8(JSON.stringify({ chapters: book.chapters })), { level: 9 });
+    let sha = null;
+    const head = await gh('/contents/books/' + meta.id + '.json.gz');
+    if (head.ok) sha = (await head.json()).sha;
+    await ghPut('/contents/books/' + meta.id + '.json.gz', gz, sha, '书：' + meta.title);
+    return true;
+  }
+  async function downloadBook(id) {
+    const r = await gh('/contents/books/' + id + '.json.gz', { raw: true });
+    if (!r.ok) throw new Error('下载失败 ' + r.status);
+    const data = JSON.parse(fflate.strFromU8(fflate.gunzipSync(new Uint8Array(await r.arrayBuffer()))));
+    await bookPut({ id, chapters: data.chapters });
+  }
+  function showBookSync(msg) {
+    if (msg !== undefined) bState.msg = msg;
+    const el = $('bookSyncMsg');
+    if (!el) return;
+    const when = bState.time ? new Date(bState.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+    el.textContent = !bauth ? '未连接。连接后，两边的书和读到哪里都会同步。' : bState.msg || (bState.ok ? `已连接 ${bauth.repo}，${when} 同步` : bState.ok === false ? '同步出错' : '已连接');
+  }
+  function scheduleBookSync(ms = 20000) { if (!bauth) return; clearTimeout(bTimer); bTimer = setTimeout(() => syncBooks(), ms); }
+  async function syncBooks() {
+    if (!bauth || bsyncing || !navigator.onLine) return;
+    bsyncing = true;
+    try {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const { sha, data } = await ghGetJson('/contents/library.json');
+        const remote = (data && data.books) || {};
+        const tombs = (await kvGet('bookTombs')) || {};
+        let changedLocal = false, changedRemote = !sha;
+        // deletions made here
+        for (const [id, t] of Object.entries(tombs)) {
+          if (!remote[id] || remote[id].del) continue;
+          remote[id] = { del: 1, t }; changedRemote = true;
+          ghDelete('/contents/books/' + id + '.json.gz', '删除书').catch(() => {});
+        }
+        // same book imported on both devices: use one id
+        const remoteByKey = new Map(Object.entries(remote).filter(([, b]) => !b.del).map(([id, b]) => [bookKey(b), id]));
+        for (const b of library) {
+          if (remote[b.id]) continue;
+          const rid = remoteByKey.get(bookKey(b));
+          if (rid && !library.some(x => x.id === rid)) {
+            const book = await bookGet(b.id);
+            if (book) { await bookPut({ id: rid, chapters: book.chapters }); await bookDel(b.id); }
+            b.id = rid; changedLocal = true;
+          }
+        }
+        // books removed on the other device
+        for (const [id, rb] of Object.entries(remote)) {
+          if (rb.del && library.some(x => x.id === id)) { await bookDel(id); library = library.filter(x => x.id !== id); changedLocal = true; }
+        }
+        // positions: newest wins; new books: download or upload
+        for (const [id, rb] of Object.entries(remote)) {
+          if (rb.del || tombs[id]) continue;
+          const lb = library.find(x => x.id === id);
+          if (!lb) {
+            showBookSync(`正在下载《${rb.title}》…`);
+            await downloadBook(id);
+            library.push({ id, title: rb.title, author: rb.author || '', nch: rb.nch, pos: rb.pos || { ch: 0, p: 0 }, posT: rb.posT || 0, added: rb.added || Date.now(), opened: 0 });
+            changedLocal = true;
+          } else if ((rb.posT || 0) > (lb.posT || 0) && !(cur && cur.meta.id === id)) {
+            lb.pos = rb.pos; lb.posT = rb.posT; changedLocal = true;
+          } else if ((lb.posT || 0) > (rb.posT || 0)) {
+            rb.pos = lb.pos; rb.posT = lb.posT; changedRemote = true;
+          }
+        }
+        for (const b of library) {
+          if (remote[b.id]) continue;
+          showBookSync(`正在上传《${b.title}》…`);
+          if (await uploadBook(b)) { remote[b.id] = { title: b.title, author: b.author || '', nch: b.nch, pos: b.pos, posT: b.posT || 0, added: b.added }; changedRemote = true; }
+        }
+        if (changedLocal) { await saveLibrary(); if (!$('library').hidden) renderLibrary(); }
+        if (changedRemote) {
+          try { await ghPut('/contents/library.json', fflate.strToU8(JSON.stringify({ v: 1, books: remote }, null, 1)), sha, '书架同步'); }
+          catch (e) { if ((e.status === 409 || e.status === 422) && attempt === 0) continue; throw e; }
+        }
+        // tombstones already recorded remotely can go
+        const left = {}; for (const [id, t] of Object.entries(tombs)) if (!(remote[id] && remote[id].del)) left[id] = t;
+        await kvSet('bookTombs', left);
+        break;
+      }
+      bState = { ok: true, msg: '', time: Date.now() };
+    } catch (e) {
+      bState = { ok: false, msg: '书架同步出错：' + e.message, time: Date.now() };
+    } finally { bsyncing = false; showBookSync(); }
+  }
+  $('bConnect').onclick = async () => {
+    const repo = $('bRepo').value.trim().replace(/^https?:\/\/github\.com\//, '').replace(/\.git$/, '').replace(/\/$/, '');
+    const token = $('bToken').value.trim();
+    if (!/^[\w.-]+\/[\w.-]+$/.test(repo) || !token) { showBookSync('要填仓库名（用户名/仓库名）和令牌'); return; }
+    bauth = { repo, token };
+    showBookSync('正在连接…');
+    try {
+      const r = await gh('');
+      if (!r.ok) throw new Error(r.status === 404 ? '找不到这个仓库（名字不对，或者令牌没给它权限）' : 'GitHub ' + r.status);
+      const j = await r.json();
+      if (!j.private) { bauth = null; showBookSync('这个仓库是公开的。为了不让别人下载你的书，请用私有仓库。'); return; }
+      await kvSet('booksAuth', bauth);
+      $('bToken').value = '';
+      await syncBooks();
+    } catch (e) { bauth = null; showBookSync('连接失败：' + e.message); }
+  };
+  $('bSyncNow').onclick = () => { showBookSync('同步中…'); syncBooks(); };
+  $('bDisconnect').onclick = async () => { bauth = null; await kvDel('booksAuth'); bState = { ok: null, msg: '', time: 0 }; showBookSync(); };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { if (bauth) syncBooks(); } else scheduleBookSync(3000); });
+  setInterval(() => syncBooks(), 5 * 60 * 1000);
+
   // ---------------- sync ----------------
   let syncing = false, dirty = false, syncTimer = null;
 
@@ -656,6 +807,9 @@
     doc = ZkSync.normalize(await kvGet('doc'));
     auth = (await kvGet('auth')) || null;
     library = (await kvGet('library')) || [];
+    bauth = (await kvGet('booksAuth')) || null;
+    if (bauth) $('bRepo').value = bauth.repo;
+    showBookSync();
     applyLook();
     initSettingsForm();
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { /* optional */ }
@@ -664,6 +818,7 @@
     history.replaceState({ v: 'library' }, '');
     showView('library', false);
     syncNow(false);
+    if (bauth) setTimeout(() => syncBooks(), 1500);
     {
       const r = self.ZK_RELEASE || {}, t = r.version ? `v${r.version}${r.title ? ' · ' + r.title : ''}` : '';
       for (const id of ['ver', 'ver2']) if ($(id)) $(id).textContent = t;

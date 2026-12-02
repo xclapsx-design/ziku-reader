@@ -1,0 +1,84 @@
+# Signs the 字库 Firefox add-on with Mozilla (unlisted / self-distributed) whenever its
+# version in addon/manifest.json changes, publishes the signed .xpi as a GitHub release,
+# and updates addon-updates.json so installed copies update themselves.
+#
+# Needs two repository secrets (Settings → Secrets and variables → Actions):
+#   AMO_JWT_ISSUER and AMO_JWT_SECRET (from https://addons.mozilla.org/developers/addon/api/key/)
+name: Sign and publish 字库 add-on
+
+on:
+  push:
+    branches: [main]
+    paths: ['addon/**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: addon-release
+  cancel-in-progress: false
+
+jobs:
+  sign:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read version
+        id: v
+        run: |
+          VER=$(jq -r .version addon/manifest.json)
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+          if gh release view "addon-v$VER" >/dev/null 2>&1; then
+            echo "Version $VER is already released; raise the version in addon/manifest.json to publish."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: Add dictionary data (shared with the phone app at the repo root)
+        if: steps.v.outputs.skip != 'true'
+        run: |
+          mkdir -p addon/data
+          cp cedict.tsv seg.tsv hsk.json addon/data/
+
+      - uses: actions/setup-node@v4
+        if: steps.v.outputs.skip != 'true'
+        with:
+          node-version: 20
+
+      - name: Sign with Mozilla
+        if: steps.v.outputs.skip != 'true'
+        run: |
+          npx --yes web-ext@8 sign \
+            --source-dir addon \
+            --artifacts-dir dist \
+            --channel unlisted \
+            --api-key "$AMO_JWT_ISSUER" \
+            --api-secret "$AMO_JWT_SECRET" \
+            --approval-timeout 1800000
+          ls -la dist
+        env:
+          AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
+          AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+
+      - name: Publish release and update manifest
+        if: steps.v.outputs.skip != 'true'
+        run: |
+          VER=${{ steps.v.outputs.version }}
+          FILE="ziku-$VER.xpi"
+          mv dist/*.xpi "dist/$FILE"
+          gh release create "addon-v$VER" "dist/$FILE" --title "字库 $VER" --notes "Signed by Mozilla. Installed copies update automatically."
+          URL="https://github.com/${{ github.repository }}/releases/download/addon-v$VER/$FILE"
+          HASH="sha256:$(sha256sum "dist/$FILE" | cut -d' ' -f1)"
+          ID=$(jq -r '.browser_specific_settings.gecko.id' addon/manifest.json)
+          jq -n --arg id "$ID" --arg v "$VER" --arg url "$URL" --arg h "$HASH" \
+            '{addons: {($id): {updates: [{version: $v, update_link: $url, update_hash: $h}]}}}' > addon-updates.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add addon-updates.json
+          git commit -m "字库 add-on $VER: update manifest [skip ci]"
+          git push
+        env:
+          GH_TOKEN: ${{ github.token }}

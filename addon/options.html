@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>字库 设置</title><link rel="stylesheet" href="ui.css"></head>
+<body><div class="wrap">
+  <h1>字库 设置</h1>
+  <p class="hint">改动会自动保存，所有打开的网页马上生效。</p>
+
+  <h2>进度</h2>
+  <div class="stats">
+    <div><b id="known">–</b><span>认识的词</span></div>
+    <div><b id="learning" class="y">–</b><span>学习中</span></div>
+    <div><b id="added">–</b><span>HSK以外新认识的</span></div>
+  </div>
+  <svg class="chart" id="chart" viewBox="0 0 700 180" preserveAspectRatio="none"></svg>
+  <p class="hint" id="chartNote"></p>
+
+  <h2>基础词库（默认算“认识”的词）</h2>
+  <div class="grid">
+    <label for="hskSet">词表</label>
+    <select id="hskSet">
+      <option value="both">HSK 2.0 + HSK 3.0 一到六级（约7400词，推荐）</option>
+      <option value="old">只用 HSK 2.0 一到六级（约5000词）</option>
+      <option value="new">只用 HSK 3.0 一到六级（约5400词）</option>
+      <option value="none">不预设，全部从零开始</option>
+    </select>
+    <label>拆分复合词</label>
+    <label class="row"><input type="checkbox" id="splitKnown"> 词表外的词如果能拆成认识的词（这个＝这＋个，看起来＝看＋起来），就默认算认识（还是当一个完整的词显示和查词）</label>
+  </div>
+  <p class="hint">HSK 2.0 词表里很多常用单字只以词组形式出现（比如有“打篮球”没有“打”），所以默认两个词表一起用。</p>
+
+  <h2>颜色和显示</h2>
+  <div class="grid">
+    <label>学习中</label>
+    <div class="swatch"><input type="color" id="learningColor"> 透明度 <input type="range" id="learningOpacity" min="0.1" max="1" step="0.05"> <span id="lo"></span></div>
+    <label>不认识</label>
+    <div class="swatch"><input type="color" id="unknownColor"> 透明度 <input type="range" id="unknownOpacity" min="0.1" max="1" step="0.05"> <span id="uo"></span></div>
+    <label>悬停下划线</label>
+    <label class="row"><input type="checkbox" id="hoverUnderline"> 鼠标放在词上时显示下划线</label>
+    <label>理解率</label>
+    <label class="row"><input type="checkbox" id="showBadge"> 在工具栏图标上显示本页认识百分比</label>
+    <label for="tooltip">释义弹窗</label>
+    <select id="tooltip">
+      <option value="shift">按住 Shift 时显示</option>
+      <option value="hover">鼠标悬停就显示</option>
+      <option value="off">关闭</option>
+    </select>
+    <label for="defLang">释义语言</label>
+    <select id="defLang">
+      <option value="en">英文（CC-CEDICT）</option>
+      <option value="zh">中文（萌典 · 国语辞典，要联网）</option>
+      <option value="both">中英都显示</option>
+    </select>
+    <label>手机</label>
+    <label class="row"><input type="checkbox" id="touchPanel"> 在手机版 Firefox 上长按一个词，打开“认识 / 学习中 / 不认识”面板</label>
+  </div>
+  <p class="demo">我今天<span id="demoL">尝试</span>了一种新的<span id="demoU">烹饪</span>方法。</p>
+
+  <h2>快捷键（鼠标放在词上时按）</h2>
+  <div class="grid">
+    <label for="keyKnown">设为认识</label><input type="text" id="keyKnown" maxlength="1">
+    <label for="keyLearning">设为学习中</label><input type="text" id="keyLearning" maxlength="1">
+    <label for="keyUnknown">设为不认识</label><input type="text" id="keyUnknown" maxlength="1">
+    <label for="keyCycle">循环切换</label><input type="text" id="keyCycle" maxlength="1">
+    <label for="keyAnki">加到 Anki</label><input type="text" id="keyAnki" maxlength="1">
+    <label for="keySplit">把词拆开</label><input type="text" id="keySplit" maxlength="1">
+    <label for="keyMerge">和后一个词合并</label><input type="text" id="keyMerge" maxlength="1">
+    <label for="keyLang">切换中/英释义</label><input type="text" id="keyLang" maxlength="1">
+    <label for="keyDefine">选中的字合成一个词</label><input type="text" id="keyDefine" maxlength="1">
+  </div>
+  <p class="hint">在输入框里打字时快捷键不会触发。开关高亮默认是 Alt+Shift+Z，可以在 about:addons → 齿轮 → 管理扩展快捷键 里改。</p>
+
+  <h2>Anki</h2>
+  <p class="hint">需要电脑上开着 Anki，并装了 AnkiConnect 插件（插件代码 2055492159）。第一次点“连接”时 Anki 会弹窗问是否允许，选允许。</p>
+  <div class="btns">
+    <input type="text" id="ankiUrl" style="width:200px">
+    <button id="ankiConnect">连接 Anki</button>
+    <span id="ankiMsg" class="msg"></span>
+  </div>
+  <div class="fields">
+    <label for="ankiDeck">牌组</label><select id="ankiDeck"></select>
+    <label for="ankiModel">笔记类型</label><select id="ankiModel"></select>
+    <label for="ankiFieldWord">词语 → 字段</label><select id="ankiFieldWord" class="fsel"></select>
+    <label for="ankiFieldPinyin">拼音 → 字段</label><select id="ankiFieldPinyin" class="fsel"></select>
+    <label for="ankiFieldZhuyin">注音 → 字段</label><select id="ankiFieldZhuyin" class="fsel"></select>
+    <label for="ankiFieldMeaning">英文释义 → 字段</label><select id="ankiFieldMeaning" class="fsel"></select>
+    <label for="ankiFieldSentence">网页原句 → 字段</label><select id="ankiFieldSentence" class="fsel"></select>
+    <label for="ankiFieldCombos">常见词组 → 字段</label><select id="ankiFieldCombos" class="fsel"></select>
+    <label for="ankiTags">标签</label><input type="text" id="ankiTags" style="width:200px">
+    <label>状态</label><label class="row"><input type="checkbox" id="ankiSetLearning"> 加到 Anki 的生词自动设为“学习中”</label>
+  </div>
+
+  <h2>同步（手机阅读 App）</h2>
+  <p class="hint">用一个私密的 GitHub Gist 在电脑和手机之间同步词库。到 github.com/settings/tokens 生成一个 classic 令牌，只勾选 gist 权限，粘贴到下面。手机 App 里粘贴同一个令牌，两边就会自动找到同一个 Gist。手机上点“加到 Anki”的词，会在电脑开着 Firefox 和 Anki 时自动加进去。</p>
+  <div class="btns">
+    <input type="password" id="syncToken" placeholder="ghp_…" style="width:280px">
+    <button id="syncConnect">连接</button>
+    <button class="sec" id="syncNow">立即同步</button>
+    <button class="sec" id="syncDisconnect">断开</button>
+  </div>
+  <p class="hint" id="syncMsg"></p>
+
+  <h2>批量设置</h2>
+  <p class="hint">粘贴词语（换行、空格、逗号分开都行，繁简都可以），比如从 Anki 或 Pleco 导出的词表。词典里没有的词也会被当成一个完整的词。</p>
+  <textarea id="bulk" placeholder="尝试 烹饪 默契"></textarea>
+  <div class="btns">
+    <button data-bulk="0">全部设为认识</button>
+    <button data-bulk="1">全部设为学习中</button>
+    <button data-bulk="2" class="sec">全部设为不认识</button>
+    <span id="bulkMsg" class="msg"></span>
+  </div>
+
+  <h2>我的词表</h2>
+  <div class="btns">
+    <select id="listSel">
+      <option value="1">学习中</option>
+      <option value="0">自己加的认识词</option>
+      <option value="2">手动设为不认识的词</option>
+    </select>
+    <input type="search" id="filter" placeholder="搜索">
+    <button class="sec" id="copyList">复制列表</button>
+    <span id="listCount" class="hint"></span>
+  </div>
+  <div class="words" id="list"></div>
+
+  <h2>分词修正</h2>
+  <p class="hint">网页上选中几个字按 W 合成一个词，鼠标放在词上按 S 拆开。点下面的词可以撤销。</p>
+  <p><b>合成的词</b></p><div class="words" id="customAdd"></div>
+  <p><b>拆开的词</b></p><div class="words" id="customBlock"></div>
+
+  <h2>备份和导出</h2>
+  <p class="hint">词库存在浏览器本地，更新扩展不会丢，但卸载会丢。自动备份会存到“下载”文件夹里的 ziku-backups 文件夹，只在词库有变化时才存。CSV 包含每个词和它的状态（含 HSK 基础词），任何程序都能读。</p>
+  <div class="grid">
+    <label for="backup">自动备份</label>
+    <select id="backup">
+      <option value="weekly">每周</option>
+      <option value="daily">每天</option>
+      <option value="off">关闭</option>
+    </select>
+  </div>
+  <div class="btns">
+    <button id="backupNow">立即备份</button>
+    <button class="sec" id="export">导出 JSON</button>
+    <button class="sec" id="exportCsv">导出完整词表 CSV</button>
+    <button class="sec" id="importBtn">导入备份（合并）</button>
+    <input type="file" id="importFile" accept=".json,application/json" hidden>
+    <button class="danger" id="reset">清空我的所有改动</button>
+    <span id="bkMsg" class="msg"></span>
+  </div>
+
+  <p class="hint" style="margin-top:40px">词典数据：CC-CEDICT（CC BY-SA 4.0）、jieba 词频（MIT）、complete-hsk-vocabulary（MIT）。</p>
+</div>
+<script src="options.js"></script>
+</body></html>

@@ -1,0 +1,785 @@
+'use strict';
+/* global ZkSegmenter, ZkZhuyin, ZkSync */
+
+// Status codes
+const KNOWN = 0, LEARNING = 1, UNKNOWN = 2;
+const STATUS_NAME = ['known', 'learning', 'unknown'];
+const HAN_CHAR = /[\u3400-\u9fff\uf900-\ufaff\u3007]/;
+
+const DEFAULT_SETTINGS = {
+  hskSet: 'both',           // 'old' = HSK 2.0 1-6, 'new' = HSK 3.0 1-6, 'both', 'none'
+  splitKnown: true,         // show an unlisted compound as known if it splits into known words
+  learningColor: '#ffd400',
+  learningOpacity: 0.5,
+  unknownColor: '#ff6b6b',
+  unknownOpacity: 0.5,
+  keyKnown: '1',
+  keyLearning: '2',
+  keyUnknown: '3',
+  keyCycle: '`',
+  keyAnki: 'a',
+  keyDefine: 'w',
+  keySplit: 's',
+  keyMerge: 'm',
+  keyLang: 'q',
+  defLang: 'en',            // 'en' | 'zh' | 'both': which dictionary the popup shows
+  touchPanel: true,         // phone: press and hold a word to open the status panel
+  tooltip: 'shift',         // 'shift' | 'hover' | 'off'
+  hoverUnderline: true,
+  showBadge: true,
+  enabled: true,
+  disabledSites: [],
+  backup: 'weekly',         // 'off' | 'daily' | 'weekly'
+  ankiUrl: 'http://127.0.0.1:8765',
+  ankiDeck: '',
+  ankiModel: '',
+  ankiFieldWord: '',
+  ankiFieldPinyin: '',
+  ankiFieldZhuyin: '',
+  ankiFieldMeaning: '',
+  ankiFieldSentence: '',
+  ankiFieldCombos: '',
+  ankiTags: 'ziku',
+  ankiSetLearning: true
+};
+
+let segmenter = null;
+let hsk = { old: [], new: [] };
+let baseKnown = new Set();
+let overrides = {};       // key -> status (only words the user has changed)
+let custom = { add: [], block: [] }; // user segmentation fixes
+let history = {};         // 'YYYY-MM-DD' -> { known, learning }
+let meta = { lastBackup: 0, dirty: true };
+let settings = { ...DEFAULT_SETTINGS };
+let dict = null;          // simp -> [[trad, pinyin, defs], ...]  (loaded lazily)
+let insertedCss = null;
+const tabStats = new Map(); // tabId -> Map(frameId -> {known, total, unknownWords})
+let syncDoc = null;       // timestamped copy of the word list, shared through GitHub (see lib/sync.js)
+let syncAuth = null;      // { token, gistId, etag }
+let syncState = { ok: null, msg: '未连接', time: 0 };
+let syncDirty = false, syncing = false, syncTimer = null;
+
+const ready = init();
+
+async function fetchText(path) {
+  const r = await fetch(browser.runtime.getURL(path));
+  return r.text();
+}
+
+async function init() {
+  const [segTsv, hskJson, stored] = await Promise.all([
+    fetchText('data/seg.tsv'),
+    fetchText('data/hsk.json'),
+    browser.storage.local.get(['settings', 'words', 'custom', 'history', 'meta', 'syncDoc', 'syncAuth', 'syncState'])
+  ]);
+  segmenter = new ZkSegmenter(segTsv);
+  hsk = JSON.parse(hskJson);
+  // re-read settings: they may have changed while the dictionary was loading
+  const fresh = await browser.storage.local.get('settings');
+  settings = { ...DEFAULT_SETTINGS, ...(fresh.settings || stored.settings || {}) };
+  overrides = stored.words || {};
+  custom = { add: [], block: [], ...(stored.custom || {}) };
+  history = stored.history || {};
+  meta = { ...meta, ...(stored.meta || {}) };
+  rebuildBase();
+  for (const k of Object.keys(overrides)) segmenter.addWord(k);
+  applyCustom();
+  recordHistory();
+  syncAuth = stored.syncAuth || null;
+  if (stored.syncState) syncState = stored.syncState;
+  if (stored.syncDoc) syncDoc = ZkSync.normalize(stored.syncDoc);
+  else {
+    // first run with sync support: seed from existing data with an old timestamp
+    syncDoc = ZkSync.emptyDoc();
+    for (const [k, v] of Object.entries(overrides)) syncDoc.words[k] = [v, 1];
+    for (const w of custom.add) syncDoc.custom[w] = ['add', 1];
+    for (const w of custom.block) syncDoc.custom[w] = ['block', 1];
+    browser.storage.local.set({ syncDoc });
+  }
+  setInterval(maybeBackup, 60 * 60 * 1000);
+  setTimeout(maybeBackup, 60 * 1000);
+  setInterval(() => syncNow(false), 60 * 1000);
+  setTimeout(() => syncNow(true), 5000);
+}
+
+function applyCustom() {
+  for (const w of custom.block) segmenter.remove(w);
+  for (const w of custom.add) {
+    const key = segmenter.has(w) ? segmenter.keyOf(w) : segmenter.keyForNewWord(w);
+    segmenter.boost(w, key);
+    if (key !== w) segmenter.boost(key);
+  }
+}
+
+function rebuildBase() {
+  const s = settings.hskSet;
+  const list = s === 'old' ? hsk.old : s === 'new' ? hsk.new : s === 'both' ? hsk.old.concat(hsk.new) : [];
+  baseKnown = new Set(list);
+}
+
+function statusOf(key) {
+  const o = overrides[key];
+  if (o !== undefined) return o;
+  if (baseKnown.has(key)) return KNOWN;
+  return impliedKnown(key) ? KNOWN : UNKNOWN;
+}
+
+// A compound outside the base list that the user hasn't marked, but which splits entirely into
+// known words (这个 = 这 + 个, 看起来 = 看 + 起来), counts as known. It stays ONE word on the page:
+// the hover box, definition and status all belong to the whole word, never to its pieces.
+function pieceKnown(k) {
+  const o = overrides[k];
+  return o !== undefined ? o === KNOWN : baseKnown.has(k);
+}
+function impliedKnown(key) {
+  if (!settings.splitKnown || key.length < 2 || !segmenter) return false;
+  const n = key.length, ok = new Array(n + 1).fill(false);
+  ok[0] = true;
+  for (let i = 0; i < n; i++) {
+    if (!ok[i]) continue;
+    for (let j = i + 1; j <= n; j++) {
+      if (i === 0 && j === n) continue;
+      const piece = key.slice(i, j);
+      if (j - i > 1 && !segmenter.has(piece)) continue;
+      if (pieceKnown(piece)) ok[j] = true;
+    }
+  }
+  return ok[n];
+}
+
+// ---------- saving, history, backups ----------
+let saveTimer = null;
+function scheduleSave() {
+  meta.dirty = true;
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    recordHistory();
+    browser.storage.local.set({ words: overrides, meta, history });
+  }, 400);
+}
+
+function setStatusLocal(key, status) {
+  // words that only count as known because their pieces are known keep an explicit mark,
+  // so marking one 不认识 sticks even though its pieces are known
+  const def = baseKnown.has(key) ? KNOWN : impliedKnown(key) ? -1 : UNKNOWN;
+  if (status === def) delete overrides[key];
+  else overrides[key] = status;
+  scheduleSave();
+}
+
+function setStatus(key, status) {
+  setStatusLocal(key, status);
+  syncDoc.words[key] = [status, Date.now()];
+  markSyncDirty();
+}
+
+function setCustom(word, type) {
+  syncDoc.custom[word] = [type, Date.now()];
+  markSyncDirty();
+}
+
+// ---------- GitHub sync ----------
+function markSyncDirty() {
+  syncDirty = true;
+  browser.storage.local.set({ syncDoc });
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(() => syncNow(false), 5000);
+}
+
+async function setSyncState(ok, msg) {
+  syncState = { ok, msg, time: Date.now() };
+  await browser.storage.local.set({ syncState });
+}
+
+async function reloadSegmenter() {
+  segmenter = new ZkSegmenter(await fetchText('data/seg.tsv'));
+  for (const k of Object.keys(overrides)) segmenter.addWord(k);
+  applyCustom();
+}
+
+async function applyRemote(changed) {
+  if (!changed.words.length && !changed.custom.length) return;
+  for (const k of changed.words) {
+    setStatusLocal(k, syncDoc.words[k][0]);
+    segmenter.addWord(k);
+  }
+  if (changed.custom.length) {
+    custom.add = Object.entries(syncDoc.custom).filter(([, v]) => v[0] === 'add').map(([w]) => w);
+    custom.block = Object.entries(syncDoc.custom).filter(([, v]) => v[0] === 'block').map(([w]) => w);
+    await browser.storage.local.set({ custom });
+    await reloadSegmenter();
+  }
+  if (changed.custom.length || changed.words.length > 30) broadcast({ type: 'rescan' });
+  else for (const k of changed.words) broadcast({ type: 'statusChanged', key: k, status: statusOf(k) });
+}
+
+async function syncNow(force) {
+  if (!syncAuth || !syncAuth.token || !syncAuth.gistId || syncing) return;
+  syncing = true;
+  const dirty = syncDirty || force;
+  syncDirty = false;
+  try {
+    const res = await ZkSync.syncOnce({ token: syncAuth.token, gistId: syncAuth.gistId, etag: syncAuth.etag, local: syncDoc, dirty });
+    syncDoc = res.doc;
+    syncAuth.etag = res.etag;
+    await browser.storage.local.set({ syncDoc, syncAuth });
+    await applyRemote(res.changed);
+    await setSyncState(true, '已同步');
+    await processAnkiQueue();
+  } catch (e) {
+    if (dirty) syncDirty = true;
+    await setSyncState(false, String(e.message || e));
+  } finally {
+    syncing = false;
+  }
+}
+
+// Cards queued on the phone get added here whenever Anki is reachable.
+let ankiQueueBusy = false;
+async function processAnkiQueue() {
+  if (ankiQueueBusy || !settings.ankiDeck || !settings.ankiModel || !settings.ankiFieldWord) return;
+  const pending = Object.entries(syncDoc.anki).filter(([, v]) => !v.done).sort((a, b) => a[1].ts - b[1].ts);
+  if (!pending.length) return;
+  ankiQueueBusy = true;
+  let changed = false;
+  try {
+    for (const [id, item] of pending) {
+      const r = await ankiAdd({ key: item.key, form: item.form, sentence: item.before + item.form + item.after, before: item.before, after: item.after, fromQueue: true });
+      if (r.ok || r.code === 'dup') { syncDoc.anki[id].done = Date.now(); changed = true; }
+      else break; // Anki closed or misconfigured: try again next round
+    }
+  } finally {
+    ankiQueueBusy = false;
+  }
+  if (changed) markSyncDirty();
+}
+
+function computeStats() {
+  let known = baseKnown.size, learning = 0, added = 0;
+  for (const [k, v] of Object.entries(overrides)) {
+    const inBase = baseKnown.has(k);
+    if (inBase && v !== KNOWN) known--;
+    if (!inBase && v === KNOWN) { known++; added++; }
+    if (v === LEARNING) learning++;
+  }
+  return { known, learning, added, base: baseKnown.size };
+}
+
+function today() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function recordHistory() {
+  const s = computeStats();
+  history[today()] = { known: s.known, learning: s.learning };
+}
+
+function buildExport() {
+  return { app: 'ziku', version: 2, exported: new Date().toISOString(), settings, words: overrides, custom, history };
+}
+
+async function downloadBackup() {
+  const blob = new Blob([JSON.stringify(buildExport(), null, 1)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  try {
+    await browser.downloads.download({
+      url, filename: `ziku-backups/ziku-backup-${today()}.json`, conflictAction: 'overwrite', saveAs: false
+    });
+  } finally {
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
+  meta.lastBackup = Date.now();
+  meta.dirty = false;
+  await browser.storage.local.set({ meta });
+}
+
+async function maybeBackup() {
+  if (settings.backup === 'off' || !meta.dirty) return;
+  const period = settings.backup === 'daily' ? 864e5 : 7 * 864e5;
+  if (Date.now() - meta.lastBackup < period) return;
+  try { await downloadBackup(); } catch (e) { /* downloads unavailable */ }
+}
+
+async function broadcast(msg) {
+  const tabs = await browser.tabs.query({});
+  for (const t of tabs) browser.tabs.sendMessage(t.id, msg).catch(() => {});
+}
+
+// ---------- highlight CSS (inserted by the browser, so page CSP can't block it) ----------
+function rgba(hex, a) {
+  const h = hex.replace('#', '');
+  const n = parseInt(h.length === 3 ? h.split('').map(c => c + c).join('') : h, 16);
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
+}
+
+function buildCss() {
+  const s = settings;
+  const box = `all: initial !important; position: fixed !important; z-index: 2147483647 !important;
+  background: #1f2023 !important; color: #f2f2f2 !important; border-radius: 8px !important;
+  box-shadow: 0 4px 18px rgba(0,0,0,.35) !important; font: 13px/1.45 system-ui, sans-serif !important;
+  pointer-events: none !important; display: none !important;`;
+  const line = (size, color, extra = '') => `all: initial !important; display: block !important; font: ${size} system-ui, "PingFang SC", "Noto Sans CJK SC", sans-serif !important; color: ${color} !important; ${extra}`;
+  return `
+::highlight(zk-learning) { background-color: ${rgba(s.learningColor, s.learningOpacity)}; }
+::highlight(zk-unknown) { background-color: ${rgba(s.unknownColor, s.unknownOpacity)}; }
+::highlight(zk-hover) { text-decoration: ${s.hoverUnderline ? 'underline 2px rgba(80,120,255,0.9)' : 'none'}; }
+#zk-tooltip { ${box} max-width: 360px !important; padding: 8px 11px !important; }
+#zk-tooltip.zk-show, #zk-toast.zk-show { display: block !important; }
+#zk-tooltip .zk-word { ${line('22px/1.3', '#fff')} }
+#zk-tooltip .zk-py { ${line('14px/1.4', '#9fc3ff', 'margin-top: 2px !important;')} }
+#zk-tooltip .zk-zy { ${line('13px/1.4', '#c9b6ff')} }
+#zk-tooltip .zk-def { ${line('13px/1.45', '#e6e6e6', 'margin-top: 3px !important;')} }
+#zk-tooltip .zk-combo { ${line('13px/1.5', '#ffe08a', 'margin-top: 5px !important;')} }
+#zk-tooltip .zk-st { ${line('11px/1.4', '#a0a0a0', 'margin-top: 6px !important;')} }
+#zk-tooltip .zk-zh, #zk-panel .zk-zh { ${line('13px/1.45', '#e6e6e6', 'margin-top: 6px !important; padding-top: 5px !important; border-top: 1px solid #3a3b40 !important;')} }
+#zk-tooltip .zk-zhh, #zk-panel .zk-zhh { ${line('11px/1.4', '#8fd19e')} }
+#zk-tooltip .zk-ex, #zk-panel .zk-ex { ${line('12px/1.45', '#a9a9b0', 'margin: 1px 0 0 14px !important;')} }
+#zk-toast { ${box} right: 16px !important; bottom: 16px !important; padding: 8px 12px !important; font: 13px/1.4 system-ui, "PingFang SC", sans-serif !important; }
+#zk-panel { ${box} pointer-events: auto !important; left: 0 !important; right: 0 !important; bottom: 0 !important; border-radius: 16px 16px 0 0 !important;
+  padding: 12px 16px calc(14px + env(safe-area-inset-bottom)) !important; max-height: 60vh !important; overflow-y: auto !important; box-sizing: border-box !important; }
+#zk-panel.zk-show { display: block !important; }
+#zk-panel .zk-word { ${line('28px/1.3', '#fff', 'padding-right: 44px !important;')} }
+#zk-panel .zk-py { ${line('17px/1.4', '#9fc3ff', 'margin-top: 2px !important;')} }
+#zk-panel .zk-zy { ${line('15px/1.4', '#c9b6ff')} }
+#zk-panel .zk-def { ${line('15px/1.5', '#e6e6e6', 'margin-top: 4px !important;')} }
+#zk-panel .zk-ex { font-size: 14px !important; }
+#zk-panel .zk-combo { ${line('14px/1.5', '#ffe08a', 'margin-top: 6px !important;')} }
+#zk-panel .zk-row { all: initial !important; display: flex !important; gap: 8px !important; margin-top: 12px !important; }
+#zk-panel .zk-b { all: initial !important; flex: 1 !important; display: flex !important; align-items: center !important; justify-content: center !important; min-height: 48px !important;
+  border-radius: 12px !important; font: 600 16px/1.2 system-ui, "PingFang SC", sans-serif !important; color: #fff !important; background: #33353b !important; text-align: center !important; cursor: pointer !important; }
+#zk-panel .zk-b.zk-sm { min-height: 40px !important; font-size: 14px !important; font-weight: 500 !important; }
+#zk-panel .zk-b.zk-on { box-shadow: inset 0 0 0 3px #fff !important; }
+#zk-panel .zk-b.zk-k { background: #2e7d4f !important; }
+#zk-panel .zk-b.zk-l { background: ${s.learningColor} !important; color: #111 !important; }
+#zk-panel .zk-b.zk-u { background: ${s.unknownColor} !important; color: #111 !important; }
+#zk-panel .zk-x { all: initial !important; position: absolute !important; top: 8px !important; right: 10px !important; width: 40px !important; height: 40px !important;
+  display: flex !important; align-items: center !important; justify-content: center !important; font: 22px/1 system-ui, sans-serif !important; color: #aaa !important; cursor: pointer !important; }
+`;
+}
+
+async function injectCss(tabId, frameId) {
+  const code = insertedCss || (insertedCss = buildCss());
+  try { await browser.tabs.insertCSS(tabId, { code, frameId }); } catch (e) { /* restricted page */ }
+}
+
+async function refreshCssEverywhere() {
+  const old = insertedCss;
+  insertedCss = buildCss();
+  if (old === insertedCss) return;
+  const tabs = await browser.tabs.query({});
+  for (const t of tabs) {
+    if (old) browser.tabs.removeCSS(t.id, { code: old, allFrames: true }).catch(() => {});
+    browser.tabs.insertCSS(t.id, { code: insertedCss, allFrames: true }).catch(() => {});
+  }
+}
+
+// ---------- page comprehension badge ----------
+function updateBadge(tabId) {
+  const frames = tabStats.get(tabId);
+  let known = 0, total = 0;
+  if (frames) for (const f of frames.values()) { known += f.known; total += f.total; }
+  const text = settings.showBadge && settings.enabled && total >= 20 ? `${Math.floor((known / total) * 100)}%` : '';
+  browser.browserAction.setBadgeText({ tabId, text }).catch(() => {});
+  if (text) {
+    const pct = known / total;
+    const color = pct >= 0.95 ? '#2e9e5b' : pct >= 0.85 ? '#c99a00' : '#d64545';
+    browser.browserAction.setBadgeBackgroundColor({ tabId, color }).catch(() => {});
+  }
+}
+
+function pageSummary(tabId) {
+  const frames = tabStats.get(tabId);
+  let known = 0, total = 0;
+  const unknownWords = new Set(), learningWords = new Set();
+  if (frames) for (const f of frames.values()) {
+    known += f.known; total += f.total;
+    f.unknownWords.forEach(w => unknownWords.add(w));
+    f.learningWords.forEach(w => learningWords.add(w));
+  }
+  return { known, total, unknown: unknownWords.size, learning: learningWords.size };
+}
+
+browser.tabs.onUpdated.addListener((tabId, info) => {
+  if (info.status === 'loading' && info.url) { tabStats.delete(tabId); updateBadge(tabId); }
+});
+browser.tabs.onRemoved.addListener((tabId) => tabStats.delete(tabId));
+
+// ---------- dictionary ----------
+async function loadDict() {
+  if (dict) return dict;
+  const tsv = await fetchText('data/cedict.tsv');
+  const d = new Map();
+  for (const line of tsv.split('\n')) {
+    const [s, t, p, defs] = line.split('\t');
+    let arr = d.get(s);
+    if (!arr) d.set(s, arr = []);
+    arr.push([t, p, defs]);
+  }
+  dict = d;
+  return dict;
+}
+
+const TONE_MARKS = { a: 'āáǎàa', e: 'ēéěèe', i: 'īíǐìi', o: 'ōóǒòo', u: 'ūúǔùu', 'ü': 'ǖǘǚǜü' };
+function syllableToMarks(syl) {
+  const m = syl.match(/^([a-zA-Zü:]+)([1-5])$/);
+  if (!m) return syl;
+  const s = m[1].replace(/u:/g, 'ü').replace(/U:/g, 'Ü');
+  const tone = Number(m[2]) - 1;
+  const lower = s.toLowerCase();
+  let idx = -1;
+  if (lower.includes('a')) idx = lower.indexOf('a');
+  else if (lower.includes('e')) idx = lower.indexOf('e');
+  else if (lower.includes('ou')) idx = lower.indexOf('o');
+  else for (let i = lower.length - 1; i >= 0; i--) if ('iouü'.includes(lower[i])) { idx = i; break; }
+  if (idx < 0) return s;
+  const ch = lower[idx];
+  let marked = TONE_MARKS[ch][tone];
+  if (s[idx] !== ch) marked = marked.toUpperCase();
+  return s.slice(0, idx) + marked + s.slice(idx + 1);
+}
+const pinyinMarks = (p) => p.split(' ').map(syllableToMarks).join(' ');
+
+// Common words containing this word, most frequent first (从词典里找含这个词的常用词组).
+const comboCache = new Map();
+function combosFor(key, limit = 6) {
+  if (comboCache.has(key)) return comboCache.get(key);
+  const found = [];
+  for (const [w, entries] of dict) {
+    if (w.length <= key.length || w.length > key.length + 3 || !w.includes(key)) continue;
+    if (entries.every(e => /^[A-Z]/.test(e[1]))) continue; // proper nouns only
+    const lp = segmenter.logp.get(w);
+    if (lp === undefined) continue;
+    found.push([w, lp]);
+  }
+  found.sort((a, b) => b[1] - a[1]);
+  const out = found.slice(0, limit).map(x => x[0]);
+  comboCache.set(key, out);
+  return out;
+}
+
+async function lookup(key) {
+  const d = await loadDict();
+  const entries = (d.get(key) || []).slice().sort((a, b) => /^[A-Z]/.test(a[1]) - /^[A-Z]/.test(b[1]));
+  return {
+    entries: entries.slice(0, 4).map(([t, p, defs]) => ({
+      trad: t, pinyin: pinyinMarks(p), zhuyin: ZkZhuyin(p), defs: defs.split('/').slice(0, 4).join('; ')
+    })),
+    combos: combosFor(key)
+  };
+}
+
+// ---------- monolingual dictionary: 萌典 (教育部重編國語辭典修訂本, via moedict.tw) ----------
+const zhCache = new Map();
+const stripMoe = (t) => String(t || '').replace(/[`~]/g, '').trim();
+async function fetchMoe(word) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 6000);
+  try {
+    const r = await fetch('https://www.moedict.tw/uni/' + encodeURIComponent(word), { signal: ctl.signal });
+    if (!r.ok) return null;
+    const j = await r.json();
+    return j && Array.isArray(j.heteronyms) ? j : null;
+  } catch (e) { return null; } finally { clearTimeout(timer); }
+}
+async function lookupZh(key) {
+  if (zhCache.has(key)) return zhCache.get(key);
+  const p = (async () => {
+    const d = await loadDict();
+    const forms = [...new Set([...(d.get(key) || []).map(e => e[0]), key])];
+    let j = null;
+    for (const f of forms) { j = await fetchMoe(f); if (j) break; }
+    if (!j) return { ok: false, entries: [] };
+    const entries = j.heteronyms.slice(0, 3).map(h => ({
+      pinyin: h.pinyin || '', zhuyin: h.bopomofo || '',
+      defs: (h.definitions || []).slice(0, 4).map(x => ({ type: x.type || '', def: stripMoe(x.def), ex: stripMoe((x.example || [])[0] || (x.quote || [])[0] || '') }))
+    })).filter(h => h.defs.length);
+    return { ok: entries.length > 0, title: stripMoe(j.title), entries };
+  })();
+  zhCache.set(key, p);
+  const res = await p;
+  if (!res.ok) zhCache.delete(key); // try again next time (maybe offline)
+  return res;
+}
+
+// ---------- Anki (AnkiConnect) ----------
+async function anki(action, params = {}) {
+  const r = await fetch(settings.ankiUrl, {
+    method: 'POST',
+    body: JSON.stringify({ action, version: 6, params })
+  });
+  const j = await r.json();
+  if (j.error) throw new Error(j.error);
+  return j.result;
+}
+
+const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+async function ankiAdd({ key, form, sentence, before, after }) {
+  if (!segmenter) await ready;
+  const s = settings;
+  if (!s.ankiDeck || !s.ankiModel || !s.ankiFieldWord) {
+    return { ok: false, code: 'config', error: '先在设置页连接 Anki，选好牌组、笔记类型和字段' };
+  }
+  const info = await lookup(key);
+  const e = info.entries;
+  const values = {
+    [s.ankiFieldWord]: form === key ? esc(form) : `${esc(form)}（${esc(key)}）`,
+    [s.ankiFieldPinyin]: [...new Set(e.map(x => x.pinyin))].join(' / '),
+    [s.ankiFieldZhuyin]: [...new Set(e.map(x => x.zhuyin))].join(' / '),
+    [s.ankiFieldMeaning]: e.map(x => esc(x.defs)).join('<br>'),
+    [s.ankiFieldSentence]: sentence ? `${esc(before)}<b>${esc(form)}</b>${esc(after)}` : '',
+    [s.ankiFieldCombos]: info.combos.join('、')
+  };
+  delete values[''];
+  const fields = {};
+  for (const [k, v] of Object.entries(values)) if (k) fields[k] = v;
+  try {
+    await anki('addNote', {
+      note: {
+        deckName: s.ankiDeck, modelName: s.ankiModel, fields,
+        tags: s.ankiTags.split(/\s+/).filter(Boolean),
+        options: { allowDuplicate: false, duplicateScope: 'deck' }
+      }
+    });
+  } catch (err) {
+    const m = String(err.message || err);
+    if (/duplicate/i.test(m)) return { ok: false, code: 'dup', error: `「${form}」已经在 Anki 里了` };
+    if (/fetch|NetworkError/i.test(m)) return { ok: false, code: 'conn', error: '连不上 Anki：确认 Anki 开着并装了 AnkiConnect' };
+    return { ok: false, code: 'other', error: 'Anki：' + m };
+  }
+  let status = statusOf(key);
+  if (s.ankiSetLearning && status === UNKNOWN) {
+    setStatus(key, LEARNING);
+    status = LEARNING;
+    broadcast({ type: 'statusChanged', key, status });
+  }
+  return { ok: true, status };
+}
+
+// ---------- CSV export of every word with a status ----------
+async function exportCsv() {
+  const d = await loadDict();
+  const keys = new Set([...baseKnown, ...Object.keys(overrides)]);
+  const rows = ['word,traditional,status,source,pinyin'];
+  const q = (s) => /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  for (const k of [...keys].sort()) {
+    const e = (d.get(k) || [])[0];
+    rows.push([k, e ? e[0] : '', STATUS_NAME[statusOf(k)], overrides[k] !== undefined ? 'manual' : 'hsk',
+      e ? pinyinMarks(e[1]) : ''].map(q).join(','));
+  }
+  return '\ufeff' + rows.join('\n');
+}
+
+// ---------- messaging ----------
+browser.runtime.onMessage.addListener((msg, sender) => {
+  return (async () => {
+    await ready;
+    switch (msg.type) {
+      case 'init': {
+        if (sender.tab) injectCss(sender.tab.id, sender.frameId);
+        return { settings };
+      }
+      case 'segment': {
+        return msg.texts.map(t => {
+          const out = [];
+          for (const [a, , form, key] of segmenter.segment(t)) {
+            out.push([a, a + form.length, key, statusOf(key)]);
+          }
+          return out;
+        });
+      }
+      case 'statuses': {
+        const out = {};
+        for (const k of msg.keys) out[k] = statusOf(k);
+        return out;
+      }
+      case 'setStatus': {
+        setStatus(msg.key, msg.status);
+        broadcast({ type: 'statusChanged', key: msg.key, status: msg.status });
+        return true;
+      }
+      case 'setMany': {
+        const keys = new Set();
+        for (const w of msg.words) {
+          if (!HAN_CHAR.test(w)) continue;
+          if (segmenter.has(w)) { keys.add(segmenter.keyOf(w)); continue; }
+          const key = segmenter.keyForNewWord(w);
+          segmenter.addWord(key);
+          segmenter.addWord(w, key);
+          keys.add(key);
+        }
+        for (const k of keys) setStatus(k, msg.status);
+        broadcast({ type: 'rescan' });
+        return keys.size;
+      }
+      case 'defineWord': {
+        const w = msg.text;
+        if (!w || w.length > 16 || ![...w].every(c => HAN_CHAR.test(c) || /[\ud840-\ud8bf\udc00-\udfff]/.test(c))) {
+          return { ok: false, error: '只能选中连续的汉字（最多16个）' };
+        }
+        const key = segmenter.has(w) ? segmenter.keyOf(w) : segmenter.keyForNewWord(w);
+        custom.block = custom.block.filter(x => x !== w && x !== key);
+        if (!custom.add.includes(w)) custom.add.push(w);
+        setCustom(w, 'add');
+        segmenter.boost(w, key);
+        if (key !== w) segmenter.boost(key);
+        await browser.storage.local.set({ custom });
+        broadcast({ type: 'rescan' });
+        return { ok: true, key, status: statusOf(key) };
+      }
+      case 'splitWord': {
+        const { form, key } = msg;
+        if (form.length < 2) return { ok: false, error: '单字没法再拆' };
+        custom.add = custom.add.filter(x => x !== form && x !== key);
+        for (const w of new Set([form, key])) {
+          if (!custom.block.includes(w)) custom.block.push(w);
+          setCustom(w, 'block');
+          segmenter.remove(w);
+        }
+        await browser.storage.local.set({ custom });
+        broadcast({ type: 'rescan' });
+        return { ok: true };
+      }
+      case 'getCustom': return custom;
+      case 'removeCustom': {
+        // undo a user segmentation fix (needs the original data, so reload the segmenter)
+        custom.add = custom.add.filter(x => x !== msg.word);
+        custom.block = custom.block.filter(x => x !== msg.word);
+        setCustom(msg.word, 'none');
+        await browser.storage.local.set({ custom });
+        await reloadSegmenter();
+        broadcast({ type: 'rescan' });
+        return custom;
+      }
+      case 'lookupZh': return lookupZh(msg.key);
+      case 'mergeWords': {
+        // join a word with the one right after it (two clicks instead of selecting text)
+        const w = String(msg.text || '');
+        if (w.length < 2 || w.length > 16 || ![...w].every(c => HAN_CHAR.test(c) || /[\ud840-\ud8bf\udc00-\udfff]/.test(c))) return { ok: false, error: '只能合并连续的汉字（最多16个）' };
+        const key = segmenter.has(w) ? segmenter.keyOf(w) : segmenter.keyForNewWord(w);
+        custom.block = custom.block.filter(x => x !== w && x !== key);
+        if (!custom.add.includes(w)) custom.add.push(w);
+        setCustom(w, 'add');
+        // merging step by step (蚌埠 → 蚌埠住 → 蚌埠住了): drop the in-between word
+        if (msg.prev && msg.prev !== w && custom.add.includes(msg.prev)) {
+          const recent = syncDoc.custom[msg.prev];
+          if (recent && recent[0] === 'add' && Date.now() - recent[1] < 10 * 60000) { custom.add = custom.add.filter(x => x !== msg.prev); setCustom(msg.prev, 'none'); }
+        }
+        segmenter.boost(w, key);
+        if (key !== w) segmenter.boost(key);
+        await browser.storage.local.set({ custom });
+        broadcast({ type: 'rescan' });
+        return { ok: true, key, status: statusOf(key) };
+      }
+      case 'lookup': {
+        return { key: msg.key, status: statusOf(msg.key), ...(await lookup(msg.key)) };
+      }
+      case 'pageStats': {
+        if (!sender.tab) return;
+        let frames = tabStats.get(sender.tab.id);
+        if (!frames) tabStats.set(sender.tab.id, frames = new Map());
+        frames.set(sender.frameId, msg.stats);
+        updateBadge(sender.tab.id);
+        return;
+      }
+      case 'pageSummary': return pageSummary(msg.tabId);
+      case 'stats': return computeStats();
+      case 'history': return history;
+      case 'list': {
+        const out = [];
+        for (const [k, v] of Object.entries(overrides)) if (v === msg.status) out.push(k);
+        return out.sort();
+      }
+      case 'export': return buildExport();
+      case 'exportCsv': return exportCsv();
+      case 'backupNow': await downloadBackup(); return true;
+      case 'import': {
+        const data = msg.data;
+        if (!data || typeof data.words !== 'object') throw new Error('bad file');
+        const clean = {};
+        for (const [k, v] of Object.entries(data.words)) if ([0, 1, 2].includes(v)) clean[k] = v;
+        if (!msg.merge) overrides = {};
+        for (const [k, v] of Object.entries(clean)) setStatus(k, v);
+        for (const k of Object.keys(clean)) segmenter.addWord(k);
+        if (data.custom) {
+          custom.add = [...new Set([...custom.add, ...(data.custom.add || [])])];
+          custom.block = [...new Set([...custom.block, ...(data.custom.block || [])])];
+          for (const w of data.custom.add || []) setCustom(w, 'add');
+          for (const w of data.custom.block || []) setCustom(w, 'block');
+          applyCustom();
+        }
+        if (data.history) history = { ...data.history, ...history };
+        recordHistory();
+        meta.dirty = true;
+        await browser.storage.local.set({ words: overrides, custom, history, meta });
+        broadcast({ type: 'rescan' });
+        return Object.keys(clean).length;
+      }
+      case 'resetWords': {
+        for (const k of Object.keys(overrides)) syncDoc.words[k] = [baseKnown.has(k) ? KNOWN : UNKNOWN, Date.now()];
+        markSyncDirty();
+        overrides = {};
+        recordHistory();
+        await browser.storage.local.set({ words: overrides, history });
+        broadcast({ type: 'rescan' });
+        return true;
+      }
+      case 'ankiAdd': return ankiAdd(msg);
+      case 'syncConnect': {
+        const token = String(msg.token || '').trim();
+        if (!token) return { ok: false, msg: '请先粘贴 GitHub 令牌' };
+        try {
+          const gistId = await ZkSync.findOrCreate(token);
+          syncAuth = { token, gistId, etag: null };
+          await browser.storage.local.set({ syncAuth });
+          await syncNow(true);
+          return { ...syncState, connected: true };
+        } catch (e) {
+          await setSyncState(false, String(e.message || e));
+          return { ...syncState, connected: false };
+        }
+      }
+      case 'syncDisconnect': {
+        syncAuth = null;
+        await browser.storage.local.remove('syncAuth');
+        await setSyncState(null, '未连接');
+        return syncState;
+      }
+      case 'syncNow': await syncNow(true); return { ...syncState, connected: !!syncAuth };
+      case 'syncStatus': {
+        const queued = Object.values(syncDoc.anki).filter(v => !v.done).length;
+        return { ...syncState, connected: !!syncAuth, queued };
+      }
+      case 'ankiPermission': {
+        const r = await anki('requestPermission');
+        return r;
+      }
+      case 'ankiDecks': return { decks: await anki('deckNames'), models: await anki('modelNames') };
+      case 'ankiFields': return anki('modelFieldNames', { modelName: msg.model });
+    }
+  })();
+});
+
+browser.commands.onCommand.addListener(async (cmd) => {
+  if (cmd !== 'toggle-highlights') return;
+  await ready;
+  const cur = (await browser.storage.local.get('settings')).settings || {};
+  await browser.storage.local.set({ settings: { ...cur, enabled: !settings.enabled } });
+});
+
+browser.storage.onChanged.addListener((changes, area) => {
+  if (area !== 'local' || !changes.settings) return;
+  const prevSet = settings.hskSet, prevSplit = settings.splitKnown, prevEnabled = settings.enabled;
+  settings = { ...DEFAULT_SETTINGS, ...(changes.settings.newValue || {}) };
+  if (settings.hskSet !== prevSet || settings.splitKnown !== prevSplit) {
+    rebuildBase();
+    scheduleSave();
+    broadcast({ type: 'rescan' });
+  }
+  if (settings.enabled !== prevEnabled) {
+    browser.browserAction.setTitle({ title: settings.enabled ? '字库' : '字库（已关闭）' });
+    if (!settings.enabled) for (const id of tabStats.keys()) browser.browserAction.setBadgeText({ tabId: id, text: '' });
+  }
+  refreshCssEverywhere();
+});

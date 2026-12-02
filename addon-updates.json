@@ -1,1 +1,13 @@
-{"addons":{}}
+{
+  "addons": {
+    "ziku-word-tracker@local": {
+      "updates": [
+        {
+          "version": "1.3.0",
+          "update_link": "https://github.com/xclapsx-design/ziku-reader/releases/download/addon-v1.3.0/ziku-1.3.0.xpi",
+          "update_hash": "sha256:0ffbb47af8f0b7d649faf4127fd2abc24db7712cae11b571af199d390f27a104"
+        }
+      ]
+    }
+  }
+}

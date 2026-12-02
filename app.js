@@ -315,13 +315,18 @@
       closeSheet();
       setWordStatus(sp.dataset.k, KNOWN);
       sp.classList.remove('flash'); void sp.offsetWidth; sp.classList.add('flash');
+      clearSel(); setTimeout(clearSel, 60); setTimeout(clearSel, 250);
       return;
     }
     tapSpan = sp; tapAt = now;
     clearTimeout(tapTimer);
     tapTimer = setTimeout(() => { tapSpan = null; openSheet(sp); }, 260);
   });
-  $('content').addEventListener('dblclick', (e) => { if (e.target.closest('.w')) e.preventDefault(); });
+  // double tap marks 认识: don't let it also select the word (blue selection + copy menu)
+  const clearSel = () => { try { const s = window.getSelection(); if (s && !s.isCollapsed) s.removeAllRanges(); } catch (e) { /* ignore */ } };
+  $('content').addEventListener('dblclick', (e) => { if (e.target.closest('.w')) { e.preventDefault(); clearSel(); } });
+  $('content').addEventListener('mousedown', (e) => { if (e.detail > 1 && e.target.closest('.w')) e.preventDefault(); });
+  document.addEventListener('selectstart', (e) => { if (Date.now() - tapAt < 600 && e.target && e.target.parentElement && e.target.parentElement.closest && e.target.parentElement.closest('#content')) e.preventDefault(); });
   window.addEventListener('scroll', () => { if (selSpan) placeBubble(selSpan); }, { passive: true });
 
   function placeBubble(sp) {

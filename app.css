@@ -43,6 +43,8 @@ button.icon { background: transparent; color: var(--fg); font-size: 24px; paddin
 .content p { margin: 0 0 .9em; text-indent: 2em; }
 .content h3 { font-size: 1.2em; margin: .4em 0 1em; text-indent: 0; }
 .w { border-radius: 3px; -webkit-tap-highlight-color: transparent; }
+/* the text in a book can't be selected: a double tap marks the word 认识 instead of selecting it */
+#content { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .w.s1 { background: var(--learn); }
 .w.s2 { background: var(--unk); }
 .w.sel { outline: 2px solid var(--acc); outline-offset: 1px; }

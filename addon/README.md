@@ -1,0 +1,40 @@
+# 字库 Zìkù 1.2
+
+Firefox 扩展（需要 Firefox 140 或更新版本）。自动给网页上的中文分词，按你掌握的程度上色：认识的词没有颜色，学习中是黄色，不认识是红色（默认透明度 50%）。
+
+## 快捷键（鼠标放在词上）
+
+1 认识　2 学习中　3 不认识　` 循环切换
+A 加到 Anki（词、拼音、注音、释义、网页原句、常见词组）
+S 把这个词拆开（分词切错时用）
+选中几个字再按 W：把它们合成一个词（比如“蚌埠住了”）
+按住 Shift：显示拼音、注音、英文释义、常见词组
+Alt+Shift+Z：打开 / 关闭所有高亮
+
+工具栏图标上的百分比是本页认识的词占多少。绿色 95% 以上，黄色 85% 到 95%，红色 85% 以下。
+
+## Anki
+
+需要 Anki 开着，并装了 AnkiConnect 插件（代码 2055492159）。在设置页点“连接 Anki”，Anki 弹窗问是否允许时选允许，然后选牌组、笔记类型，再把词语、拼音、原句等对应到你的字段。
+
+## 同步（手机阅读 App）
+
+设置页“同步”一栏粘贴一个 GitHub 令牌（github.com/settings/tokens → Generate new token (classic) → 只勾选 gist）。手机上的“字库阅读”里粘贴同一个令牌。两边每分钟自动同步一次，改了词几秒后就会上传。手机上点“加到 Anki”的词会排队，等电脑上 Firefox 和 Anki 都开着时自动加进去。
+
+## 安装和更新
+
+永久安装：去 https://addons.mozilla.org/developers/ 用 Firefox 账号上传 ziku.xpi，分发方式选“在我自己的设备上分发”（On your own），自动签名后下载，拖进 Firefox 安装。
+
+更新：每个新版本也一样上传签名，然后直接装在旧版本上面。词库会保留。不要先卸载，卸载会删掉词库。
+
+## 数据和备份
+
+词库存在浏览器本地。默认每周自动备份一次（只在有变化时）到“下载/ziku-backups”文件夹。设置页可以导出完整词表 CSV（每个词和它的状态，含 HSK 基础词），以后任何程序都能读，也可以直接上传给 Claude。导入 JSON 备份会和现有词库合并。
+
+词典数据：CC-CEDICT（CC BY-SA 4.0）、jieba 词频（MIT）、complete-hsk-vocabulary（MIT）。
+
+## Updates
+
+The add-on lives in `addon/` of this repository. Raising `version` in `addon/manifest.json` and pushing makes the GitHub Action sign it with Mozilla, attach the signed `.xpi` to a release, and update `addon-updates.json` (served by GitHub Pages). Installed copies point at that file through `update_url`, so Firefox picks up new versions by itself. The dictionary files are shared with the phone app at the repository root and copied in during the build.
+
+Chinese-Chinese definitions come from 萌典 (moedict.tw), which serves the Ministry of Education's 重編國語辭典修訂本 (CC BY-ND 3.0 TW).

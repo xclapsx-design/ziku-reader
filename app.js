@@ -670,7 +670,11 @@
     }
     if ('serviceWorker' in navigator) {
       const hadController = !!navigator.serviceWorker.controller;
-      navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
+        reg.update();
+        // also check whenever the app comes back to the foreground
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
+      }).catch(() => {});
       // a new version finished installing: offer a reload instead of waiting for the next launch
       navigator.serviceWorker.addEventListener('controllerchange', () => {
         if (!hadController || document.querySelector('.upd')) return;

@@ -42,7 +42,7 @@ button.icon { background: transparent; color: var(--fg); font-size: 24px; paddin
 .content { padding: 16px 18px 40vh; max-width: 760px; margin: 0 auto; font-size: var(--fs); line-height: var(--lh); font-family: "Noto Serif CJK SC", "Noto Serif SC", "Source Han Serif SC", "Songti SC", serif; }
 .content p { margin: 0 0 .9em; text-indent: 2em; }
 .content h3 { font-size: 1.2em; margin: .4em 0 1em; text-indent: 0; }
-.w { border-radius: 3px; }
+.w { border-radius: 3px; -webkit-tap-highlight-color: transparent; }
 .w.s1 { background: var(--learn); }
 .w.s2 { background: var(--unk); }
 .w.sel { outline: 2px solid var(--acc); outline-offset: 1px; }

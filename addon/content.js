@@ -565,8 +565,10 @@
   function flash(o) {
     try { const r = makeRange(o); hoverHl.add(r); setTimeout(() => hoverHl.delete(r), 600); } catch (e) { /* ignore */ }
   }
+  let lastTouchTap = 0;
   function onTap(e, x, y) {
     const o = occAtPoint(x, y), now = Date.now();
+    if (o) lastTouchTap = now;
     if (!o) { lastTap = null; return; }
     if (lastTap && now - lastTap.t < 330 && lastTap.o.key === o.key && Math.hypot(x - lastTap.x, y - lastTap.y) < 30) {
       lastTap = null;
@@ -575,7 +577,7 @@
       applyStatus(o.key, KNOWN);
       send({ type: 'setStatus', key: o.key, status: KNOWN }).catch(() => {});
       flash(o);
-      clearSel();
+      clearSel(); setTimeout(clearSel, 60); setTimeout(clearSel, 250);
       return;
     }
     lastTap = { o, t: now, x, y };
@@ -621,7 +623,13 @@
       if (!holdFired) { const o = occAtPoint(e.clientX, e.clientY); if (o) { holdFired = true; openPanel(o); setTimeout(() => { holdFired = false; }, 600); } }
     }
   }
-  function onSelectStart(e) { if (holdFired) e.preventDefault(); }
+  // a double tap on a word on the phone shouldn't select text (it marks the word 认识 instead)
+  function onSelectStart(e) { if (holdFired || Date.now() - lastTouchTap < 600) e.preventDefault(); }
+  function onMouseDownTouch(e) {
+    if (!active || !settings.touchPanel || e.detail < 2) return;
+    if (e.mozInputSource !== 5 && Date.now() - lastTouchTap > 600) return; // real mouse: keep double-click selection
+    if (occAtPoint(e.clientX, e.clientY)) { e.preventDefault(); clearSel(); }
+  }
 
   // ---------------- keys ----------------
   function isEditable(t) {
@@ -738,6 +746,7 @@
     window.addEventListener('touchcancel', onTouchEnd, { passive: false, capture: true });
     window.addEventListener('contextmenu', onContextMenu, true);
     document.addEventListener('selectstart', onSelectStart, true);
+    window.addEventListener('mousedown', onMouseDownTouch, true);
     scan(document.body || document.documentElement);
     if (typeof ZkGram !== 'undefined') ZkGram.setState(settings.gram);
   }
@@ -761,6 +770,7 @@
     window.removeEventListener('touchcancel', onTouchEnd, true);
     window.removeEventListener('contextmenu', onContextMenu, true);
     document.removeEventListener('selectstart', onSelectStart, true);
+    window.removeEventListener('mousedown', onMouseDownTouch, true);
     closePanel();
     if (typeof ZkGram !== 'undefined') ZkGram.stop();
     setHover(null);

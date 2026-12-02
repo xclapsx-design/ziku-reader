@@ -31,37 +31,36 @@ function buildSegmenter() {
 
 function statusOf(key) {
   const v = words[key];
-  return v !== undefined ? v : (baseKnown.has(key) ? KNOWN : UNKNOWN);
+  if (v !== undefined) return v;
+  if (baseKnown.has(key)) return KNOWN;
+  return impliedKnown(key) ? KNOWN : UNKNOWN;
 }
 
-function refine(form, key) {
-  const whole = [[0, form.length, key]];
-  if (!settings.splitKnown || form.length < 2 || words[key] !== undefined || baseKnown.has(key)) return whole;
-  if (custom.add.includes(form) || custom.add.includes(key)) return whole;
-  const n = form.length;
-  const best = new Array(n + 1).fill(Infinity), prev = new Array(n + 1).fill(-1);
-  best[0] = 0;
+// A compound outside the base list that splits entirely into known words (这个 = 这 + 个) counts as
+// known by default, but it stays ONE word: one tap target, one definition, one status.
+function pieceKnown(k) {
+  const v = words[k];
+  return v !== undefined ? v === KNOWN : baseKnown.has(k);
+}
+function impliedKnown(key) {
+  if (!settings.splitKnown || key.length < 2) return false;
+  const n = key.length, ok = new Array(n + 1).fill(false);
+  ok[0] = true;
   for (let i = 0; i < n; i++) {
-    if (best[i] === Infinity) continue;
+    if (!ok[i]) continue;
     for (let j = i + 1; j <= n; j++) {
       if (i === 0 && j === n) continue;
-      const piece = form.slice(i, j);
+      const piece = key.slice(i, j);
       if (j - i > 1 && !segmenter.has(piece)) continue;
-      if (statusOf(segmenter.keyOf(piece)) !== KNOWN) continue;
-      if (best[i] + 1 < best[j]) { best[j] = best[i] + 1; prev[j] = i; }
+      if (pieceKnown(piece)) ok[j] = true;
     }
   }
-  if (best[n] === Infinity) return whole;
-  const out = [];
-  for (let j = n; j > 0; j = prev[j]) out.unshift([prev[j], j, segmenter.keyOf(form.slice(prev[j], j))]);
-  return out;
+  return ok[n];
 }
 
 function segment(t) {
   const out = [];
-  for (const [a, , form, key] of segmenter.segment(t)) {
-    for (const [x, y, k] of refine(form, key)) out.push([a + x, a + y, k, statusOf(k)]);
-  }
+  for (const [a, , form, key] of segmenter.segment(t)) out.push([a, a + form.length, key, statusOf(key)]);
   return out;
 }
 

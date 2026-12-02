@@ -266,9 +266,40 @@
     return e;
   }
 
+  const gramAt = (o) => (o && typeof ZkGram !== 'undefined') ? ZkGram.at(o.node, o.start) : [];
+  const LVN = { 5: 'HSK 5', 6: 'HSK 6', 7: 'HSK 7–9' };
+  // grammar explanation box (句型雷达)
+  function gramBox(hits, full) {
+    const box = el('div', 'zk-g');
+    for (const h of hits) {
+      const p = h.p, t = h.trad;
+      box.appendChild(el('div', 'zk-gh', `语法 · ${LVN[p.lv]} · ${t ? p.nameT : p.name}`));
+      if (!full) continue;
+      box.appendChild(el('div', 'zk-gen', p.en));
+      for (const x of (t ? p.exT : p.ex).slice(0, 2)) box.appendChild(el('div', 'zk-gex', x));
+    }
+    return box;
+  }
+  function hideGrammar(id) {
+    browser.storage.local.get('settings').then(r => {
+      const cur = r.settings || {}, g = { ...(cur.gram || {}) };
+      g.hidden = [...new Set([...(g.hidden || []), id])];
+      return browser.storage.local.set({ settings: { ...cur, gram: g } });
+    });
+    toast('这个语法以后不再标出');
+  }
   async function updateTooltip() {
-    if (!tooltipWanted()) { if (tooltip) tooltip.classList.remove('zk-show'); return; }
+    const g = gramAt(hovered), gramOnly = !tooltipWanted() && g.length && settings && settings.gramHover !== false;
+    if (!tooltipWanted() && !gramOnly) { if (tooltip) tooltip.classList.remove('zk-show'); return; }
     const o = hovered;
+    if (gramOnly) {
+      if (!tooltip) { tooltip = document.createElement('div'); tooltip.id = 'zk-tooltip'; document.documentElement.appendChild(tooltip); }
+      tooltip.replaceChildren(gramBox(g, true));
+      tooltip.appendChild(el('div', 'zk-st', '按住 Shift 看这个词的释义'));
+      tooltip.classList.add('zk-show');
+      positionTooltip();
+      return;
+    }
     if (!tooltip) {
       tooltip = document.createElement('div');
       tooltip.id = 'zk-tooltip';
@@ -280,6 +311,8 @@
     if (hovered !== o || !tooltipWanted()) return;
     tooltip.replaceChildren();
     fillWordInfo(tooltip, o, form, info, zh);
+    const gh = gramAt(o);
+    if (gh.length) tooltip.appendChild(gramBox(gh, true));
     const st = statusOf.get(o.key);
     const k = settings;
     tooltip.appendChild(el('div', 'zk-st',
@@ -483,6 +516,8 @@
     if (info.entries.length) head.appendChild(el('span', 'zk-py', [...new Set(info.entries.map(e => e.pinyin))].join(' / ')));
     panel.appendChild(head);
     if (!more) panel.appendChild(el('div', 'zk-def1', info.entries.length ? info.entries[0].defs.split('; ').slice(0, 2).join('; ') : '（英文词典里没有这个词，点“更多”）'));
+    const gh = gramAt(o);
+    if (gh.length && !more) panel.appendChild(gramBox(gh, false));
     const st = statusOf.get(o.key) ?? UNKNOWN;
     const setSt = (n) => {
       applyStatus(o.key, n);
@@ -515,6 +550,12 @@
           send({ type: 'splitWord', form, key: o.key }).then(r => toast(r.ok ? `「${form}」以后会拆开` : r.error));
         }));
       box.appendChild(row2);
+      if (gh.length) {
+        box.appendChild(gramBox(gh, true));
+        const row3 = el('div', 'zk-row');
+        for (const h of gh) row3.append(btn('zk-sm', `「${h.trad ? h.p.nameT : h.p.name}」我会了，不再标`, () => { closePanel(); hideGrammar(h.p.id); }));
+        box.appendChild(row3);
+      }
       panel.appendChild(box);
     }
     placePanel();
@@ -698,6 +739,7 @@
     window.addEventListener('contextmenu', onContextMenu, true);
     document.addEventListener('selectstart', onSelectStart, true);
     scan(document.body || document.documentElement);
+    if (typeof ZkGram !== 'undefined') ZkGram.setState(settings.gram);
   }
 
   function stop() {
@@ -720,6 +762,7 @@
     window.removeEventListener('contextmenu', onContextMenu, true);
     document.removeEventListener('selectstart', onSelectStart, true);
     closePanel();
+    if (typeof ZkGram !== 'undefined') ZkGram.stop();
     setHover(null);
     hl[LEARNING].clear(); hl[UNKNOWN].clear(); hoverHl.clear();
     for (const set of keyOccs.values()) for (const o of set) { o.range = null; nodeOccs.delete(o.node); }
@@ -754,7 +797,7 @@
     const want = computeActive();
     if (want && !active) start();
     else if (!want && active) stop();
-    else updateTooltip();
+    else { updateTooltip(); if (active && typeof ZkGram !== 'undefined') ZkGram.setState(settings.gram); }
     const oldEnabled = changes.settings.oldValue ? changes.settings.oldValue.enabled !== false : true;
     if (window === window.top && document.hasFocus() && oldEnabled !== settings.enabled) {
       toast(settings.enabled ? '字库：高亮已打开' : '字库：高亮已关闭');

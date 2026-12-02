@@ -47,6 +47,21 @@
     $(id).checked = s[id];
     $(id).onchange = () => save({ [id]: $(id).checked });
   }
+  // ---------- grammar ----------
+  const G0 = { on: true, lv: { 5: false, 6: true, 7: true }, hidden: [] };
+  const gram = () => ({ ...G0, ...(s.gram || {}), lv: { ...G0.lv, ...((s.gram || {}).lv || {}) }, hidden: (s.gram || {}).hidden || [] });
+  function showGram() {
+    const g = gram();
+    $('gOn').checked = g.on; $('g5').checked = !!g.lv[5]; $('g6').checked = !!g.lv[6]; $('g7').checked = !!g.lv[7];
+    $('gHidden').textContent = g.hidden.length ? g.hidden.length + ' 个' : '没有';
+    $('gReset').disabled = !g.hidden.length;
+  }
+  const saveGram = () => { const g = gram(); g.on = $('gOn').checked; g.lv = { 5: $('g5').checked, 6: $('g6').checked, 7: $('g7').checked }; save({ gram: g }); showGram(); };
+  for (const id of ['gOn', 'g5', 'g6', 'g7']) $(id).onchange = saveGram;
+  $('gReset').onclick = () => { const g = gram(); g.hidden = []; save({ gram: g }); showGram(); };
+  $('gramHover').checked = s.gramHover !== false;
+  $('gramHover').onchange = () => save({ gramHover: $('gramHover').checked });
+  showGram();
   $('hskSet').addEventListener('change', () => setTimeout(() => { loadList(); loadStats(); }, 600));
   demo();
 

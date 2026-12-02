@@ -1,5 +1,5 @@
 // Offline support: keep the app and dictionary on the phone.
-const VERSION = 'ziku-reader-1.4.1';
+const VERSION = 'ziku-reader-1.4.2';
 const FILES = [
   './', 'index.html', 'release.js', 'addon/lib/patterns.js', 'addon/lib/engine.js', 'app.css', 'app.js', 'books.js', 'worker.js', 'manifest.webmanifest',
   'fflate.min.js', 'sync.js', 'segmenter.js', 'zhuyin.js',
@@ -8,7 +8,8 @@ const FILES = [
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
+  // cache: 'reload' skips the browser's HTTP cache, so a new version never stores old copies of files
+  e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {

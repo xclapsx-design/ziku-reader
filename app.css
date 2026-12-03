@@ -189,3 +189,4 @@ button.icon { background: transparent; color: var(--fg); font-size: 24px; paddin
 .reportInner .tw { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 12px; }
 .reportInner .tw span { background: var(--unk); padding: 3px 8px; border-radius: 6px; }
 .reportInner .tw span small { color: var(--mut); margin-left: 3px; }
+.stBook .eta { color: var(--acc, #4a90e2); font-size: 12.5px; margin-top: 6px; line-height: 1.45; }

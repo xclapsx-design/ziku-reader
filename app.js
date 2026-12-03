@@ -257,6 +257,9 @@
     const s = dt / 1000;
     const td = cur.meta.tdev || (cur.meta.tdev = {});
     td[deviceId] = (td[deviceId] || 0) + s;
+    // reading speed for this book: [characters, seconds] per device, both only counted from now on
+    const rd = cur.meta.rd || (cur.meta.rd = {}), m = rd[deviceId] || (rd[deviceId] = [0, 0]);
+    m[1] += s;
     cur.meta.timeT = now;
     const k = dayKey();
     readLog[k] = (readLog[k] || 0) + s;
@@ -265,6 +268,29 @@
   }
   setInterval(tick, 10000);
   document.addEventListener('visibilitychange', () => { tick(); lastTick = Date.now(); if (document.hidden) { kvSet('readLog', readLog); saveLibrary(); } });
+
+  // Time left for a book: characters still to read ÷ your reading speed.
+  // Speed = characters you scrolled past in this book ÷ time spent on it (all devices); until there is
+  // enough of that, your 7-day speed over all books; if neither exists, the older guess from % and time.
+  const fmtChars = (n) => n >= 10000 ? (n / 10000).toFixed(n >= 100000 ? 0 : 1) + ' 万字' : Math.round(n).toLocaleString() + ' 字';
+  function bookEta(b, pct, t, speed7, perDay) {
+    if (pct >= 100) return '';
+    let c = 0, sec = 0;
+    for (const m of Object.values(b.rd || {})) { c += m[0] || 0; sec += m[1] || 0; }
+    const own = c >= 2000 && sec >= 300 ? c / (sec / 60) : 0;
+    const spd = own || speed7;
+    let left, lead;
+    if (b.chars && spd) {
+      const rest = b.chars * (100 - pct) / 100;
+      left = rest / spd * 60;
+      lead = `还剩约 ${fmtChars(rest)}，按${own ? '你读这本书的' : '最近 7 天的'}速度 ${Math.round(spd)} 字/分，还要约 ${fmtDur(left)}`;
+    } else if (t >= 600 && pct >= 3) {
+      left = t * (100 - pct) / pct;
+      lead = `照目前的进度还要约 ${fmtDur(left)}`;
+    } else return b.chars ? `还剩约 ${fmtChars(b.chars * (100 - pct) / 100)}，多读一会儿就能算出要多久` : '';
+    if (perDay >= 300) lead += `；按每天 ${fmtDur(perDay)}算，约 ${Math.max(1, Math.ceil(left / perDay))} 天读完`;
+    return lead;
+  }
 
   function renderStats() {
     const today = dayKey();
@@ -292,7 +318,10 @@
     // reading speed, streak, characters
     let wSec = 0, wChars = 0;
     for (let i = 0; i < 7; i++) { const d = new Date(); d.setDate(d.getDate() - i); const k = dayKey(d); if (charLog[k] && readLog[k] >= 60) { wSec += readLog[k]; wChars += charLog[k]; } }
-    $('stSpeed').textContent = wSec >= 120 ? Math.round(wChars / (wSec / 60)) + ' 字/分' : '–';
+    const speed7 = wSec >= 120 ? wChars / (wSec / 60) : 0;
+    $('stSpeed').textContent = speed7 ? Math.round(speed7) + ' 字/分' : '–';
+    let d7 = 0, n7 = 0; for (let i = 1; i <= 7; i++) { const d = new Date(); d.setDate(d.getDate() - i); const v = readLog[dayKey(d)] || 0; d7 += v; if (v) n7++; }
+    const perDay = n7 >= 2 ? d7 / 7 : 0; // average seconds a day over the last 7 full days
     $('stChars').textContent = Math.round(charLog[today] || 0).toLocaleString() + ' 字';
     let streak = 0;
     for (let i = 0; i < 3650; i++) {
@@ -331,16 +360,17 @@
       const r = document.createElement('div'); r.className = 'row2';
       const left = document.createElement('span'); left.textContent = `${pct >= 100 ? '读完了' : Math.floor(pct) + '%'} · 第 ${b.pos.ch + 1} / ${b.nch} 章`;
       const right = document.createElement('span');
-      let txt = t ? '读了 ' + fmtDur(t) : '还没开始计时';
-      if (t >= 600 && pct >= 3 && pct < 100) txt += ' · 照这个速度还要约 ' + fmtDur(t * (100 - pct) / pct);
-      right.textContent = txt;
+      right.textContent = t ? '读了 ' + fmtDur(t) : '还没开始计时';
       r.append(left, right);
+      const eta = bookEta(b, pct, t, speed7, perDay);
       const r2 = document.createElement('div'); r2.className = 'row2';
       const cv = document.createElement('span');
       cv.textContent = b.cov && b.cov.total ? `全书认识 ${Math.floor(b.cov.known / b.cov.total * 100)}% · ${b.cov.unique.toLocaleString()} 个不同的生词` : '难度还没算';
       const lr = document.createElement('span'); lr.textContent = b.learned ? `在这本书里新认识 ${b.learned} 个词` : '';
       r2.append(cv, lr);
-      el.append(tt, prog, r, r2);
+      el.append(tt, prog, r);
+      if (eta) { const r3 = document.createElement('div'); r3.className = 'eta'; r3.textContent = eta; el.appendChild(r3); }
+      el.append(r2);
       const cp = b.chPct || {};
       if (Object.keys(cp).length >= 2) {
         const sp = document.createElement('div'); sp.className = 'spark';
@@ -375,6 +405,7 @@
     if (!n || n > 6000) return; // big jumps (table of contents) are not reading
     const k = dayKey();
     charLog[k] = (charLog[k] || 0) + n;
+    { const rd = cur.meta.rd || (cur.meta.rd = {}), m = rd[deviceId] || (rd[deviceId] = [0, 0]); m[0] += n; }
     clearTimeout(logTimer2); logTimer2 = setTimeout(() => kvSet('charLog', charLog), 3000);
     if (settings.autoAsk) countSeen(passed);
   }
@@ -746,6 +777,7 @@
     if (!meta || !book) { toast('找不到这本书'); return; }
     meta.opened = Date.now();
     meta.clen = book.chapters.map(c => c.paras.reduce((n, t) => n + t.length, 0));
+    meta.chars = meta.clen.reduce((a, b) => a + b, 0);
     saveLibrary();
     cur = { meta, book, ch: meta.pos.ch };
     lastPos = null;
@@ -1181,7 +1213,7 @@
           if (!lb) {
             showBookSync(`正在下载《${rb.title}》…`);
             await downloadBook(id);
-            library.push({ id, title: rb.title, author: rb.author || '', nch: rb.nch, kind: rb.kind, src: rb.src, pos: rb.pos || { ch: 0, p: 0 }, posT: rb.posT || 0, pct: rb.pct, tdev: { ...(rb.tdev || {}) }, added: rb.added || Date.now(), opened: 0 });
+            library.push({ id, title: rb.title, author: rb.author || '', nch: rb.nch, kind: rb.kind, src: rb.src, pos: rb.pos || { ch: 0, p: 0 }, posT: rb.posT || 0, pct: rb.pct, tdev: { ...(rb.tdev || {}) }, rd: JSON.parse(JSON.stringify(rb.rd || {})), chars: rb.chars, added: rb.added || Date.now(), opened: 0 });
             changedLocal = true;
           } else {
             if ((rb.posT || 0) > (lb.posT || 0) && !(cur && cur.meta.id === id)) {
@@ -1196,12 +1228,21 @@
               if (b > a + 1) { lt[d] = b; changedLocal = true; }
               else if (a > b + 1) { rt[d] = a; changedRemote = true; }
             }
+            // reading speed counters: per device, keep whichever copy has counted more time
+            const lr = lb.rd || (lb.rd = {}), rr = rb.rd || (rb.rd = {});
+            for (const d of new Set([...Object.keys(lr), ...Object.keys(rr)])) {
+              const a = lr[d] || [0, 0], b = rr[d] || [0, 0];
+              if (b[1] > a[1] + 1) { lr[d] = [b[0], b[1]]; changedLocal = true; }
+              else if (a[1] > b[1] + 1) { rr[d] = [a[0], a[1]]; changedRemote = true; }
+            }
+            if (!lb.chars && rb.chars) { lb.chars = rb.chars; changedLocal = true; }
+            else if (lb.chars && rb.chars !== lb.chars) { rb.chars = lb.chars; changedRemote = true; }
           }
         }
         for (const b of library) {
           if (remote[b.id]) continue;
           showBookSync(`正在上传《${b.title}》…`);
-          if (await uploadBook(b)) { remote[b.id] = { title: b.title, author: b.author || '', nch: b.nch, kind: b.kind, src: b.src, pos: b.pos, posT: b.posT || 0, pct: b.pct, tdev: b.tdev || {}, added: b.added }; changedRemote = true; }
+          if (await uploadBook(b)) { remote[b.id] = { title: b.title, author: b.author || '', nch: b.nch, kind: b.kind, src: b.src, pos: b.pos, posT: b.posT || 0, pct: b.pct, tdev: b.tdev || {}, rd: b.rd || {}, chars: b.chars, added: b.added }; changedRemote = true; }
         }
         if (changedLocal) { await saveLibrary(); if (!$('library').hidden) renderLibrary(); }
         if (changedRemote) {

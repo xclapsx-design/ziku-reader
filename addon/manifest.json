@@ -2,7 +2,7 @@
   "manifest_version": 2,
   "name": "字库 Zìkù — Chinese word tracker",
   "short_name": "字库",
-  "version": "1.8.1",
+  "version": "1.8.2",
   "description": "Highlights Chinese words on any page by how well you know them (known / learning / unknown). Hover a word and press a key to change its status.",
   "icons": {
     "48": "icons/icon48.png",

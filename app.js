@@ -132,8 +132,10 @@
     if (name === 'words') openWordTable();
   }
   window.addEventListener('popstate', () => {
-    if (!$('toc').hidden) { $('toc').hidden = true; return; }
-    if (!$('sheet').hidden) { closeSheet(); return; }
+    // a popup was open: close it and stay on this page (put the page's history step back)
+    const stay = () => { for (const v of ['reader', 'settings', 'stats', 'review', 'words']) if (!$(v).hidden) { history.pushState({ v }, ''); return; } };
+    if (!$('toc').hidden) { $('toc').hidden = true; stay(); return; }
+    if (!$('sheet').hidden) { closeSheet(); stay(); return; }
     if (!$('settings').hidden && cur && cur.fromReader) { cur.fromReader = false; showView('reader', false); return; }
     showView('library', false);
   });
@@ -154,8 +156,19 @@
     scheduleCoverage();
   }
 
+  let libTab = 'book';
+  const kindOf = (b) => b.kind === 'article' ? 'article' : 'book';
+  for (const b of $('libTabs').querySelectorAll('button')) b.onclick = () => { libTab = b.dataset.t; renderLibrary(); };
   function renderLibrary() {
-    const list = library.slice().sort((a, b) => (b.opened || b.added) - (a.opened || a.added));
+    const list = library.filter(b => kindOf(b) === libTab).sort((a, b) => (b.opened || b.added) - (a.opened || a.added));
+    for (const b of $('libTabs').querySelectorAll('button')) {
+      const n = library.filter(x => kindOf(x) === b.dataset.t).length;
+      b.textContent = (b.dataset.t === 'book' ? '书' : '文章') + (n ? ` (${n})` : '');
+      b.classList.toggle('on', b.dataset.t === libTab);
+    }
+    $('importLbl').hidden = libTab !== 'book';
+    $('pasteBtn').hidden = libTab !== 'article';
+    $('emptyLib').textContent = libTab === 'book' ? '还没有书。点上面的按钮，从手机里选一个 EPUB 或 TXT 文件。' : '还没有文章。在浏览器或别的 App 里点“分享”，选“字库阅读”，文章就会出现在这里。';
     $('emptyLib').hidden = list.length > 0;
     $('books').replaceChildren(...list.map(b => {
       const el = document.createElement('div');
@@ -164,7 +177,9 @@
       info.className = 'info';
       const t = document.createElement('div'); t.className = 't'; t.textContent = b.title;
       const m = document.createElement('div'); m.className = 'm';
-      m.textContent = `${b.author ? b.author + ' · ' : ''}第 ${b.pos.ch + 1} / ${b.nch} 章 · ${Math.floor(bookPct(b))}%${bookTime(b) >= 60 ? ' · 读了 ' + fmtDur(bookTime(b)) : ''}`;
+      m.textContent = kindOf(b) === 'article'
+        ? `${b.src ? b.src.replace(/^https?:\/\/(www\.)?/, '').split('/')[0] + ' · ' : ''}${new Date(b.added).toLocaleDateString()} · ${Math.floor(bookPct(b))}%`
+        : `${b.author ? b.author + ' · ' : ''}第 ${b.pos.ch + 1} / ${b.nch} 章 · ${Math.floor(bookPct(b))}%${bookTime(b) >= 60 ? ' · 读了 ' + fmtDur(bookTime(b)) : ''}`;
       const prog = document.createElement('div'); prog.className = 'prog';
       const bar = document.createElement('div'); bar.style.width = `${bookPct(b)}%`;
       prog.appendChild(bar);
@@ -489,7 +504,8 @@
       const w = document.createElement('div'); w.className = 'w'; w.textContent = k;
       const py = document.createElement('div'); if (info.entries.length) setPinyin(py, [...new Set(info.entries.map(x => x.pinyin))].join(' / '));
       const df = document.createElement('div'); df.textContent = info.entries.length ? info.entries.slice(0, 2).map(x => x.defs).join(' / ') : '（词典里没有）';
-      ans.append(w, py, df);
+      const ex = document.createElement('div'); ex.className = 'expl'; showExpl(ex, k);
+      ans.append(w, py, df, ex);
     };
     card.append(show, ans, btns);
   }
@@ -513,6 +529,15 @@
         if (!$('library').hidden) renderLibrary(); else scheduleCoverage();
       }
     } catch (e) { /* try again later */ } finally { covBusy = false; }
+  }
+
+  // ---------------- Claude-written explanations, shipped with the app (expl.json, free and offline) ----------------
+  let EXPL = null, explLoading = null;
+  function loadExpl() { return explLoading || (explLoading = fetch('expl.json').then(r => r.json()).then(j => (EXPL = j)).catch(() => (EXPL = {}))); }
+  async function showExpl(el, key) {
+    el.hidden = true; el.textContent = '';
+    const e = (await loadExpl())[key];
+    if (e) { el.textContent = e; el.hidden = false; }
   }
 
   // ---------------- 词表: HSK 1–9 and everything else, known or not ----------------
@@ -590,6 +615,7 @@
     const info = await call('lookup', { key: sp._x[0] });
     if (wlSel !== sp) return;
     if (info.entries.length) { setPinyin($('wlpPy'), [...new Set(info.entries.map(x => x.pinyin))].join(' / ')); $('wlpDef').textContent = info.entries[0].defs; }
+    showExpl($('wlpExpl'), sp._x[0]);
   });
   for (const b of $('wlPop').querySelectorAll('button')) b.onclick = async () => {
     if (!wlSel) return;
@@ -602,6 +628,116 @@
   document.addEventListener('click', (e) => { if (!$('wlPop').hidden && !e.target.closest('#wlPop') && !e.target.closest('#wlGrid')) { $('wlPop').hidden = true; wlSel = null; } });
   $('openWords').onclick = () => showView('words');
   $('closeWords').onclick = () => history.back();
+
+  // ---------------- articles: shared from other apps (Android share sheet) or pasted ----------------
+  const CJK = /[\u3400-\u9fff]/;
+  function cleanMd(t) {
+    return t.replace(/!\[[^\]]*\]\([^)]*\)/g, '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/^#{1,6}\s*/gm, '')
+      .replace(/[*_`>]{1,3}/g, '').replace(/^\s*[-+]\s+/gm, '').replace(/https?:\/\/\S+/g, '');
+  }
+  function textToParas(t) {
+    return t.replace(/\r/g, '').split(/\n+/).map(l => l.replace(/[\s　]+/g, ' ').trim()).filter(l => l.length >= 2 && CJK.test(l));
+  }
+  async function fetchArticle(url) {
+    // r.jina.ai turns a web page into plain text and allows apps like this one to read it
+    const r = await fetch('https://r.jina.ai/' + url, { headers: { Accept: 'text/plain' } });
+    if (!r.ok) throw new Error('网页打不开（' + r.status + '）');
+    const raw = await r.text();
+    const title = ((raw.match(/^Title:\s*(.+)$/m) || [])[1] || '').trim();
+    const body = raw.includes('Markdown Content:') ? raw.split('Markdown Content:').slice(1).join('') : raw;
+    return { title, paras: textToParas(cleanMd(body)) };
+  }
+  async function addArticle({ title, text, url }) {
+    url = (url || '').trim();
+    if (!url && /^https?:\/\/\S+$/.test((text || '').trim())) { url = text.trim(); text = ''; }
+    if (!url) { const m = (text || '').match(/https?:\/\/\S+/); if (m && textToParas(text.replace(m[0], '')).join('').length < 40) { url = m[0]; text = ''; } }
+    let paras = textToParas(text || ''), t = (title || '').trim();
+    if (paras.join('').length < 40 && url) {
+      toast('正在打开网页…', 60000);
+      try { const a = await fetchArticle(url); paras = a.paras; t = t || a.title; }
+      catch (e) { toast('网页内容拿不到：' + e.message + '。可以在网页上全选文字再分享。', 6000); return; }
+    }
+    if (!paras.length) { toast('没找到中文内容。可以在网页上选中文字再分享。', 5000); return; }
+    t = t || paras[0].slice(0, 24);
+    const id = 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    const chapters = [];
+    for (let i = 0, n = 1; i < paras.length; n++) { let c = 0; const ps = []; while (i < paras.length && (c < 6000 || !ps.length)) { c += paras[i].length; ps.push(paras[i++]); } chapters.push({ title: chapters.length || i < paras.length ? `${t}（${n}）` : t, paras: ps }); }
+    if (chapters.length === 1) chapters[0].title = t;
+    await bookPut({ id, chapters });
+    library.push({ id, title: t, author: '', kind: 'article', src: url || '', nch: chapters.length, pos: { ch: 0, p: 0 }, added: Date.now(), opened: 0 });
+    await saveLibrary();
+    scheduleBookSync(2000);
+    libTab = 'article';
+    toast(`加好了：《${t}》`);
+    renderLibrary();
+    setTimeout(scheduleCoverage, 500);
+    return id;
+  }
+  $('pasteBtn').onclick = () => { $('pasteText').value = ''; $('pasteBox').hidden = false; $('pasteText').focus(); };
+  $('pasteCancel').onclick = () => { $('pasteBox').hidden = true; };
+  $('pasteGo').onclick = async () => { const v = $('pasteText').value; $('pasteBox').hidden = true; if (v.trim()) await addArticle({ text: v }); };
+  async function handleShare() {
+    const q = new URLSearchParams(location.search);
+    if (!q.has('share_text') && !q.has('share_url') && !q.has('share_title')) return;
+    history.replaceState({ v: 'library' }, '', location.pathname);
+    await addArticle({ title: q.get('share_title') || '', text: q.get('share_text') || '', url: q.get('share_url') || '' });
+  }
+
+  // ---------------- weekly report ----------------
+  let tapLog = {};
+  function logTap(key) {
+    const k = dayKey(); const d = tapLog[k] || (tapLog[k] = {}); d[key] = (d[key] || 0) + 1;
+    clearTimeout(tapTimer2); tapTimer2 = setTimeout(() => {
+      const cut = dayKey(new Date(Date.now() - 60 * 864e5));
+      for (const x of Object.keys(tapLog)) if (x < cut) delete tapLog[x];
+      kvSet('tapLog', tapLog);
+    }, 3000);
+  }
+  let tapTimer2 = null;
+  const mondayOf = (d) => { const x = new Date(d); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; };
+  async function weekReport(force) {
+    const thisMon = mondayOf(new Date()), lastMon = new Date(thisMon); lastMon.setDate(lastMon.getDate() - 7);
+    const wk = dayKey(lastMon);
+    if (!force && (await kvGet('reportSeen')) === wk) return;
+    const days = []; for (let i = 0; i < 7; i++) { const d = new Date(lastMon); d.setDate(d.getDate() + i); days.push(d); }
+    const secs = days.map(d => readLog[dayKey(d)] || 0), total = secs.reduce((a, b) => a + b, 0);
+    if (!force && total < 60) return;
+    const chars = days.reduce((a, d) => a + (charLog[dayKey(d)] || 0), 0);
+    const best = secs.indexOf(Math.max(...secs));
+    const before = (k) => { let b = null; for (const [x, v] of Object.entries(wordLog)) if (x <= k && (!b || x > b[0])) b = [x, v]; return b ? b[1][0] : null; };
+    const sunday = new Date(thisMon); sunday.setDate(sunday.getDate() - 1);
+    const kStart = before(dayKey(new Date(lastMon.getTime() - 864e5))) ?? before(dayKey(lastMon)), kEnd = before(dayKey(sunday));
+    const learned = kStart != null && kEnd != null ? kEnd - kStart : null;
+    const taps = {}; for (const d of days) for (const [k, n] of Object.entries(tapLog[dayKey(d)] || {})) taps[k] = (taps[k] || 0) + n;
+    const tops = Object.entries(taps).filter(([k]) => !doc.words[k] || doc.words[k][0] !== KNOWN).sort((a, b) => b[1] - a[1]).slice(0, 10);
+    const DN = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+    const el = $('reportInner'); el.replaceChildren();
+    const h = document.createElement('h2'); h.textContent = '上周报告';
+    const sub = document.createElement('div'); sub.className = 'sub'; sub.textContent = `${lastMon.getMonth() + 1}/${lastMon.getDate()} – ${sunday.getMonth() + 1}/${sunday.getDate()}`;
+    const g = document.createElement('div'); g.className = 'rg';
+    for (const [v, l] of [[fmtDur(total), '阅读时间'], [Math.round(chars).toLocaleString() + ' 字', '读了'], [learned == null ? '–' : (learned >= 0 ? '+' : '') + learned, '新认识的词'], [secs[best] ? DN[best] + ' · ' + fmtDur(secs[best]) : '–', '读得最多的一天']]) {
+      const c = document.createElement('div'); const b = document.createElement('b'); b.textContent = v; const s = document.createElement('span'); s.textContent = l; c.append(b, s); g.appendChild(c);
+    }
+    el.append(h, sub, g);
+    const th = document.createElement('div'); th.innerHTML = '<b>查得最多、还没学会的词</b>';
+    const tw = document.createElement('div'); tw.className = 'tw';
+    if (tops.length) for (const [k, n] of tops) { const s = document.createElement('span'); s.textContent = k; const sm = document.createElement('small'); sm.textContent = n + '次'; s.appendChild(sm); tw.appendChild(s); }
+    else tw.textContent = '上周没有反复查的词。';
+    const ok = document.createElement('button'); ok.textContent = '好'; ok.style.width = '100%';
+    ok.onclick = () => { $('report').hidden = true; };
+    el.append(th, tw);
+    if (tops.length) {
+      const add = document.createElement('button'); add.className = 'sec'; add.style.cssText = 'width:100%;margin-bottom:8px';
+      add.textContent = '把这些都设成“学习中”，放进复习';
+      add.onclick = async () => { for (const [k] of tops) if (!doc.words[k] || doc.words[k][0] !== LEARNING) await setWordStatus(k, LEARNING, false); add.disabled = true; add.textContent = '好了'; refreshStats(); };
+      el.appendChild(add);
+    }
+    el.appendChild(ok);
+    $('report').hidden = false;
+    await kvSet('reportSeen', wk);
+  }
+  $('openReport').onclick = () => weekReport(true);
+  $('report').onclick = (e) => { if (e.target === $('report')) $('report').hidden = true; };
 
   // ---------------- reader ----------------
   async function openBook(id) {
@@ -829,6 +965,8 @@
     if (seen[key]) { delete seen[key]; saveSeenSoon(); }
     $('sheet').hidden = false;
     placeBubble(sp);
+    showExpl($('sExpl'), key);
+    logTap(key);
     const info = await call('lookup', { key });
     if (selSpan !== sp) return;
     lastInfo = info;
@@ -1043,7 +1181,7 @@
           if (!lb) {
             showBookSync(`正在下载《${rb.title}》…`);
             await downloadBook(id);
-            library.push({ id, title: rb.title, author: rb.author || '', nch: rb.nch, pos: rb.pos || { ch: 0, p: 0 }, posT: rb.posT || 0, pct: rb.pct, tdev: { ...(rb.tdev || {}) }, added: rb.added || Date.now(), opened: 0 });
+            library.push({ id, title: rb.title, author: rb.author || '', nch: rb.nch, kind: rb.kind, src: rb.src, pos: rb.pos || { ch: 0, p: 0 }, posT: rb.posT || 0, pct: rb.pct, tdev: { ...(rb.tdev || {}) }, added: rb.added || Date.now(), opened: 0 });
             changedLocal = true;
           } else {
             if ((rb.posT || 0) > (lb.posT || 0) && !(cur && cur.meta.id === id)) {
@@ -1063,7 +1201,7 @@
         for (const b of library) {
           if (remote[b.id]) continue;
           showBookSync(`正在上传《${b.title}》…`);
-          if (await uploadBook(b)) { remote[b.id] = { title: b.title, author: b.author || '', nch: b.nch, pos: b.pos, posT: b.posT || 0, pct: b.pct, tdev: b.tdev || {}, added: b.added }; changedRemote = true; }
+          if (await uploadBook(b)) { remote[b.id] = { title: b.title, author: b.author || '', nch: b.nch, kind: b.kind, src: b.src, pos: b.pos, posT: b.posT || 0, pct: b.pct, tdev: b.tdev || {}, added: b.added }; changedRemote = true; }
         }
         if (changedLocal) { await saveLibrary(); if (!$('library').hidden) renderLibrary(); }
         if (changedRemote) {
@@ -1256,6 +1394,7 @@
     rev = (await kvGet('rev')) || {};
     seen = (await kvGet('seen')) || {};
     asked = (await kvGet('asked')) || {};
+    tapLog = (await kvGet('tapLog')) || {};
     deviceId = await kvGet('deviceId');
     if (!deviceId) { deviceId = 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); await kvSet('deviceId', deviceId); }
     bauth = (await kvGet('booksAuth')) || null;
@@ -1270,6 +1409,8 @@
     showView('library', false);
     syncNow(false);
     if (bauth) setTimeout(() => syncBooks(), 1500);
+    handleShare().catch(e => toast('分享失败：' + e.message, 5000));
+    setTimeout(() => weekReport(false).catch(() => {}), 1200);
     {
       const r = self.ZK_RELEASE || {}, t = r.version ? `v${r.version}${r.title ? ' · ' + r.title : ''}` : '';
       for (const id of ['ver', 'ver2']) if ($(id)) $(id).textContent = t;

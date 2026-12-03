@@ -172,3 +172,20 @@ button.icon { background: transparent; color: var(--fg); font-size: 24px; paddin
 .wlGrid span.s2 { background: var(--unk); }
 .wlGrid span.imp { border-style: dashed; }
 .wlPw b { font-size: 22px; }
+
+.expl { font-size: 13px; line-height: 1.5; margin-top: 4px; padding: 5px 8px; border-left: 3px solid var(--acc); background: var(--bg); border-radius: 4px; }
+.libTabs { display: flex; gap: 6px; margin-bottom: 10px; }
+.libTabs button { flex: 1; background: var(--card); color: var(--fg); border: 1px solid var(--line); }
+.libTabs button.on { background: var(--acc); color: #fff; border-color: var(--acc); }
+.pasteBtn { width: 100%; background: transparent; }
+#pasteText { width: 100%; box-sizing: border-box; font: inherit; padding: 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); margin-top: 6px; }
+.report { position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.reportInner { background: var(--card); border-radius: 16px; padding: 18px; max-width: 460px; width: 100%; max-height: 85vh; overflow: auto; }
+.reportInner h2 { margin: 0 0 4px; font-size: 20px; }
+.reportInner .rg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0; }
+.reportInner .rg div { background: var(--bg); border-radius: 10px; padding: 10px; text-align: center; }
+.reportInner .rg b { display: block; font-size: 19px; }
+.reportInner .rg span { font-size: 12px; color: var(--mut); }
+.reportInner .tw { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 12px; }
+.reportInner .tw span { background: var(--unk); padding: 3px 8px; border-radius: 6px; }
+.reportInner .tw span small { color: var(--mut); margin-left: 3px; }

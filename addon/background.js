@@ -473,10 +473,13 @@ function combosFor(key, limit = 6) {
   return out;
 }
 
+let explMap = null;
+async function loadExpl() { if (!explMap) { try { explMap = JSON.parse(await fetchText('data/expl.json')); } catch (e) { explMap = {}; } } return explMap; }
 async function lookup(key) {
   const d = await loadDict();
   const entries = (d.get(key) || []).slice().sort((a, b) => /^[A-Z]/.test(a[1]) - /^[A-Z]/.test(b[1]));
   return {
+    expl: (await loadExpl())[key] || '',
     entries: entries.slice(0, 4).map(([t, p, defs]) => ({
       trad: t, pinyin: pinyinMarks(p), zhuyin: ZkZhuyin(p), defs: defs.split('/').slice(0, 4).join('; ')
     })),

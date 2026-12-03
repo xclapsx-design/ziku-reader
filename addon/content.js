@@ -353,6 +353,7 @@
       box.appendChild(el('div', 'zk-py', [...new Set(zh.entries.map(e => e.pinyin))].join(' / ')));
       box.appendChild(el('div', 'zk-zy', [...new Set(zh.entries.map(e => e.zhuyin))].join(' / ')));
     }
+    if (info.expl) box.appendChild(el('div', 'zk-def', '解释：' + info.expl));
     if (en) {
       if (info.entries.length) for (const e of info.entries.slice(0, 3)) box.appendChild(el('div', 'zk-def', e.defs));
       else {
@@ -516,6 +517,7 @@
     if (info.entries.length) head.appendChild(el('span', 'zk-py', [...new Set(info.entries.map(e => e.pinyin))].join(' / ')));
     panel.appendChild(head);
     if (!more) panel.appendChild(el('div', 'zk-def1', info.entries.length ? info.entries[0].defs.split('; ').slice(0, 2).join('; ') : '（英文词典里没有这个词，点“更多”）'));
+    if (info.expl) panel.appendChild(el('div', 'zk-def', '解释：' + info.expl));
     const gh = gramAt(o);
     if (gh.length && !more) panel.appendChild(gramBox(gh, false));
     const st = statusOf.get(o.key) ?? UNKNOWN;

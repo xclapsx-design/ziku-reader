@@ -41,7 +41,7 @@ jobs:
         if: steps.v.outputs.skip != 'true'
         run: |
           mkdir -p addon/data
-          cp cedict.tsv seg.tsv hsk.json addon/data/
+          cp cedict.tsv seg.tsv hsk.json expl.json addon/data/
           cp release.js addon/release.js
           RV=$(grep -o "version: '[^']*'" release.js | cut -d"'" -f2)
           if [ "$RV" != "${{ steps.v.outputs.version }}" ]; then echo "release.js says $RV but addon/manifest.json says ${{ steps.v.outputs.version }}"; exit 1; fi

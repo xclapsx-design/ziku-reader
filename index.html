@@ -25,7 +25,9 @@
     <main class="lib">
       <div class="statsRow"><span id="libKnown">–</span> 个认识的词 · <span id="libLearning">–</span> 个学习中 · <span id="libSync">未同步</span></div>
       <button class="revBtn" id="openReview" hidden>复习学习中的词</button>
-      <label class="importBtn">＋ 导入书（EPUB / TXT）<input type="file" id="importFile" accept=".epub,.txt,application/epub+zip,text/plain" multiple hidden></label>
+      <div class="libTabs" id="libTabs"><button data-t="book">书</button><button data-t="article">文章</button></div>
+      <label class="importBtn" id="importLbl">＋ 导入书（EPUB / TXT）<input type="file" id="importFile" accept=".epub,.txt,application/epub+zip,text/plain" multiple hidden></label>
+      <button class="importBtn pasteBtn" id="pasteBtn" hidden>＋ 粘贴网址或文字</button>
       <div id="books"></div>
       <p class="empty" id="emptyLib">还没有书。点上面的按钮，从手机里选一个 EPUB 或 TXT 文件。</p>
     </main>
@@ -67,6 +69,7 @@
       <p class="hint" id="stTopBook"></p>
       <h2 class="stH">最近 14 天</h2>
       <div id="stDays" class="stDays"></div>
+      <button class="sec" id="openReport" style="width:100%;margin-top:14px">上周报告</button>
       <h2 class="stH">每本书</h2>
       <div id="stBooks"></div>
       <p class="hint">只算你在看书、并且最近两分钟内滑过或点过的时间，放着不动不算。每本书的时间是手机和电脑加起来的，每天的柱状图只算这台设备。</p>
@@ -89,6 +92,7 @@
     <div id="wlPop" class="ask" hidden>
       <div class="wlPw"><b id="wlpWord"></b> <span id="wlpPy"></span></div>
       <div id="wlpDef" class="sub"></div>
+      <div id="wlpExpl" class="expl" hidden></div>
       <div class="btns"><button data-st="0">认识</button><button class="sec" data-st="1">学习中</button><button class="sec" data-st="2">不认识</button></div>
     </div>
   </section>
@@ -174,6 +178,7 @@
   <div id="sheet" class="bubble" hidden>
     <div class="sword"><span id="sWord"></span><span id="sKey" class="sub"></span><span id="sPy" class="py"></span></div>
     <div id="sDef1" class="def1"></div>
+    <div id="sExpl" class="expl" hidden></div>
     <div id="sGram" class="gram"></div>
     <div class="seg">
       <button data-st="0">认识</button><button data-st="1">学习中</button><button data-st="2">不认识</button><button id="sMoreBtn" class="more">更多</button>
@@ -193,6 +198,13 @@
   </div>
 
   <div id="toast" class="toast" hidden></div>
+  <div id="pasteBox" class="ask" hidden>
+    <div><b>加一篇文章</b></div>
+    <p class="hint">在别的 App 里点“分享”→ 字库阅读，会自动加到这里。也可以在这里贴网址或一段文字。</p>
+    <textarea id="pasteText" rows="5" placeholder="https://… 或者直接贴中文"></textarea>
+    <div class="btns"><button id="pasteGo">加进来</button><button class="sec" id="pasteCancel">取消</button></div>
+  </div>
+  <div id="report" class="report" hidden><div class="reportInner" id="reportInner"></div></div>
   <div id="ask" class="ask" hidden><div id="askText"></div><div class="btns"><button id="askYes">认识了</button><button class="sec" id="askNo">还没</button></div></div>
 
   <script src="release.js"></script>

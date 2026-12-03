@@ -18,6 +18,7 @@
   <section id="library" class="view" hidden>
     <header class="bar">
       <h1>字库阅读<small class="ver" id="ver"></small></h1>
+      <button class="icon" id="openWords" aria-label="词表">词</button>
       <button class="icon" id="openStats" aria-label="统计">📊</button>
       <button class="icon" id="openSettings" aria-label="设置">⚙</button>
     </header>
@@ -70,6 +71,26 @@
       <div id="stBooks"></div>
       <p class="hint">只算你在看书、并且最近两分钟内滑过或点过的时间，放着不动不算。每本书的时间是手机和电脑加起来的，每天的柱状图只算这台设备。</p>
     </main>
+  </section>
+
+  <!-- 词表: HSK 1–9 + other words, known / not -->
+  <section id="words" class="view" hidden>
+    <header class="bar">
+      <button class="icon" id="closeWords" aria-label="返回">‹</button>
+      <h1>词表<small class="ver" id="wlTotal"></small></h1>
+    </header>
+    <nav class="wlTabs" id="wlTabs"></nav>
+    <main class="lib">
+      <div id="wlHead" class="wlHead"></div>
+      <div class="wlFilter" id="wlFilter"></div>
+      <div id="wlGrid" class="wlGrid"></div>
+      <p class="hint" id="wlNote"></p>
+    </main>
+    <div id="wlPop" class="ask" hidden>
+      <div class="wlPw"><b id="wlpWord"></b> <span id="wlpPy"></span></div>
+      <div id="wlpDef" class="sub"></div>
+      <div class="btns"><button data-st="0">认识</button><button class="sec" data-st="1">学习中</button><button class="sec" data-st="2">不认识</button></div>
+    </div>
   </section>
 
   <!-- review learning words in the sentences you met them in -->

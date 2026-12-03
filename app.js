@@ -123,12 +123,13 @@
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyLook);
 
   function showView(name, push = true) {
-    for (const v of ['library', 'reader', 'settings', 'stats', 'review']) $(v).hidden = v !== name;
+    for (const v of ['library', 'reader', 'settings', 'stats', 'review', 'words']) $(v).hidden = v !== name;
     closeSheet();
     if (push && name !== 'library') history.pushState({ v: name }, '');
     if (name === 'library') renderLibrary();
     if (name === 'stats') renderStats();
     if (name === 'review') startReview();
+    if (name === 'words') openWordTable();
   }
   window.addEventListener('popstate', () => {
     if (!$('toc').hidden) { $('toc').hidden = true; return; }
@@ -513,6 +514,94 @@
       }
     } catch (e) { /* try again later */ } finally { covBusy = false; }
   }
+
+  // ---------------- 词表: HSK 1–9 and everything else, known or not ----------------
+  const WL_TABS = [['1', 'HSK 1'], ['2', 'HSK 2'], ['3', 'HSK 3'], ['4', 'HSK 4'], ['5', 'HSK 5'], ['6', 'HSK 6'], ['7', 'HSK 7–9'],
+    ['net', '网络用语'], ['idiom', '成语'], ['slang', '俚语'], ['coll', '口语·方言'], ['proper', '专有名词'], ['other', '其他']];
+  let wl = null, wlTab = '1', wlF = 'all', wlSel = null;
+  const wlList = (t) => wl ? (wl.levels[t] || wl.groups[t] || []) : [];
+  const wlCount = (list) => { const c = [0, 0, 0]; for (const x of list) c[x[1]]++; return c; };
+  async function openWordTable() {
+    $('wlGrid').textContent = '正在整理…'; $('wlHead').replaceChildren(); $('wlTabs').replaceChildren();
+    wl = await call('wordTable');
+    renderWordTable();
+  }
+  function renderWordTable() {
+    if (!wl) return;
+    let knownAll = 0;
+    for (const [t] of WL_TABS) knownAll += wlCount(wlList(t))[0];
+    $('wlTotal').textContent = `一共认识 ${knownAll.toLocaleString()} 个词`;
+    if ($('wlBulk')) $('wlBulk').remove();
+    $('wlTabs').replaceChildren(...WL_TABS.map(([t, name]) => {
+      const list = wlList(t), c = wlCount(list);
+      const b = document.createElement('button'); b.className = t === wlTab ? 'on' : '';
+      b.append(name);
+      const sm = document.createElement('small'); sm.textContent = /^\d$/.test(t) ? Math.floor(c[0] / Math.max(1, list.length) * 100) + '%' : c[0].toLocaleString();
+      b.appendChild(sm);
+      b.onclick = () => { wlTab = t; wlF = 'all'; renderWordTable(); window.scrollTo(0, 0); b.scrollIntoView({ inline: 'center', block: 'nearest' }); };
+      return b;
+    }));
+    const list = wlList(wlTab), c = wlCount(list), n = list.length || 1, isHsk = /^\d$/.test(wlTab);
+    const head = $('wlHead'); head.replaceChildren();
+    const big = document.createElement('div'); big.className = 'big';
+    big.textContent = isHsk ? `${Math.floor(c[0] / n * 100)}% 认识` : `${c[0].toLocaleString()} 个认识`;
+    const barx = document.createElement('div'); barx.className = 'barx';
+    for (const [i, col] of [[0, '#2ecc71'], [1, 'var(--learn)'], [2, 'var(--unk)']]) { const x = document.createElement('i'); x.style.width = c[i] / n * 100 + '%'; x.style.background = col; barx.appendChild(x); }
+    const sub = document.createElement('div'); sub.className = 'sub';
+    sub.textContent = `认识 ${c[0]} · 学习中 ${c[1]} · 不认识 ${c[2]} · 共 ${list.length} 个词`;
+    head.append(big, barx, sub);
+    $('wlFilter').replaceChildren(...[['all', '全部'], ['0', '认识'], ['1', '学习中'], ['2', '不认识'], ['imp', '没手动标过的“认识”']].map(([f, name]) => {
+      const b = document.createElement('button'); b.textContent = name; b.className = f === wlF ? 'on' : '';
+      b.onclick = () => { wlF = f; renderWordTable(); };
+      return b;
+    }));
+    const shown = list.filter(x => wlF === 'all' || (wlF === 'imp' ? x[1] === 0 && !x[2] : String(x[1]) === wlF));
+    const frag = document.createDocumentFragment();
+    for (const x of shown) {
+      const sp = document.createElement('span');
+      sp.className = 's' + x[1] + (x[1] === 0 && !x[2] ? ' imp' : '');
+      sp.textContent = x[0]; sp._x = x;
+      frag.appendChild(sp);
+    }
+    $('wlGrid').replaceChildren(frag);
+    if (!shown.length) $('wlGrid').textContent = '这里没有词。';
+    if (wlF === 'imp' && shown.length) {
+      const bulk = document.createElement('button'); bulk.className = 'danger'; bulk.style.cssText = 'width:100%;margin-bottom:10px';
+      bulk.textContent = `把这 ${shown.length} 个自动算“认识”的词都改成不认识`;
+      bulk.onclick = async () => {
+        if (!confirm(`把 ${shown.length} 个词改成“不认识”？以后在书里遇到你认识的，双击就能改回来。`)) return;
+        const now = Date.now(), changes = {};
+        for (const x of shown) { doc.words[x[0]] = [UNKNOWN, now]; changes[x[0]] = UNKNOWN; x[1] = UNKNOWN; x[2] = 1; }
+        await saveDoc(); await call('setWords', { changes }); scheduleSync();
+        toast(`改好了：${shown.length} 个词现在是“不认识”`); renderWordTable();
+      };
+      $('wlGrid').before(bulk); bulk.id = 'wlBulk';
+    }
+    $('wlNote').textContent = isHsk
+      ? (wlTab === '7' ? '官方的 HSK 7、8、9 级是同一个词表（高等），没有分开。' : '') + ' 虚线框 = 你没手动标过、是按词表或“拆开都认识”自动算成认识的词。点任何词可以改。'
+      : '这些是 HSK 3.0 词表以外、你标过或默认算认识的词，按词典的标注分类（成语、俚语、网络用语…），分不出来的放在“其他”。点任何词可以改。';
+  }
+  $('wlGrid').addEventListener('click', async (e) => {
+    const sp = e.target.closest('span'); if (!sp || !sp._x) return;
+    wlSel = sp;
+    $('wlpWord').textContent = sp._x[0]; $('wlpPy').textContent = ''; $('wlpDef').textContent = '';
+    for (const b of $('wlPop').querySelectorAll('button')) b.classList.toggle('sec', Number(b.dataset.st) !== sp._x[1]);
+    $('wlPop').hidden = false;
+    const info = await call('lookup', { key: sp._x[0] });
+    if (wlSel !== sp) return;
+    if (info.entries.length) { setPinyin($('wlpPy'), [...new Set(info.entries.map(x => x.pinyin))].join(' / ')); $('wlpDef').textContent = info.entries[0].defs; }
+  });
+  for (const b of $('wlPop').querySelectorAll('button')) b.onclick = async () => {
+    if (!wlSel) return;
+    const st = Number(b.dataset.st), x = wlSel._x;
+    await setWordStatus(x[0], st, false);
+    x[1] = st; x[2] = 1;
+    $('wlPop').hidden = true; wlSel = null;
+    renderWordTable();
+  };
+  document.addEventListener('click', (e) => { if (!$('wlPop').hidden && !e.target.closest('#wlPop') && !e.target.closest('#wlGrid')) { $('wlPop').hidden = true; wlSel = null; } });
+  $('openWords').onclick = () => showView('words');
+  $('closeWords').onclick = () => history.back();
 
   // ---------------- reader ----------------
   async function openBook(id) {

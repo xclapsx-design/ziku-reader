@@ -1,9 +1,9 @@
 // Offline support: keep the app and dictionary on the phone.
-const VERSION = 'ziku-reader-1.6.0';
+const VERSION = 'ziku-reader-1.7.0';
 const FILES = [
   './', 'index.html', 'release.js', 'addon/lib/patterns.js', 'addon/lib/engine.js', 'app.css', 'app.js', 'books.js', 'worker.js', 'manifest.webmanifest',
   'fflate.min.js', 'sync.js', 'segmenter.js', 'zhuyin.js',
-  'seg.tsv', 'cedict.tsv', 'hsk.json',
+  'seg.tsv', 'cedict.tsv', 'hsk.json', 'hsk9.json',
   'icon-192.png', 'icon-512.png', 'maskable-512.png'
 ];
 

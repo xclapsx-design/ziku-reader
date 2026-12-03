@@ -4,7 +4,7 @@
 importScripts('segmenter.js', 'zhuyin.js');
 
 const KNOWN = 0, UNKNOWN = 2;
-let segTsv = null, segmenter = null, hsk = null, dict = null;
+let segTsv = null, segmenter = null, hsk = null, dict = null, hsk9 = null;
 let baseKnown = new Set();
 let words = {};                 // key -> status (explicit, from the sync doc)
 let custom = { add: [], block: [] };
@@ -167,6 +167,31 @@ const handlers = {
   lookup(p) { return lookup(p.key); },
   keyFor(p) { const w = p.text; return segmenter.has(w) ? segmenter.keyOf(w) : segmenter.keyForNewWord(w); },
   stats() { return stats(); },
+  // 词表: every HSK 3.0 word by level with your status, and every other word you know or marked, sorted into groups
+  async wordTable() {
+    if (!hsk9) hsk9 = JSON.parse(await text('hsk9.json'));
+    const d = await loadDict();
+    const inHsk = new Set();
+    const levels = {};
+    for (const [lv, list] of Object.entries(hsk9)) {
+      levels[lv] = list.map(w => { inHsk.add(w); return [w, statusOf(w), words[w] !== undefined ? 1 : 0]; });
+    }
+    const groups = { net: [], idiom: [], slang: [], coll: [], proper: [], other: [] };
+    const extra = new Set([...Object.keys(words), ...baseKnown]);
+    for (const k of extra) {
+      if (inHsk.has(k) || !/[\u3400-\u9fff]/.test(k)) continue;
+      const es = d.get(k) || [];
+      const defs = es.map(e => e[2]).join(' / ');
+      let g = 'other';
+      if (/Internet slang|\(neologism/.test(defs)) g = 'net';
+      else if (/\(idiom\)/.test(defs) || (k.length === 4 && /\bfig\.|\blit\./.test(defs))) g = 'idiom';
+      else if (/\(slang\)|\(vulgar\)/.test(defs)) g = 'slang';
+      else if (/\(coll\.\)|\(dialect\)|\(Tw\)|\(Cantonese\)/.test(defs)) g = 'coll';
+      else if (es.length && es.every(e => /^[A-Z]/.test(e[1]))) g = 'proper';
+      groups[g].push([k, statusOf(k), words[k] !== undefined ? 1 : 0]);
+    }
+    return { levels, groups };
+  },
   // how much of a whole book you already know (token-weighted, same as the % in the reader bar)
   coverage(p) {
     let known = 0, total = 0;

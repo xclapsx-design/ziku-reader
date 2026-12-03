@@ -538,12 +538,20 @@ async function ankiAdd({ key, form, sentence, before, after }) {
   }
   const info = await lookup(key);
   const e = info.entries;
+  // no sentence field picked yet: use the note type's field that looks like one (e.g. "Sentence Ex", 例句)
+  let sentField = s.ankiFieldSentence;
+  if (!sentField && sentence) {
+    try {
+      const names = await anki('modelFieldNames', { modelName: s.ankiModel });
+      sentField = names.find(n => /sentence|例句|句子/i.test(n) && ![s.ankiFieldWord, s.ankiFieldPinyin, s.ankiFieldZhuyin, s.ankiFieldMeaning, s.ankiFieldCombos].includes(n)) || '';
+    } catch (err) { sentField = ''; }
+  }
   const values = {
     [s.ankiFieldWord]: form === key ? esc(form) : `${esc(form)}（${esc(key)}）`,
     [s.ankiFieldPinyin]: [...new Set(e.map(x => x.pinyin))].join(' / '),
     [s.ankiFieldZhuyin]: [...new Set(e.map(x => x.zhuyin))].join(' / '),
     [s.ankiFieldMeaning]: e.map(x => esc(x.defs)).join('<br>'),
-    [s.ankiFieldSentence]: sentence ? `${esc(before)}<b>${esc(form)}</b>${esc(after)}` : '',
+    [sentField]: sentence ? `${esc(before)}<b>${esc(form)}</b>${esc(after)}` : '',
     [s.ankiFieldCombos]: info.combos.join('、')
   };
   delete values[''];

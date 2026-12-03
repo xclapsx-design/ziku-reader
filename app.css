@@ -120,3 +120,35 @@ button.icon { background: transparent; color: var(--fg); font-size: 24px; paddin
 .stBook .row2 { display: flex; justify-content: space-between; color: var(--mut); font-size: 12px; margin-top: 6px; gap: 8px; }
 .stBook .prog, .book .prog { height: 6px; background: var(--line); border-radius: 3px; margin-top: 6px; overflow: hidden; }
 .stBook .prog > div { height: 100%; background: var(--acc, #4a90e2); border-radius: 3px; }
+
+.revBtn { display: block; width: 100%; margin-bottom: 12px; }
+.book .cov { font-size: 12px; font-weight: 600; padding: 2px 7px; border-radius: 8px; white-space: nowrap; }
+.cov.g, .pct.g { color: #1e9e55; } .cov.y, .pct.y { color: #c08a00; } .cov.r, .pct.r { color: #d24b4b; }
+.book .cov { background: var(--bg); border: 1px solid var(--line); }
+.stTiles { grid-template-columns: repeat(3, 1fr); }
+.spark { display: flex; align-items: flex-end; gap: 1px; height: 26px; margin-top: 8px; }
+.spark i { flex: 1; background: var(--acc); opacity: .55; border-radius: 1px 1px 0 0; min-height: 1px; }
+/* chapter pre-read */
+.pre { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin: 6px 0 16px; font-size: 15px; line-height: 1.5; }
+.pre summary { font-weight: 600; cursor: pointer; }
+.pre .pw { display: flex; align-items: center; gap: 8px; padding: 7px 0; border-top: 1px solid var(--line); }
+.pre .pw:first-of-type { border-top: 0; }
+.pre .pw .z { font-size: 19px; font-weight: 600; min-width: 3.2em; }
+.pre .pw .d { flex: 1; min-width: 0; font-size: 13px; color: var(--mut); }
+.pre .pw .d b { color: var(--fg); font-weight: 500; }
+.pre .pw button { padding: 6px 9px; font-size: 13px; }
+.pre .pw.done { opacity: .4; }
+.pre .done-all { margin-top: 8px; width: 100%; }
+/* review */
+.revCard { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px 16px; }
+.revCard .sent { font-size: calc(var(--fs) + 2px); line-height: 1.8; }
+.revCard .sent b { background: var(--learn); border-radius: 3px; padding: 0 2px; }
+.revCard .src { color: var(--mut); font-size: 12px; margin-top: 8px; }
+.revCard .ans { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; }
+.revCard .ans .w { font-size: 24px; font-weight: 700; }
+.revCard .btns { display: flex; gap: 8px; margin-top: 16px; }
+.revCard .btns button { flex: 1; }
+/* ask: is this word known now? */
+.ask { position: fixed; left: 10px; right: 10px; bottom: calc(env(safe-area-inset-bottom) + 12px); z-index: 30; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px; box-shadow: 0 6px 24px rgba(0,0,0,.18); max-width: 520px; margin: 0 auto; }
+.ask .btns { display: flex; gap: 8px; margin-top: 10px; } .ask .btns button { flex: 1; }
+.tn1 { color: #e74c3c; } .tn2 { color: #f39c12; } .tn3 { color: #27ae60; } .tn4 { color: #2f80ed; } .tn5 { color: var(--mut); }

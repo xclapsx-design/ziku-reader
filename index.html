@@ -23,6 +23,7 @@
     </header>
     <main class="lib">
       <div class="statsRow"><span id="libKnown">–</span> 个认识的词 · <span id="libLearning">–</span> 个学习中 · <span id="libSync">未同步</span></div>
+      <button class="revBtn" id="openReview" hidden>复习学习中的词</button>
       <label class="importBtn">＋ 导入书（EPUB / TXT）<input type="file" id="importFile" accept=".epub,.txt,application/epub+zip,text/plain" multiple hidden></label>
       <div id="books"></div>
       <p class="empty" id="emptyLib">还没有书。点上面的按钮，从手机里选一个 EPUB 或 TXT 文件。</p>
@@ -51,12 +52,34 @@
         <div><b id="stToday">–</b><span>今天</span></div>
         <div><b id="stWeek">–</b><span>最近 7 天</span></div>
         <div><b id="stTotal">–</b><span>总共</span></div>
+        <div><b id="stStreak">–</b><span>连续阅读</span></div>
+        <div><b id="stSpeed">–</b><span>阅读速度（7 天）</span></div>
+        <div><b id="stChars">–</b><span>今天读的字</span></div>
       </div>
+      <h2 class="stH">词汇</h2>
+      <div class="stTiles">
+        <div><b id="stKnown">–</b><span>认识的词</span></div>
+        <div><b id="stNewWeek">–</b><span>这 7 天新认识</span></div>
+        <div><b id="stNew30">–</b><span>这 30 天新认识</span></div>
+      </div>
+      <div id="stWords" class="stDays"></div>
+      <p class="hint" id="stTopBook"></p>
       <h2 class="stH">最近 14 天</h2>
       <div id="stDays" class="stDays"></div>
       <h2 class="stH">每本书</h2>
       <div id="stBooks"></div>
       <p class="hint">只算你在看书、并且最近两分钟内滑过或点过的时间，放着不动不算。每本书的时间是手机和电脑加起来的，每天的柱状图只算这台设备。</p>
+    </main>
+  </section>
+
+  <!-- review learning words in the sentences you met them in -->
+  <section id="review" class="view" hidden>
+    <header class="bar">
+      <button class="icon" id="closeReview" aria-label="返回">‹</button>
+      <h1>复习<small class="ver" id="revLeft"></small></h1>
+    </header>
+    <main class="lib">
+      <div id="revCard" class="revCard"></div>
     </main>
   </section>
 
@@ -91,6 +114,11 @@
       <label class="row"><input type="checkbox" id="gOn"> 给语法结构画下划线（虚线 = HSK 5/6，实线 = HSK 7–9）</label>
       <label class="row"><input type="checkbox" id="g5"> HSK 5 <input type="checkbox" id="g6"> HSK 6 <input type="checkbox" id="g7"> HSK 7–9</label>
       <div class="btns"><button class="sec" id="gReset">恢复所有“不再标”的语法</button></div>
+
+      <h2>学习</h2>
+      <label class="row"><input type="checkbox" id="toneColors"> 拼音按声调上色（和声调练习一样：一声红、二声橙、三声绿、四声蓝）</label>
+      <label class="row"><input type="checkbox" id="preRead"> 每章开头列出本章出现 3 次以上的生词，先预习</label>
+      <label class="row"><input type="checkbox" id="autoAsk"> 学习中的词读过 10 次都没查，就问我是不是认识了</label>
 
       <h2>颜色</h2>
       <label class="row">学习中 <input type="color" id="learningColor"> <input type="range" id="learningOpacity" min="0.1" max="1" step="0.05"> <span id="loV"></span></label>
@@ -144,6 +172,7 @@
   </div>
 
   <div id="toast" class="toast" hidden></div>
+  <div id="ask" class="ask" hidden><div id="askText"></div><div class="btns"><button id="askYes">认识了</button><button class="sec" id="askNo">还没</button></div></div>
 
   <script src="release.js"></script>
   <script src="addon/lib/patterns.js"></script>

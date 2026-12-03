@@ -166,7 +166,18 @@ const handlers = {
   statuses(p) { const o = {}; for (const k of p.keys) o[k] = statusOf(k); return o; },
   lookup(p) { return lookup(p.key); },
   keyFor(p) { const w = p.text; return segmenter.has(w) ? segmenter.keyOf(w) : segmenter.keyForNewWord(w); },
-  stats() { return stats(); }
+  stats() { return stats(); },
+  // how much of a whole book you already know (token-weighted, same as the % in the reader bar)
+  coverage(p) {
+    let known = 0, total = 0;
+    const unk = new Map();
+    for (const ch of p.chapters) for (const para of ch) for (const t of segment(para)) {
+      total++;
+      if (t[3] === 0) known++;
+      else unk.set(t[2], (unk.get(t[2]) || 0) + 1);
+    }
+    return { known, total, unique: unk.size };
+  }
 };
 
 self.onmessage = async (e) => {

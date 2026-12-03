@@ -6,7 +6,7 @@
   const DEFAULTS = {
     fontSize: 20, lineHeight: 1.9, theme: 'auto',
     learningColor: '#ffd400', learningOpacity: 0.5, unknownColor: '#ff6b6b', unknownOpacity: 0.5,
-    hskSet: 'both', splitKnown: true, ankiSetLearning: true,
+    hskSet: 'both', splitKnown: true, ankiSetLearning: true, toneColors: true, preRead: true, autoAsk: true,
     gram: { on: true, lv: { 5: false, 6: true, 7: true }, hidden: [] }
   };
 
@@ -123,11 +123,12 @@
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyLook);
 
   function showView(name, push = true) {
-    for (const v of ['library', 'reader', 'settings', 'stats']) $(v).hidden = v !== name;
+    for (const v of ['library', 'reader', 'settings', 'stats', 'review']) $(v).hidden = v !== name;
     closeSheet();
     if (push && name !== 'library') history.pushState({ v: name }, '');
     if (name === 'library') renderLibrary();
     if (name === 'stats') renderStats();
+    if (name === 'review') startReview();
   }
   window.addEventListener('popstate', () => {
     if (!$('toc').hidden) { $('toc').hidden = true; return; }
@@ -143,6 +144,13 @@
     const st = await call('stats');
     $('libKnown').textContent = st.known.toLocaleString();
     $('libLearning').textContent = st.learning.toLocaleString();
+    lastStats = st;
+    const k = dayKey();
+    if (!wordLog[k] || wordLog[k][0] !== st.known || wordLog[k][1] !== st.learning) { wordLog[k] = [st.known, st.learning]; kvSet('wordLog', wordLog); }
+    const due = reviewQueue().length;
+    $('openReview').hidden = !due;
+    $('openReview').textContent = `复习学习中的词（${due} 个到期）`;
+    scheduleCoverage();
   }
 
   function renderLibrary() {
@@ -160,6 +168,13 @@
       const bar = document.createElement('div'); bar.style.width = `${bookPct(b)}%`;
       prog.appendChild(bar);
       info.append(t, m, prog);
+      const cov = document.createElement('span');
+      if (b.cov && b.cov.total) {
+        const p = Math.floor((b.cov.known / b.cov.total) * 100);
+        cov.className = 'cov ' + (p >= 95 ? 'g' : p >= 85 ? 'y' : 'r');
+        cov.textContent = '认识 ' + p + '%';
+        cov.title = `全书 ${b.cov.unique.toLocaleString()} 个不同的生词`;
+      }
       const del = document.createElement('button');
       del.className = 'del'; del.textContent = '✕'; del.setAttribute('aria-label', '删除');
       del.onclick = async (e) => {
@@ -172,7 +187,7 @@
         renderLibrary();
         scheduleBookSync(2000);
       };
-      el.append(info, del);
+      el.append(info, cov, del);
       el.onclick = () => openBook(b.id);
       return el;
     }));
@@ -192,6 +207,7 @@
         library.push({ id, title: parsed.title, author: parsed.author, nch: parsed.chapters.length, pos: { ch: 0, p: 0 }, added: Date.now(), opened: 0 });
         await saveLibrary();
         toast(`导入了《${parsed.title}》，${parsed.chapters.length} 章`);
+        setTimeout(scheduleCoverage, 500);
         scheduleBookSync(2000);
       } catch (e) {
         toast(`${f.name} 导入失败：${e.message}`, 5000);
@@ -257,6 +273,38 @@
       el.append(bar, lab);
       return el;
     }));
+    // reading speed, streak, characters
+    let wSec = 0, wChars = 0;
+    for (let i = 0; i < 7; i++) { const d = new Date(); d.setDate(d.getDate() - i); const k = dayKey(d); if (charLog[k] && readLog[k] >= 60) { wSec += readLog[k]; wChars += charLog[k]; } }
+    $('stSpeed').textContent = wSec >= 120 ? Math.round(wChars / (wSec / 60)) + ' 字/分' : '–';
+    $('stChars').textContent = Math.round(charLog[today] || 0).toLocaleString() + ' 字';
+    let streak = 0;
+    for (let i = 0; i < 3650; i++) {
+      const d = new Date(); d.setDate(d.getDate() - i);
+      if ((readLog[dayKey(d)] || 0) >= 60) streak++; else if (i > 0) break;
+    }
+    $('stStreak').textContent = streak + ' 天';
+    // vocabulary over time
+    const wl = (n) => { const d = new Date(); d.setDate(d.getDate() - n); let best = null; for (const [k, v] of Object.entries(wordLog)) if (k <= dayKey(d) && (!best || k > best[0])) best = [k, v]; return best ? best[1][0] : null; };
+    const kn = lastStats ? lastStats.known : (wordLog[today] || [0])[0];
+    $('stKnown').textContent = kn.toLocaleString();
+    const w7 = wl(7), w30 = wl(30);
+    const fmtNew = (x) => x == null ? '–' : (kn - x >= 0 ? '+' : '') + (kn - x).toLocaleString();
+    $('stNewWeek').textContent = fmtNew(w7 != null ? w7 : firstLog());
+    $('stNew30').textContent = fmtNew(w30 != null ? w30 : firstLog());
+    const wdays = [];
+    for (let i = 29; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); wdays.push({ d, v: wl(i) }); }
+    const vals = wdays.map(x => x.v).filter(v => v != null);
+    const lo = vals.length ? Math.min(...vals) : 0, hi = vals.length ? Math.max(...vals) : 1;
+    $('stWords').replaceChildren(...wdays.map((x, i) => {
+      const el = document.createElement('div'); el.className = 'd' + (i === 29 ? ' today' : '');
+      const bar = document.createElement('i'); bar.style.height = x.v == null ? '0' : (12 + 88 * (x.v - lo) / Math.max(1, hi - lo)) + '%';
+      el.title = `${x.d.getMonth() + 1}/${x.d.getDate()} · ${x.v == null ? '没有记录' : x.v.toLocaleString() + ' 个词'}`;
+      const lab = document.createElement('em'); lab.textContent = i % 5 === 4 || i === 29 ? x.d.getDate() : '';
+      el.append(bar, lab); return el;
+    }));
+    const top = library.filter(b => b.learned).sort((a, b) => b.learned - a.learned)[0];
+    $('stTopBook').textContent = top ? `学到最多词的书：《${top.title}》，读的时候新认识了 ${top.learned} 个词。` : '在书里把词标成“认识”，这里会显示哪本书让你学到最多。';
     const list = library.slice().sort((a, b) => (b.opened || b.added) - (a.opened || a.added));
     $('stBooks').replaceChildren(...(list.length ? list.map(b => {
       const el = document.createElement('div'); el.className = 'stBook';
@@ -271,13 +319,200 @@
       if (t >= 600 && pct >= 3 && pct < 100) txt += ' · 照这个速度还要约 ' + fmtDur(t * (100 - pct) / pct);
       right.textContent = txt;
       r.append(left, right);
-      el.append(tt, prog, r);
+      const r2 = document.createElement('div'); r2.className = 'row2';
+      const cv = document.createElement('span');
+      cv.textContent = b.cov && b.cov.total ? `全书认识 ${Math.floor(b.cov.known / b.cov.total * 100)}% · ${b.cov.unique.toLocaleString()} 个不同的生词` : '难度还没算';
+      const lr = document.createElement('span'); lr.textContent = b.learned ? `在这本书里新认识 ${b.learned} 个词` : '';
+      r2.append(cv, lr);
+      el.append(tt, prog, r, r2);
+      const cp = b.chPct || {};
+      if (Object.keys(cp).length >= 2) {
+        const sp = document.createElement('div'); sp.className = 'spark';
+        sp.title = '每一章认识的词的比例';
+        for (let i = 0; i < b.nch; i++) { const x = document.createElement('i'); const v = cp[i]; x.style.height = v == null ? '0' : Math.max(4, (v - 60) / 40 * 100) + '%'; x.title = `第 ${i + 1} 章：${v == null ? '还没读' : v + '%'}`; sp.appendChild(x); }
+        el.appendChild(sp);
+      }
       el.onclick = () => openBook(b.id);
       return el;
     }) : [Object.assign(document.createElement('p'), { className: 'empty', textContent: '书架上还没有书。' })]));
   }
   $('openStats').onclick = () => showView('stats');
   $('closeStats').onclick = () => history.back();
+
+  // ---------------- learning helpers: logs, pre-read, review, auto-ask, tone colors ----------------
+  let charLog = {}, wordLog = {}, ctxs = {}, rev = {}, seen = {}, asked = {}, lastStats = null;
+  const firstLog = () => { const ks = Object.keys(wordLog).sort(); return ks.length ? wordLog[ks[0]][0] : null; };
+
+  // characters read: count paragraphs you scroll past (and the rest of a chapter when you go to the next one)
+  function trackProgress(ch, p) {
+    if (!lastPos || !cur) { lastPos = { ch, p }; return; }
+    const chs = cur.book.chapters;
+    let n = 0;
+    const passed = [];
+    if (ch === lastPos.ch && p > lastPos.p) { for (let i = lastPos.p; i < p; i++) { n += (chs[ch].paras[i] || '').length; passed.push(i); } }
+    else if (ch === lastPos.ch + 1) {
+      const prev = chs[lastPos.ch].paras;
+      for (let i = lastPos.p; i < prev.length; i++) n += prev[i].length;
+      for (let i = 0; i < p; i++) n += (chs[ch].paras[i] || '').length;
+    }
+    if (ch !== lastPos.ch || p > lastPos.p) lastPos = { ch, p };
+    if (!n || n > 6000) return; // big jumps (table of contents) are not reading
+    const k = dayKey();
+    charLog[k] = (charLog[k] || 0) + n;
+    clearTimeout(logTimer2); logTimer2 = setTimeout(() => kvSet('charLog', charLog), 3000);
+    if (settings.autoAsk) countSeen(passed);
+  }
+  let logTimer2 = null, seenTimer = null;
+  const saveSeenSoon = () => { clearTimeout(seenTimer); seenTimer = setTimeout(() => kvSet('seen', seen), 3000); };
+  function countSeen(paraIdxs) {
+    let cand = null;
+    for (const i of paraIdxs) {
+      const p = $('content').querySelector(`p[data-i="${i}"]`); if (!p) continue;
+      const once = new Set();
+      for (const sp of p.querySelectorAll('.w.s1')) {
+        const k = sp.dataset.k;
+        if (once.has(k)) continue; // one count per paragraph
+        once.add(k);
+        if (doc.words[k] && Date.now() - doc.words[k][1] < 864e5) continue; // just marked 学习中: give it a day
+        seen[k] = (seen[k] || 0) + 1;
+        if (seen[k] >= 10 && !(asked[k] && Date.now() - asked[k] < 14 * 864e5)) cand = cand || [k, sp.textContent];
+      }
+    }
+    saveSeenSoon();
+    if (cand && $('ask').hidden && Date.now() - lastAskAt > 60000) showAsk(cand[0], cand[1]);
+  }
+  let lastAskAt = 0, askKey = null;
+  function showAsk(key, form) {
+    askKey = key; lastAskAt = Date.now();
+    $('askText').textContent = `「${form}」你已经读过 ${seen[key]} 次都没查，是不是认识了？`;
+    $('ask').hidden = false;
+  }
+  $('askYes').onclick = async () => { $('ask').hidden = true; if (askKey) { delete seen[askKey]; saveSeenSoon(); await setWordStatus(askKey, KNOWN); toast('标成认识了'); } };
+  $('askNo').onclick = () => { $('ask').hidden = true; if (askKey) { asked[askKey] = Date.now(); seen[askKey] = 0; kvSet('asked', asked); saveSeenSoon(); } };
+
+  // remember the sentence where you met a word, for review
+  function rememberContext(sp) {
+    const k = sp.dataset.k;
+    if (ctxs[k] && ctxs[k].s) return;
+    try {
+      const { before, after } = sentenceFor(sp);
+      ctxs[k] = { b: before, f: sp.textContent, a: after, t: cur ? cur.meta.title : '', at: Date.now() };
+      const keys = Object.keys(ctxs);
+      if (keys.length > 4000) { keys.sort((x, y) => ctxs[x].at - ctxs[y].at); for (const x of keys.slice(0, keys.length - 4000)) delete ctxs[x]; }
+      kvSet('ctx', ctxs);
+    } catch (e) { /* optional */ }
+  }
+
+  // pinyin colored by tone (same colors as the 声调练习 app)
+  const TONE_MARKS = { 1: 'āēīōūǖĀĒĪŌŪǕ', 2: 'áéíóúǘÁÉÍÓÚǗ', 3: 'ǎěǐǒǔǚǍĚǏǑǓǙ', 4: 'àèìòùǜÀÈÌÒÙǛ' };
+  const toneOf = (syl) => { for (const t of [1, 2, 3, 4]) for (const c of syl) if (TONE_MARKS[t].includes(c)) return t; return 5; };
+  function setPinyin(el, text) {
+    if (!settings.toneColors) { el.textContent = text; return; }
+    el.replaceChildren(...text.split(/(\s+|\/)/).map(part => {
+      if (!part.trim() || part === '/') return document.createTextNode(part);
+      const s = document.createElement('span'); s.className = 'tn' + toneOf(part); s.textContent = part; return s;
+    }));
+  }
+
+  // pre-read: unknown words that come up 3+ times in this chapter
+  function preReadBox(chap, segs, paraIdx) {
+    if (!settings.preRead) return null;
+    const cnt = new Map(), form = new Map();
+    segs.forEach((row, i) => { for (const [a, b, k, s] of row) if (s === UNKNOWN) { cnt.set(k, (cnt.get(k) || 0) + 1); if (!form.has(k)) form.set(k, chap.paras[i].slice(a, b)); } });
+    const list = [...cnt].filter(([k, n]) => n >= 3 && /[\u3400-\u9fff]/.test(k)).sort((a, b) => b[1] - a[1]).slice(0, 20);
+    if (!list.length) return null;
+    const box = document.createElement('details'); box.className = 'pre';
+    const seenPre = cur.meta.pre || (cur.meta.pre = {});
+    box.open = paraIdx === 0 && !seenPre[cur.ch];
+    const sm = document.createElement('summary'); sm.textContent = `本章生词预习：${list.length} 个词出现 3 次以上`;
+    box.appendChild(sm);
+    for (const [k, n] of list) {
+      const row = document.createElement('div'); row.className = 'pw';
+      const z = document.createElement('span'); z.className = 'z'; z.textContent = form.get(k);
+      const d = document.createElement('span'); d.className = 'd'; d.textContent = `出现 ${n} 次`;
+      call('lookup', { key: k }).then(info => {
+        if (!info.entries.length) return;
+        d.replaceChildren();
+        const py = document.createElement('b'); setPinyin(py, info.entries[0].pinyin);
+        d.append(py, document.createTextNode(` · ${info.entries[0].defs.split('; ').slice(0, 2).join('; ')} · ${n} 次`));
+      });
+      const bk = document.createElement('button'); bk.textContent = '认识';
+      const bl = document.createElement('button'); bl.className = 'sec'; bl.textContent = '学习中';
+      const mark = async (st) => { row.classList.add('done'); await setWordStatus(k, st, false); if (st === LEARNING) { const sp = $('content').querySelector(`.w[data-k="${CSS.escape(k)}"]`); if (sp) rememberContext(sp); } };
+      bk.onclick = (e) => { e.stopPropagation(); mark(KNOWN); };
+      bl.onclick = (e) => { e.stopPropagation(); mark(LEARNING); };
+      row.append(z, d, bk, bl);
+      box.appendChild(row);
+    }
+    const done = document.createElement('button'); done.className = 'sec done-all'; done.textContent = '预习完了，开始读';
+    done.onclick = (e) => { e.stopPropagation(); box.open = false; seenPre[cur.ch] = 1; saveLibrary(); };
+    box.addEventListener('toggle', () => { if (!box.open) { seenPre[cur.ch] = 1; saveLibrary(); } });
+    box.appendChild(done);
+    return box;
+  }
+
+  // review: learning words, shown in the sentence you met them in. 记得 → longer gap; 忘了 → again soon.
+  function reviewQueue() {
+    const now = Date.now();
+    return Object.entries(doc.words).filter(([k, v]) => v[0] === LEARNING && (!rev[k] || rev[k][1] <= now))
+      .sort((a, b) => (ctxs[b[0]] ? 1 : 0) - (ctxs[a[0]] ? 1 : 0) || ((rev[a[0]] || [0, 0])[1] - (rev[b[0]] || [0, 0])[1])).map(([k]) => k);
+  }
+  let rq = [], rDone = 0;
+  function startReview() { rq = reviewQueue().slice(0, 30); rDone = 0; showReviewCard(); }
+  async function showReviewCard() {
+    const card = $('revCard');
+    $('revLeft').textContent = rq.length ? `还剩 ${rq.length} 个` : '';
+    if (!rq.length) {
+      card.replaceChildren(Object.assign(document.createElement('p'), { textContent: rDone ? `复习完了，今天复习了 ${rDone} 个词。` : '现在没有要复习的词。' }));
+      const b = document.createElement('button'); b.textContent = '回书架'; b.onclick = () => history.back(); card.appendChild(b);
+      return;
+    }
+    const k = rq[0], c = ctxs[k];
+    card.replaceChildren();
+    const sent = document.createElement('div'); sent.className = 'sent';
+    if (c) { sent.append(document.createTextNode(c.b)); const b = document.createElement('b'); b.textContent = c.f; sent.append(b, document.createTextNode(c.a)); }
+    else { const b = document.createElement('b'); b.textContent = k; sent.append(b); }
+    card.appendChild(sent);
+    if (c && c.t) { const src = document.createElement('div'); src.className = 'src'; src.textContent = '《' + c.t + '》'; card.appendChild(src); }
+    const ans = document.createElement('div'); ans.className = 'ans'; ans.hidden = true;
+    const show = document.createElement('button'); show.textContent = '看意思'; show.style.width = '100%'; show.style.marginTop = '16px';
+    const btns = document.createElement('div'); btns.className = 'btns'; btns.hidden = true;
+    const mk = (t, cls, fn) => { const b = document.createElement('button'); b.textContent = t; if (cls) b.className = cls; b.onclick = fn; btns.appendChild(b); };
+    const next = () => { rq.shift(); rDone++; kvSet('rev', rev); showReviewCard(); };
+    mk('忘了', 'sec', () => { rev[k] = [0, Date.now() + 10 * 60000]; rq.shift(); if (rq.length > 2) rq.splice(3, 0, k); else rq.push(k); showReviewCard(); kvSet('rev', rev); });
+    mk('记得', '', () => { const iv = Math.max(1, Math.round(((rev[k] || [0])[0] || 0.4) * 2.5)); rev[k] = [iv, Date.now() + iv * 864e5]; next(); });
+    mk('认识了', 'sec', async () => { await setWordStatus(k, KNOWN, false); next(); });
+    show.onclick = async () => {
+      show.hidden = true; ans.hidden = false; btns.hidden = false;
+      const info = await call('lookup', { key: k });
+      const w = document.createElement('div'); w.className = 'w'; w.textContent = k;
+      const py = document.createElement('div'); if (info.entries.length) setPinyin(py, [...new Set(info.entries.map(x => x.pinyin))].join(' / '));
+      const df = document.createElement('div'); df.textContent = info.entries.length ? info.entries.slice(0, 2).map(x => x.defs).join(' / ') : '（词典里没有）';
+      ans.append(w, py, df);
+    };
+    card.append(show, ans, btns);
+  }
+  $('openReview').onclick = () => showView('review');
+  $('closeReview').onclick = () => history.back();
+
+  // book difficulty: share of the book's words you know, worked out in the background one book at a time
+  let covBusy = false, covTimer = null;
+  function scheduleCoverage() { clearTimeout(covTimer); covTimer = setTimeout(runCoverage, 1500); }
+  async function runCoverage() {
+    if (covBusy || !lastStats) return;
+    const b = library.find(x => !x.cov || Math.abs((x.cov.base || 0) - lastStats.known) > 150 || Date.now() - x.cov.at > 3 * 864e5);
+    if (!b || (cur && !$('reader').hidden)) return;
+    covBusy = true;
+    try {
+      const book = await bookGet(b.id);
+      if (book) {
+        const r = await call('coverage', { chapters: book.chapters.map(c => c.paras) });
+        b.cov = { ...r, base: lastStats.known, at: Date.now() };
+        await saveLibrary();
+        if (!$('library').hidden) renderLibrary(); else scheduleCoverage();
+      }
+    } catch (e) { /* try again later */ } finally { covBusy = false; }
+  }
 
   // ---------------- reader ----------------
   async function openBook(id) {
@@ -288,6 +523,7 @@
     meta.clen = book.chapters.map(c => c.paras.reduce((n, t) => n + t.length, 0));
     saveLibrary();
     cur = { meta, book, ch: meta.pos.ch };
+    lastPos = null;
     lastAct = Date.now(); lastTick = Date.now();
     $('bookTitle').textContent = meta.title;
     showView('reader');
@@ -306,6 +542,8 @@
     const h = document.createElement('h3');
     h.textContent = chap.title;
     frag.appendChild(h);
+    const pre = preReadBox(chap, segs, paraIdx);
+    if (pre) frag.appendChild(pre);
     chap.paras.forEach((text, i) => {
       const p = document.createElement('p');
       p.dataset.i = i;
@@ -348,13 +586,16 @@
     const el = $('chapPct');
     if (spans.length < 20) { el.textContent = ''; el.className = 'pct'; return; }
     const pct = Math.floor((known / spans.length) * 100);
+    if (cur) { const cp = cur.meta.chPct || (cur.meta.chPct = {}); if (cp[cur.ch] !== pct) { cp[cur.ch] = pct; clearTimeout(posTimer); posTimer = setTimeout(saveLibrary, 600); } }
     el.textContent = pct + '%';
     el.className = 'pct ' + (pct >= 95 ? 'g' : pct >= 85 ? 'y' : 'r');
   }
 
   let posTimer = null;
+  let lastPos = null;
   function savePos(p) {
     if (!cur) return;
+    trackProgress(cur.ch, p);
     cur.meta.pos = { ch: cur.ch, p };
     cur.meta.posT = Date.now();
     const cl = cur.meta.clen;
@@ -495,13 +736,15 @@
     $('sGram').replaceChildren(); $('sGramFull').replaceChildren(); $('sGram').hidden = false;
     if (sp._g && sp._g.length) { $('sGram').appendChild(gramHtml(sp._g, false)); $('sGramFull').appendChild(gramHtml(sp._g, true)); }
     markSeg(statusOfSpan(sp));
+    if (statusOfSpan(sp) !== KNOWN) rememberContext(sp);
+    if (seen[key]) { delete seen[key]; saveSeenSoon(); }
     $('sheet').hidden = false;
     placeBubble(sp);
     const info = await call('lookup', { key });
     if (selSpan !== sp) return;
     lastInfo = info;
     if (info.entries.length) {
-      $('sPy').textContent = [...new Set(info.entries.map(x => x.pinyin))].join(' / ');
+      setPinyin($('sPy'), [...new Set(info.entries.map(x => x.pinyin))].join(' / '));
       $('sZy').textContent = [...new Set(info.entries.map(x => x.zhuyin))].join(' / ');
       $('sDef1').textContent = info.entries[0].defs.split('; ').slice(0, 2).join('; ');
       $('sDefs').replaceChildren(...info.entries.slice(0, 3).map(x => { const d = document.createElement('div'); d.textContent = x.defs; return d; }));
@@ -534,7 +777,10 @@
 
   async function saveDoc() { await kvSet('doc', doc); }
 
-  async function setWordStatus(key, st) {
+  async function setWordStatus(key, st, fromBook = true) {
+    const was = doc.words[key] ? doc.words[key][0] : null;
+    if (fromBook && st === KNOWN && was !== KNOWN && cur && !$('reader').hidden) { cur.meta.learned = (cur.meta.learned || 0) + 1; saveLibrary(); }
+    if (st !== LEARNING && rev[key]) { delete rev[key]; kvSet('rev', rev); }
     doc.words[key] = [st, Date.now()];
     await saveDoc();
     await call('setWords', { changes: { [key]: st } });
@@ -873,6 +1119,10 @@
     for (const id of ['gOn', 'g5', 'g6', 'g7']) $(id).onchange = saveG;
     $('gReset').onclick = async () => { const g = gramSet(); g.hidden = []; await saveSettings({ gram: g }); showG(); };
     showG();
+    for (const id of ['toneColors', 'preRead', 'autoAsk']) {
+      $(id).checked = !!settings[id];
+      $(id).onchange = () => saveSettings({ [id]: $(id).checked });
+    }
     $('hskSet').value = settings.hskSet;
     $('splitKnown').checked = settings.splitKnown;
     const wordSettingChanged = async () => {
@@ -911,6 +1161,12 @@
     auth = (await kvGet('auth')) || null;
     library = (await kvGet('library')) || [];
     readLog = (await kvGet('readLog')) || {};
+    charLog = (await kvGet('charLog')) || {};
+    wordLog = (await kvGet('wordLog')) || {};
+    ctxs = (await kvGet('ctx')) || {};
+    rev = (await kvGet('rev')) || {};
+    seen = (await kvGet('seen')) || {};
+    asked = (await kvGet('asked')) || {};
     deviceId = await kvGet('deviceId');
     if (!deviceId) { deviceId = 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); await kvSet('deviceId', deviceId); }
     bauth = (await kvGet('booksAuth')) || null;

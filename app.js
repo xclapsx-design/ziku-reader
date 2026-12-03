@@ -123,10 +123,11 @@
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyLook);
 
   function showView(name, push = true) {
-    for (const v of ['library', 'reader', 'settings']) $(v).hidden = v !== name;
+    for (const v of ['library', 'reader', 'settings', 'stats']) $(v).hidden = v !== name;
     closeSheet();
     if (push && name !== 'library') history.pushState({ v: name }, '');
     if (name === 'library') renderLibrary();
+    if (name === 'stats') renderStats();
   }
   window.addEventListener('popstate', () => {
     if (!$('toc').hidden) { $('toc').hidden = true; return; }
@@ -154,9 +155,9 @@
       info.className = 'info';
       const t = document.createElement('div'); t.className = 't'; t.textContent = b.title;
       const m = document.createElement('div'); m.className = 'm';
-      m.textContent = `${b.author ? b.author + ' · ' : ''}第 ${b.pos.ch + 1} / ${b.nch} 章`;
+      m.textContent = `${b.author ? b.author + ' · ' : ''}第 ${b.pos.ch + 1} / ${b.nch} 章 · ${Math.floor(bookPct(b))}%${bookTime(b) >= 60 ? ' · 读了 ' + fmtDur(bookTime(b)) : ''}`;
       const prog = document.createElement('div'); prog.className = 'prog';
-      const bar = document.createElement('div'); bar.style.width = `${Math.round(((b.pos.ch + 1) / b.nch) * 100)}%`;
+      const bar = document.createElement('div'); bar.style.width = `${bookPct(b)}%`;
       prog.appendChild(bar);
       info.append(t, m, prog);
       const del = document.createElement('button');
@@ -199,14 +200,95 @@
     renderLibrary();
   };
 
+  // ---------------- reading time + progress ----------------
+  // Time only counts while a book is open on screen and you scrolled or tapped in the last 2 minutes.
+  // Each device keeps its own total (meta.tdev[deviceId]) so syncing two devices adds them instead of overwriting.
+  const IDLE_MS = 120000;
+  let deviceId = null, readLog = {}, lastAct = 0, lastTick = 0, logTimer = null;
+  const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const bookTime = (b) => Object.values(b.tdev || {}).reduce((a, x) => a + (x || 0), 0);
+  const bookPct = (b) => b.pct != null ? b.pct : ((b.pos.ch + (b.pos.ch || b.pos.p ? 1 : 0)) / (b.nch || 1)) * 100;
+  function fmtDur(sec) {
+    sec = Math.round(sec);
+    if (sec < 60) return sec ? '不到 1 分钟' : '0 分钟';
+    const m = Math.round(sec / 60);
+    if (m < 60) return m + ' 分钟';
+    const h = Math.floor(m / 60), r = m % 60;
+    return h + ' 小时' + (r ? ' ' + r + ' 分' : '');
+  }
+  const noteAct = () => { lastAct = Date.now(); };
+  for (const ev of ['scroll', 'click', 'touchstart', 'keydown']) window.addEventListener(ev, noteAct, { passive: true, capture: true });
+  function tick() {
+    const now = Date.now(), dt = Math.min(now - lastTick, 30000);
+    lastTick = now;
+    if (!cur || $('reader').hidden || document.hidden || now - lastAct > IDLE_MS || dt <= 0) return;
+    const s = dt / 1000;
+    const td = cur.meta.tdev || (cur.meta.tdev = {});
+    td[deviceId] = (td[deviceId] || 0) + s;
+    cur.meta.timeT = now;
+    const k = dayKey();
+    readLog[k] = (readLog[k] || 0) + s;
+    clearTimeout(logTimer);
+    logTimer = setTimeout(() => { kvSet('readLog', readLog); saveLibrary(); }, 3000);
+  }
+  setInterval(tick, 10000);
+  document.addEventListener('visibilitychange', () => { tick(); lastTick = Date.now(); if (document.hidden) { kvSet('readLog', readLog); saveLibrary(); } });
+
+  function renderStats() {
+    const today = dayKey();
+    let week = 0;
+    const days = [];
+    for (let i = 13; i >= 0; i--) {
+      const d = new Date(); d.setDate(d.getDate() - i);
+      const k = dayKey(d), v = readLog[k] || 0;
+      if (i < 7) week += v;
+      days.push({ k, v, d });
+    }
+    const total = library.reduce((a, b) => a + bookTime(b), 0);
+    $('stToday').textContent = fmtDur(readLog[today] || 0);
+    $('stWeek').textContent = fmtDur(week);
+    $('stTotal').textContent = fmtDur(total);
+    const max = Math.max(60, ...days.map(x => x.v));
+    $('stDays').replaceChildren(...days.map(x => {
+      const el = document.createElement('div'); el.className = 'd' + (x.k === today ? ' today' : '');
+      el.title = `${x.d.getMonth() + 1}/${x.d.getDate()} · ${fmtDur(x.v)}`;
+      const bar = document.createElement('i'); bar.style.height = (x.v / max) * 100 + '%';
+      const lab = document.createElement('em'); lab.textContent = x.d.getDate();
+      el.append(bar, lab);
+      return el;
+    }));
+    const list = library.slice().sort((a, b) => (b.opened || b.added) - (a.opened || a.added));
+    $('stBooks').replaceChildren(...(list.length ? list.map(b => {
+      const el = document.createElement('div'); el.className = 'stBook';
+      const pct = bookPct(b), t = bookTime(b);
+      const tt = document.createElement('div'); tt.className = 't'; tt.textContent = b.title;
+      const prog = document.createElement('div'); prog.className = 'prog';
+      const bar = document.createElement('div'); bar.style.width = pct + '%'; prog.appendChild(bar);
+      const r = document.createElement('div'); r.className = 'row2';
+      const left = document.createElement('span'); left.textContent = `${pct >= 100 ? '读完了' : Math.floor(pct) + '%'} · 第 ${b.pos.ch + 1} / ${b.nch} 章`;
+      const right = document.createElement('span');
+      let txt = t ? '读了 ' + fmtDur(t) : '还没开始计时';
+      if (t >= 600 && pct >= 3 && pct < 100) txt += ' · 照这个速度还要约 ' + fmtDur(t * (100 - pct) / pct);
+      right.textContent = txt;
+      r.append(left, right);
+      el.append(tt, prog, r);
+      el.onclick = () => openBook(b.id);
+      return el;
+    }) : [Object.assign(document.createElement('p'), { className: 'empty', textContent: '书架上还没有书。' })]));
+  }
+  $('openStats').onclick = () => showView('stats');
+  $('closeStats').onclick = () => history.back();
+
   // ---------------- reader ----------------
   async function openBook(id) {
     const meta = library.find(b => b.id === id);
     const book = await bookGet(id);
     if (!meta || !book) { toast('找不到这本书'); return; }
     meta.opened = Date.now();
+    meta.clen = book.chapters.map(c => c.paras.reduce((n, t) => n + t.length, 0));
     saveLibrary();
     cur = { meta, book, ch: meta.pos.ch };
+    lastAct = Date.now(); lastTick = Date.now();
     $('bookTitle').textContent = meta.title;
     showView('reader');
     await renderChapter(meta.pos.ch, meta.pos.p);
@@ -275,6 +357,16 @@
     if (!cur) return;
     cur.meta.pos = { ch: cur.ch, p };
     cur.meta.posT = Date.now();
+    const cl = cur.meta.clen;
+    if (cl && cl.length) {
+      const tot = cl.reduce((a, b) => a + b, 0) || 1;
+      let done = 0; for (let i = 0; i < cur.ch; i++) done += cl[i] || 0;
+      const paras = cur.book.chapters[cur.ch].paras;
+      for (let i = 0; i < p && i < paras.length; i++) done += paras[i].length;
+      // the last screen of the last chapter counts as finished
+      const atEnd = cur.ch === cl.length - 1 && window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 40;
+      cur.meta.pct = atEnd ? 100 : Math.min(100, (done / tot) * 100);
+    }
     clearTimeout(posTimer);
     posTimer = setTimeout(saveLibrary, 600);
     scheduleBookSync(30000);
@@ -616,18 +708,27 @@
           if (!lb) {
             showBookSync(`正在下载《${rb.title}》…`);
             await downloadBook(id);
-            library.push({ id, title: rb.title, author: rb.author || '', nch: rb.nch, pos: rb.pos || { ch: 0, p: 0 }, posT: rb.posT || 0, added: rb.added || Date.now(), opened: 0 });
+            library.push({ id, title: rb.title, author: rb.author || '', nch: rb.nch, pos: rb.pos || { ch: 0, p: 0 }, posT: rb.posT || 0, pct: rb.pct, tdev: { ...(rb.tdev || {}) }, added: rb.added || Date.now(), opened: 0 });
             changedLocal = true;
-          } else if ((rb.posT || 0) > (lb.posT || 0) && !(cur && cur.meta.id === id)) {
-            lb.pos = rb.pos; lb.posT = rb.posT; changedLocal = true;
-          } else if ((lb.posT || 0) > (rb.posT || 0)) {
-            rb.pos = lb.pos; rb.posT = lb.posT; changedRemote = true;
+          } else {
+            if ((rb.posT || 0) > (lb.posT || 0) && !(cur && cur.meta.id === id)) {
+              lb.pos = rb.pos; lb.posT = rb.posT; if (rb.pct != null) lb.pct = rb.pct; changedLocal = true;
+            } else if ((lb.posT || 0) > (rb.posT || 0)) {
+              rb.pos = lb.pos; rb.posT = lb.posT; rb.pct = lb.pct; changedRemote = true;
+            }
+            // reading time: each device's own total, keep the larger of each
+            const lt = lb.tdev || (lb.tdev = {}), rt = rb.tdev || (rb.tdev = {});
+            for (const d of new Set([...Object.keys(lt), ...Object.keys(rt)])) {
+              const a = lt[d] || 0, b = rt[d] || 0;
+              if (b > a + 1) { lt[d] = b; changedLocal = true; }
+              else if (a > b + 1) { rt[d] = a; changedRemote = true; }
+            }
           }
         }
         for (const b of library) {
           if (remote[b.id]) continue;
           showBookSync(`正在上传《${b.title}》…`);
-          if (await uploadBook(b)) { remote[b.id] = { title: b.title, author: b.author || '', nch: b.nch, pos: b.pos, posT: b.posT || 0, added: b.added }; changedRemote = true; }
+          if (await uploadBook(b)) { remote[b.id] = { title: b.title, author: b.author || '', nch: b.nch, pos: b.pos, posT: b.posT || 0, pct: b.pct, tdev: b.tdev || {}, added: b.added }; changedRemote = true; }
         }
         if (changedLocal) { await saveLibrary(); if (!$('library').hidden) renderLibrary(); }
         if (changedRemote) {
@@ -809,6 +910,9 @@
     doc = ZkSync.normalize(await kvGet('doc'));
     auth = (await kvGet('auth')) || null;
     library = (await kvGet('library')) || [];
+    readLog = (await kvGet('readLog')) || {};
+    deviceId = await kvGet('deviceId');
+    if (!deviceId) { deviceId = 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); await kvSet('deviceId', deviceId); }
     bauth = (await kvGet('booksAuth')) || null;
     if (bauth) $('bRepo').value = bauth.repo;
     showBookSync();

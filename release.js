@@ -1,4 +1,4 @@
 // The one place that names each 字库 release. The Firefox add-on (popup and settings page)
 // and the 字库阅读 app both show it at the top, so every copy can be checked against the others.
 // When publishing: raise "version" here AND in addon/manifest.json (the build checks they match).
-self.ZK_RELEASE = { version: '1.5.1', title: '双击切换认识/不认识', date: '2026-12-02' };
+self.ZK_RELEASE = { version: '1.5.2', title: '统计：阅读进度和阅读时间', date: '2026-12-02' };

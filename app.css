@@ -103,3 +103,20 @@ button.icon { background: transparent; color: var(--fg); font-size: 24px; paddin
 .actions button { flex: 1; white-space: nowrap; }
 
 .toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 24px); transform: translateX(-50%); z-index: 30; background: #202228; color: #fff; padding: 10px 14px; border-radius: 10px; font-size: 14px; max-width: 90vw; text-align: center; }
+
+/* statistics */
+.stTiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 8px; }
+.stTiles > div { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 8px; text-align: center; }
+.stTiles b { display: block; font-size: 20px; }
+.stTiles span { color: var(--mut); font-size: 12px; }
+.stH { font-size: 15px; margin: 18px 0 8px; }
+.stDays { display: flex; align-items: flex-end; gap: 4px; height: 110px; padding-bottom: 18px; position: relative; }
+.stDays .d { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; position: relative; }
+.stDays .d i { display: block; width: 100%; background: #4a90e2; border-radius: 3px 3px 0 0; min-height: 1px; }
+.stDays .d.today i { background: #2ecc71; }
+.stDays .d em { position: absolute; bottom: -17px; font-size: 10px; font-style: normal; color: var(--mut); }
+.stBook { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin-bottom: 10px; }
+.stBook .t { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stBook .row2 { display: flex; justify-content: space-between; color: var(--mut); font-size: 12px; margin-top: 6px; gap: 8px; }
+.stBook .prog, .book .prog { height: 6px; background: var(--line); border-radius: 3px; margin-top: 6px; overflow: hidden; }
+.stBook .prog > div { height: 100%; background: var(--acc, #4a90e2); border-radius: 3px; }

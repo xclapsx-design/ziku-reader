@@ -202,8 +202,38 @@ const handlers = {
       else unk.set(t[2], (unk.get(t[2]) || 0) + 1);
     }
     return { known, total, unique: unk.size };
+  },
+  // 全书生词预习: the words in the whole book you don't know yet (unknown or learning), most frequent
+  // first, each with the first sentence it appears in. The cut-off grows with the book's length.
+  bookPreview(p) {
+    const seen = new Map();
+    let known = 0, total = 0;
+    p.chapters.forEach((chap) => chap.forEach((para) => {
+      for (const [a, b, k, s] of segment(para)) {
+        total++;
+        if (s === KNOWN) { known++; continue; }
+        if (!/[㐀-鿿]/.test(k)) continue;
+        let e = seen.get(k);
+        if (!e) { e = { n: 0, s, form: para.slice(a, b), ...sentenceAround(para, a, b) }; seen.set(k, e); }
+        e.n++;
+      }
+    }));
+    const min = Math.max(3, Math.min(10, Math.ceil(total / 15000)));
+    const list = [...seen].filter(([, e]) => e.n >= min).sort((x, y) => y[1].n - x[1].n).slice(0, p.max || 150)
+      .map(([k, e]) => [k, e.form, e.n, e.s, e.b, e.a]);
+    return { list, known, total, min };
   }
 };
+
+// the sentence a word sits in, cut to a readable length on each side
+function sentenceAround(para, a, b) {
+  const END = /[。！？!?；;…\n]/;
+  let s = a, t = b;
+  while (s > 0 && !END.test(para[s - 1]) && a - s < 40) s--;
+  while (t < para.length && !END.test(para[t]) && t - b < 40) t++;
+  if (t < para.length && END.test(para[t])) t++;
+  return { b: (s > 0 && !END.test(para[s - 1]) ? '…' : '') + para.slice(s, a), a: para.slice(b, t) + (t < para.length && !END.test(para[t - 1]) ? '…' : '') };
+}
 
 self.onmessage = async (e) => {
   const { id, type, payload } = e.data;

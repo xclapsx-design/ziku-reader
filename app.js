@@ -489,8 +489,19 @@
       bk.onclick = (e) => { e.stopPropagation(); mark(KNOWN); };
       bl.onclick = (e) => { e.stopPropagation(); mark(LEARNING); };
       row.append(z, d, bk, bl);
+      row._k = k;
       box.appendChild(row);
     }
+    const allK = document.createElement('button'); allK.className = 'sec done-all'; allK.textContent = '剩下的全部认识';
+    allK.onclick = async (e) => {
+      e.stopPropagation();
+      const left = [...box.querySelectorAll('.pw:not(.done)')];
+      if (!left.length) { toast('没有剩下的了'); return; }
+      await markMany(left.map(r => r._k), KNOWN);
+      for (const r of left) r.classList.add('done');
+      toast(`改好了：${left.length} 个词标成认识`);
+    };
+    box.appendChild(allK);
     const done = document.createElement('button'); done.className = 'sec done-all'; done.textContent = '预习完了，开始读';
     done.onclick = (e) => { e.stopPropagation(); box.open = false; seenPre[cur.ch] = 1; saveLibrary(); };
     box.addEventListener('toggle', () => { if (!box.open) { seenPre[cur.ch] = 1; saveLibrary(); } });
@@ -784,8 +795,100 @@
     lastAct = Date.now(); lastTick = Date.now();
     $('bookTitle').textContent = meta.title;
     showView('reader');
-    await renderChapter(meta.pos.ch, meta.pos.p);
+    if (!meta.bookPre && settings.preRead) await showBookPreview();
+    else await renderChapter(meta.pos.ch, meta.pos.p);
   }
+
+  // mark many words at once (one save, one sync)
+  async function markMany(keys, st) {
+    if (!keys.length) return;
+    const now = Date.now(), changes = {};
+    for (const k of keys) { doc.words[k] = [st, now]; changes[k] = st; if (st !== LEARNING && rev[k]) delete rev[k]; }
+    kvSet('rev', rev);
+    await saveDoc();
+    await call('setWords', { changes });
+    for (const k of keys) updateSpans(k, st);
+    scheduleSync();
+  }
+
+  // 全书生词预习: before you start a book, the words in the whole book you don't know yet
+  async function showBookPreview() {
+    if (!cur) return;
+    const meta = cur.meta;
+    $('chapTitle').textContent = '全书生词预习';
+    $('chapPct').textContent = ''; $('chapPct').className = 'pct';
+    const wrap = document.createElement('div'); wrap.className = 'pre bookpre';
+    wrap.textContent = '正在整理这本书的生词…';
+    $('content').replaceChildren(wrap);
+    window.scrollTo(0, 0);
+    const r = await call('bookPreview', { chapters: cur.book.chapters.map(c => c.paras) });
+    if (!cur || cur.meta !== meta) return;
+    wrap.replaceChildren();
+    const start = () => { meta.bookPre = 1; saveLibrary(); renderChapter(meta.pos.ch, meta.pos.p); };
+    const h = document.createElement('h3'); h.textContent = '全书生词预习';
+    const pctOf = (n) => Math.floor(n / Math.max(1, r.total) * 100);
+    const sum = document.createElement('p'); sum.className = 'bpSum';
+    if (!r.list.length) {
+      sum.textContent = `这本书你认识 ${pctOf(r.known)}%，没有出现 ${r.min} 次以上的生词。`;
+    } else {
+      const top = Math.min(30, r.list.length);
+      const gainTop = r.list.slice(0, top).reduce((n, x) => n + x[2], 0);
+      const gainAll = r.list.reduce((n, x) => n + x[2], 0);
+      sum.textContent = `这本书你认识 ${pctOf(r.known)}%。下面是出现 ${r.min} 次以上、你还不认识或在学习的 ${r.list.length} 个词。`
+        + `学会前 ${top} 个：${pctOf(r.known)}% → ${pctOf(r.known + gainTop)}%`
+        + (r.list.length > top ? `；全部学会：→ ${pctOf(r.known + gainAll)}%。` : '。');
+    }
+    const startBtn = document.createElement('button'); startBtn.className = 'done-all'; startBtn.textContent = '开始读';
+    startBtn.onclick = start;
+    wrap.append(h, sum);
+    const rows = [];
+    for (const [k, form, n, st, before, after] of r.list) {
+      const row = document.createElement('div'); row.className = 'pw bp';
+      const top = document.createElement('div'); top.className = 'bpTop';
+      const z = document.createElement('span'); z.className = 'z'; z.textContent = form;
+      const d = document.createElement('span'); d.className = 'd'; d.textContent = `${n} 次`;
+      call('lookup', { key: k }).then(info => {
+        if (!info.entries.length) return;
+        d.replaceChildren();
+        const py = document.createElement('b'); setPinyin(py, info.entries[0].pinyin);
+        d.append(py, document.createTextNode(` · ${info.entries[0].defs.split('; ').slice(0, 2).join('; ')} · ${n} 次`));
+      });
+      const bk = document.createElement('button'); bk.textContent = '认识';
+      const bl = document.createElement('button'); bl.className = 'sec'; bl.textContent = '学习中';
+      let cur2 = st;
+      const paint = () => { bl.classList.toggle('on', cur2 === LEARNING); bk.classList.toggle('on', cur2 === KNOWN); row.classList.toggle('done', cur2 === KNOWN); };
+      const mark = async (s2) => { cur2 = s2; paint(); await setWordStatus(k, s2, false); };
+      bk.onclick = (e) => { e.stopPropagation(); mark(cur2 === KNOWN ? st : KNOWN); };
+      bl.onclick = (e) => { e.stopPropagation(); mark(LEARNING); };
+      top.append(z, d, bk, bl);
+      const sent = document.createElement('div'); sent.className = 'bpSent';
+      const bw = document.createElement('b'); bw.textContent = form;
+      sent.append(document.createTextNode(before), bw, document.createTextNode(after));
+      const ex = document.createElement('div'); ex.className = 'expl'; ex.hidden = true;
+      z.onclick = () => { if (ex.hidden && !ex.textContent) showExpl(ex, k); else ex.hidden = !ex.hidden; };
+      row.append(top, sent, ex);
+      paint();
+      rows.push({ k, get st() { return cur2; }, set st(v) { cur2 = v; paint(); } });
+      wrap.appendChild(row);
+    }
+    if (r.list.length) {
+      const all = document.createElement('button'); all.className = 'sec done-all'; all.textContent = '剩下的全部认识';
+      all.onclick = async () => {
+        const left = rows.filter(x => x.st !== KNOWN && x.st !== LEARNING);
+        if (!left.length) { toast('没有剩下的了'); return; }
+        if (!confirm(`把剩下 ${left.length} 个没标“学习中”的词都改成“认识”？`)) return;
+        await markMany(left.map(x => x.k), KNOWN);
+        for (const x of left) x.st = KNOWN;
+        toast(`改好了：${left.length} 个词标成认识`);
+      };
+      wrap.appendChild(all);
+    }
+    wrap.appendChild(startBtn);
+    const note = document.createElement('p'); note.className = 'bpNote';
+    note.textContent = '点词可以看解释。“学习中”的词也在这里，标“认识”就不再出现。右上角的“词”随时可以打开这个列表。';
+    wrap.appendChild(note);
+  }
+  $('openPre').onclick = () => { if (cur) showBookPreview(); };
 
   async function renderChapter(ch, paraIdx = 0) {
     if (!cur) return;
@@ -876,7 +979,7 @@
     setTimeout(() => {
       scrollRaf = false;
       const top = $('reader').querySelector('.bar').getBoundingClientRect().bottom;
-      for (const p of $('content').querySelectorAll('p')) {
+      for (const p of $('content').querySelectorAll('p[data-i]')) {
         if (p.getBoundingClientRect().bottom > top + 4) { savePos(Number(p.dataset.i)); break; }
       }
     }, 400);

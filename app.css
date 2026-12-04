@@ -190,3 +190,14 @@ button.icon { background: transparent; color: var(--fg); font-size: 24px; paddin
 .reportInner .tw span { background: var(--unk); padding: 3px 8px; border-radius: 6px; }
 .reportInner .tw span small { color: var(--mut); margin-left: 3px; }
 .stBook .eta { color: var(--acc, #4a90e2); font-size: 12.5px; margin-top: 6px; line-height: 1.45; }
+
+/* 全书生词预习 */
+.bookpre h3 { margin: 4px 0 6px; }
+.bookpre .bpSum { font-size: 14px; color: var(--mut); margin: 0 0 8px; }
+.bookpre .pw.bp { display: block; }
+.bookpre .bpTop { display: flex; align-items: center; gap: 8px; }
+.bookpre .bpTop .z { cursor: pointer; }
+.bookpre .bpSent { font-size: 14px; color: var(--mut); margin-top: 3px; line-height: 1.55; }
+.bookpre .bpSent b { color: var(--fg); }
+.bookpre .pw button.on { outline: 2px solid var(--acc); }
+.bookpre .bpNote { font-size: 12px; color: var(--mut); margin: 10px 0 0; }

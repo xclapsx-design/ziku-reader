@@ -55,6 +55,7 @@ let meta = { lastBackup: 0, dirty: true };
 let settings = { ...DEFAULT_SETTINGS };
 let dict = null;          // simp -> [[trad, pinyin, defs], ...]  (loaded lazily)
 let insertedCss = null;
+let lastPageMark = null;  // last "mark whole page known" (for undo)
 const tabStats = new Map(); // tabId -> Map(frameId -> {known, total, unknownWords})
 let syncDoc = null;       // timestamped copy of the word list, shared through GitHub (see lib/sync.js)
 let syncAuth = null;      // { token, gistId, etag }
@@ -711,6 +712,26 @@ browser.runtime.onMessage.addListener((msg, sender) => {
         return;
       }
       case 'pageSummary': return pageSummary(msg.tabId);
+      case 'markPageKnown': {
+        // every unknown (red) word on the tab, in every frame -> known; remember them for undo
+        const tabId = msg.tabId ?? (sender.tab && sender.tab.id);
+        const frames = tabStats.get(tabId);
+        const keys = new Set();
+        if (frames) for (const f of frames.values()) for (const k of f.unknownWords) if (statusOf(k) === UNKNOWN) keys.add(k);
+        for (const k of keys) setStatus(k, KNOWN);
+        lastPageMark = { tabId, keys: [...keys], time: Date.now() };
+        if (keys.size) broadcast({ type: 'refreshAll' });
+        return { n: keys.size };
+      }
+      case 'undoPageKnown': {
+        const m = lastPageMark;
+        if (!m || m.tabId !== msg.tabId || !m.keys.length) return { n: 0 };
+        for (const k of m.keys) setStatus(k, UNKNOWN);
+        lastPageMark = null;
+        broadcast({ type: 'refreshAll' });
+        return { n: m.keys.length };
+      }
+      case 'canUndoPageKnown': return !!(lastPageMark && lastPageMark.tabId === msg.tabId && lastPageMark.keys.length && Date.now() - lastPageMark.time < 30 * 60000) ? lastPageMark.keys.length : 0;
       case 'stats': return computeStats();
       case 'history': return history;
       case 'list': {

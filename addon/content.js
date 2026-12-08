@@ -675,6 +675,15 @@
         return;
       }
     }
+    // Shift+4: every red (unknown) word on this page -> known
+    if (e.shiftKey && (e.code === 'Digit4' || e.key === '$')) {
+      e.preventDefault(); e.stopImmediatePropagation();
+      sendStats();
+      setTimeout(() => send({ type: 'markPageKnown' }).then(r => {
+        toast(r && r.n ? `本页 ${r.n} 个生词已标成认识（在工具栏图标里可以撤销）` : '本页没有生词');
+      }).catch(() => {}), 150);
+      return;
+    }
     if (!hovered) return;
     if (keyMatches(e, k.keyLang || 'q')) {
       e.preventDefault(); e.stopImmediatePropagation();

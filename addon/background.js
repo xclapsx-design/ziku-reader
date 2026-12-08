@@ -599,6 +599,7 @@ async function exportCsv() {
 
 // ---------- messaging ----------
 browser.runtime.onMessage.addListener((msg, sender) => {
+  if (msg && typeof msg.type === 'string' && /^(yt|video|iplus)/.test(msg.type)) return; // handled in videos-bg.js
   return (async () => {
     await ready;
     switch (msg.type) {

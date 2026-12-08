@@ -39,5 +39,6 @@
     if ($('site').checked) list.delete(host); else list.add(host);
     save({ disabledSites: [...list] });
   };
+  $('videos').onclick = () => { browser.tabs.create({ url: browser.runtime.getURL('videos.html') }); window.close(); };
   $('options').onclick = () => { browser.runtime.openOptionsPage(); window.close(); };
 })();

@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>字库 · YouTube 视频</title>
+<link rel="stylesheet" href="ui.css">
+<style>
+  .tabs { display:flex; gap:6px; margin:6px 0 14px; }
+  .tabs button { background:transparent; color:var(--fg); border:1px solid var(--line); }
+  .tabs button.on { background:var(--acc); color:#fff; border-color:var(--acc); }
+  .bar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:10px; }
+  .card { border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin:10px 0; }
+  .whead { display:flex; flex-wrap:wrap; align-items:baseline; gap:8px; }
+  .w { font-size:24px; font-weight:600; }
+  .py { color:#3a6df0; font-size:15px; }
+  .def { color:var(--mut); font-size:13px; flex-basis:100%; }
+  .chip { font-size:11px; border-radius:10px; padding:1px 7px; }
+  .chip.u { background:rgba(255,107,107,.25); } .chip.l { background:rgba(255,212,0,.3); }
+  .sbtn { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
+  .sbtn button { padding:4px 10px; font-size:13px; }
+  .sbtn .k { background:#2e7d4f; } .sbtn .l { background:#c99a00; } .sbtn .u { background:#d64545; } .sbtn .a { background:#555a66; }
+  .sent { font-size:19px; line-height:1.6; margin-top:8px; }
+  .sent b { background:rgba(255,107,107,.35); border-radius:3px; padding:0 1px; font-weight:600; }
+  .sent b.l { background:rgba(255,212,0,.45); }
+  .meta { font-size:12px; color:var(--mut); }
+  .meta a { color:var(--acc); text-decoration:none; }
+  .more { font-size:12px; color:var(--acc); cursor:pointer; margin-top:4px; display:inline-block; }
+  .vrow { display:flex; gap:10px; align-items:flex-start; border-bottom:1px solid var(--line); padding:10px 0; }
+  .vrow img { width:128px; height:72px; object-fit:cover; border-radius:6px; flex:none; background:var(--line); }
+  .vrow .t { font-weight:600; color:var(--fg); text-decoration:none; }
+  .vrow .x { margin-left:auto; background:transparent; color:var(--mut); padding:2px 8px; }
+  .vrow .ip { color:var(--acc); cursor:pointer; }
+  .gh { font-weight:600; margin-top:18px; }
+  .empty { color:var(--mut); padding:30px 0; text-align:center; }
+  .done { opacity:.35; pointer-events:none; }
+  @media (max-width:560px) { .vrow img { width:96px; height:54px; } .sent { font-size:18px; } }
+</style>
+</head>
+<body><div class="wrap">
+  <h1>YouTube 视频</h1>
+  <div class="ver" id="ver"></div>
+  <div class="tabs"><button id="tabI" class="on">i+1 句子</button><button id="tabV">看过的视频</button></div>
+
+  <section id="paneI">
+    <p class="hint">从你看过的中文视频字幕里挑出来的句子：每句只有一个词你还不认识（或在学习中），其他词都认识。标了一个词以后列表会重新算，可能会冒出新的 i+1 句子。</p>
+    <div class="bar">
+      <select id="sort">
+        <option value="word">按词</option>
+        <option value="video">按视频</option>
+        <option value="date">按日期</option>
+      </select>
+      <select id="which">
+        <option value="all">生词和学习中</option>
+        <option value="u">只看生词</option>
+        <option value="l">只看学习中</option>
+      </select>
+      <input type="search" id="q" placeholder="搜索词或句子">
+      <span class="hint" id="count"></span>
+    </div>
+    <div class="bar" id="vfilter" hidden><span class="hint" id="vfName"></span><button class="sec" id="vfClear">显示全部视频</button></div>
+    <div id="list"></div>
+    <div class="bar" style="margin-top:20px">
+      <button class="sec" id="missing">复制还没有视频例句的“学习中”词语</button>
+      <span class="msg" id="missMsg"></span>
+    </div>
+    <p class="hint">复制以后可以粘贴到 Claude 聊天里，让 Claude 给这些词造句（不花 API 的钱）。</p>
+  </section>
+
+  <section id="paneV" hidden>
+    <div class="stats">
+      <div><b id="vCount">–</b><span>看过的中文视频</span></div>
+      <div><b id="vWeek">–</b><span>这 7 天</span></div>
+      <div><b id="vTotal">–</b><span>一共</span></div>
+    </div>
+    <p class="hint" id="vSync"></p>
+    <div id="vlist"></div>
+    <p class="hint">在 YouTube 上看满 20 秒的视频会记在这里。字幕在后台读取，不用打开 CC。只有带中文字幕（人工字幕或自动字幕）的视频才能找 i+1 句子；字幕直接压在画面上的视频读不到。</p>
+  </section>
+</div>
+<script src="release.js"></script>
+<script src="videos.js"></script>
+</body></html>

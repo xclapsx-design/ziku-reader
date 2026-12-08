@@ -2,7 +2,7 @@
   "manifest_version": 2,
   "name": "字库 Zìkù — Chinese word tracker",
   "short_name": "字库",
-  "version": "1.9.0",
+  "version": "1.10.0",
   "description": "Highlights Chinese words on any page by how well you know them (known / learning / unknown). Hover a word and press a key to change its status.",
   "icons": {
     "48": "icons/icon48.png",
@@ -35,7 +35,9 @@
       "lib/segmenter.js",
       "lib/zhuyin.js",
       "lib/sync.js",
-      "background.js"
+      "lib/vids.js",
+      "background.js",
+      "videos-bg.js"
     ]
   },
   "content_scripts": [
@@ -50,6 +52,16 @@
         "content.js"
       ],
       "all_frames": true,
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "*://*.youtube.com/*"
+      ],
+      "js": [
+        "lib/vids.js",
+        "yt.js"
+      ],
       "run_at": "document_idle"
     }
   ],

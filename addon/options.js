@@ -5,6 +5,8 @@
     $('ver').textContent = `v${v}${r.title ? ' · ' + r.title : ''}${r.date ? ' · ' + r.date : ''}`;
   }
   const msg = (m) => browser.runtime.sendMessage(m);
+  $('openVideos').onclick = () => browser.tabs.create({ url: browser.runtime.getURL('videos.html') });
+  $('openVideoLog').onclick = () => browser.tabs.create({ url: browser.runtime.getURL('videos.html?tab=videos') });
   const DEFAULTS = {
     hskSet: 'both', splitKnown: true, learningColor: '#ffd400', learningOpacity: 0.5, unknownColor: '#ff6b6b', unknownOpacity: 0.5,
     keyKnown: '1', keyLearning: '2', keyUnknown: '3', keyCycle: '`', keyAnki: 'a', keyDefine: 'w', keySplit: 's', keyMerge: 'm', keyLang: 'q', defLang: 'en', touchPanel: true,

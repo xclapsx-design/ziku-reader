@@ -29,6 +29,7 @@ const DEFAULT_SETTINGS = {
   showTrad: true, showPinyin: true, showZhuyin: false, showEn: true, showZh: false, showColls: true, showWords: true,
   showPhrase: true, showOther: true, showCL: true, showTw: false, showNote: false, showStatus: true, showHints: true,
   toneColors: true, colorHead: false, colorColls: true,
+  popOrder: ['colls', 'words', 'phrase', 'word', 'en', 'zh', 'note'], // top to bottom
   tone1: '', tone2: '', tone3: '', tone4: '', tone5: '', // '' = the Learn Tones colours
   popTheme: 'yellow', customBg: '#ffffbf', customFg: '#000000', customWord: '#7070e0', popSize: 18, senseCount: 5, collCount: 4,
   uiLang: 'zh',             // settings and labels: 'zh' | 'en'
@@ -387,7 +388,7 @@ ${P} .zk-gex { ${zl(fs, th.word, 'margin: 2px 0 0 10px !important;')} }
 #zk-toast { ${box} right: 16px !important; bottom: 16px !important; padding: 8px 12px !important; font: 13px/1.4 system-ui, "PingFang SC", sans-serif !important; }
 #zk-panel { ${box} ${look} pointer-events: auto !important; width: min(92vw, 360px) !important; padding: 8px 10px 0 !important; max-height: 52vh !important; overflow-y: auto !important; box-sizing: border-box !important; }
 #zk-panel.zk-show { display: block !important; }
-#zk-panel > .zk-hd:first-of-type { padding-right: 30px !important; }
+#zk-panel > .zk-x + * { padding-right: 30px !important; }
 #zk-panel .zk-row { all: initial !important; display: flex !important; gap: 6px !important; margin-top: 8px !important; }
 #zk-panel .zk-row.zk-main { position: sticky !important; bottom: 0 !important; background: ${th.bg} !important; padding-bottom: 10px !important; }
 #zk-panel .zk-b { all: initial !important; flex: 1 !important; display: flex !important; align-items: center !important; justify-content: center !important; min-height: 40px !important;

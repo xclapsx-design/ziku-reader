@@ -12,6 +12,7 @@
     '搭配和词组': 'Collocations and words', '搭配': 'Collocations', '词组（没有搭配时显示）': 'Common words (when there are no collocations)',
     '声调颜色': 'Tone colors', '拼音和注音上色': 'Color pinyin and zhuyin', '搭配和词组的字上色': 'Color the characters in collocations and words', '词本身的字上色': 'Color the characters of the word itself',
     '一声': '1st', '二声': '2nd', '三声': '3rd', '四声': '4th', '轻声': 'Neutral', '恢复 Learn Tones 的颜色': 'Reset to Learn Tones colors',
+    '内容和顺序': 'What shows, and in what order', '拖动一行，或者用箭头，改变从上到下的顺序。': 'Drag a row, or use the arrows, to change the order from top to bottom.', '恢复默认顺序': 'Reset order', '细节': 'Details',
     '主题': 'Theme', '背景': 'Background', '文字': 'Text', '词的颜色': 'Word', '设置页的颜色': 'Settings page colors', '跟随系统': 'Same as system', '浅色': 'Light', '深色': 'Dark',
     '样子': 'Look', '字的大小': 'Text size', '最多几个释义': 'Most definitions', '最多几个搭配': 'Most collocations', '底部显示快捷键': 'Show key hints at the bottom',
     '什么时候显示': 'When it shows', '鼠标悬停就显示': 'When the mouse is on a word', '按住 Shift 时显示': 'Only while holding Shift', '关闭': 'Off',

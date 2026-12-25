@@ -26,13 +26,23 @@
     return chars.map(c => (HAN.test(c) ? s[i++][1] : 0));
   }
 
+  // The parts of the popup in the order they are drawn; settings can hold any order of these.
+  const ORDER = ['colls', 'words', 'phrase', 'word', 'en', 'zh', 'note'];
+  // a saved order stays valid when parts are added or removed in a later version
+  function orderOf(s) {
+    const list = [...new Set(Array.isArray(s.popOrder) ? s.popOrder : ORDER)].filter(x => ORDER.includes(x));
+    for (const x of ORDER) if (!list.includes(x)) list.push(x);
+    return list;
+  }
+
   // o: { word, form, settings, status, more, english, getZh, onLate }
   function build(info, o) {
     const s = o.settings, more = !!o.more, zhUi = s.uiLang !== 'en';
     const L = (zh, en) => (zhUi ? zh : en);
     const on = (k) => more || s[k] !== false; // D shows every part, whatever is ticked...
     const en = s.showEn !== false || !!o.english, zhDef = !!s.showZh; // ...except definitions switched off on purpose
-    const f = document.createDocumentFragment();
+    const out = document.createDocumentFragment();
+    let f = out; // the part being drawn
     const K = (k, d) => String(s[k] || d).toUpperCase();
 
     const reading = (syl, cls) => {
@@ -71,37 +81,38 @@
     const main = (simp) => (s.showTrad === false && !more && o.form && o.form !== o.word && simp === o.word ? o.form : simp);
     const max = Number(s.senseCount) || 5, nColl = more ? 10 : Number(s.collCount) || 4;
 
-    if (info.chunk && on('showPhrase')) {
+    const first = info.entries[0], parts = {}, order = orderOf(s);
+    const part = (name, draw) => { f = parts[name] = document.createDocumentFragment(); draw(); f = out; };
+
+    part('phrase', () => {
       const c = info.chunk;
+      if (!c || !on('showPhrase')) return;
       f.appendChild(head(c.w, [c.trad], c.syl, c.zy));
       if (en) f.appendChild(el('div', 'zk-def', c.en));
       if (more && c.tip && en) f.appendChild(el('div', 'zk-note', c.tip));
       if (more && c.ex) f.appendChild(el('div', 'zk-note', c.ex));
-    }
-    const first = info.entries[0];
-    if (first) {
-      const surname = (e) => /^[A-Z]/.test(e.pinyin) && !/^[A-Z]/.test(first.pinyin);
-      const list = info.entries.filter(e => more || !surname(e)).slice(0, more ? 4 : s.showOther === false ? 1 : 2);
-      list.forEach((e, i) => {
-        f.appendChild(head(main(o.word), info.via ? [info.via] : e.trads, e.syl, e.zhuyin));
-        meanings(e.senses, e.mw, more ? 20 : i ? Math.min(3, max) : max);
-      });
-      if (first.tw.length && on('showTw')) {
+    });
+    part('word', () => {
+      f.appendChild(first ? head(main(o.word), info.via ? [info.via] : first.trads, first.syl, first.zhuyin) : head(main(o.word), [o.form], null));
+      if (first && first.tw.length && on('showTw')) {
         const t = el('div', 'zk-def', L('台湾读音 ', 'Taiwan '));
         for (const [syl, zy] of first.tw) { if (on('showPinyin') || !s.showZhuyin) t.appendChild(reading(syl, 'zk-py')); if (more || s.showZhuyin) t.appendChild(zhuyin(zy, syl)); }
         f.appendChild(t);
       }
-    } else f.appendChild(head(main(o.word), [o.form], null));
-    // a joined word: the words inside it, only after D (or when nothing else is known)
-    if (info.parts && info.parts.length && (more || !first)) {
-      for (const p of info.parts) {
-        f.appendChild(head(p.w, [p.trad], p.syl, p.zy));
-        meanings(p.senses, p.mw, more ? 12 : Math.min(2, max));
-        if (on('showColls')) words(p.colls.slice(0, nColl), L('搭配', 'Used with'));
+    });
+    part('en', () => { if (first) meanings(first.senses, first.mw, more ? 20 : max); });
+    // other readings (还 huán) are whole entries: they follow the word and its meaning, whichever is lower
+    if (first) {
+      const surname = (e) => /^[A-Z]/.test(e.pinyin) && !/^[A-Z]/.test(first.pinyin);
+      f = parts[order.indexOf('word') > order.indexOf('en') ? 'word' : 'en'];
+      for (const e of info.entries.filter(e => more || !surname(e)).slice(1, more ? 4 : s.showOther === false ? 1 : 2)) {
+        f.appendChild(head(main(o.word), info.via ? [info.via] : e.trads, e.syl, e.zhuyin));
+        meanings(e.senses, e.mw, more ? 20 : Math.min(3, max));
       }
+      f = out;
     }
-
-    if (zhDef) {
+    part('zh', () => {
+      if (!zhDef) return;
       if (info.expl) f.appendChild(el('div', 'zk-def', info.expl));
       if (o.getZh && (more || !info.expl)) {
         const z = el('div', 'zk-def', '…');
@@ -112,12 +123,24 @@
           if (o.onLate) o.onLate();
         });
       }
+    });
+    part('note', () => {
+      if (info.note && (more || s.showNote)) f.appendChild(el('div', 'zk-note', info.note));
+      if (more && info.expl && !zhDef) f.appendChild(el('div', 'zk-note', info.expl));
+      if (more && info.own) f.appendChild(el('div', 'zk-note', [info.own.reg, en && info.own.en, en && info.own.tip, info.own.ex].filter(Boolean).join(' ◆ ')));
+    });
+    part('colls', () => { if (on('showColls')) words(info.colls.slice(0, nColl), L('搭配', 'Used with')); });
+    part('words', () => { if (more || (s.showWords !== false && !(info.colls.length && on('showColls')))) words(info.compounds.slice(0, nColl), L('词组', 'Words')); });
+    for (const name of order) out.appendChild(parts[name]);
+
+    // a joined word: the words inside it, only after D (or when nothing else is known)
+    if (info.parts && info.parts.length && (more || !first)) {
+      for (const p of info.parts) {
+        f.appendChild(head(p.w, [p.trad], p.syl, p.zy));
+        meanings(p.senses, p.mw, more ? 12 : Math.min(2, max));
+        if (on('showColls')) words(p.colls.slice(0, nColl), L('搭配', 'Used with'));
+      }
     }
-    if (info.note && (more || s.showNote)) f.appendChild(el('div', 'zk-note', info.note));
-    if (more && info.expl && !zhDef) f.appendChild(el('div', 'zk-note', info.expl));
-    if (more && info.own) f.appendChild(el('div', 'zk-note', [info.own.reg, en && info.own.en, en && info.own.tip, info.own.ex].filter(Boolean).join(' ◆ ')));
-    if (info.colls.length && on('showColls')) words(info.colls.slice(0, nColl), L('搭配', 'Used with'));
-    if (info.compounds.length && (more || (s.showWords !== false && !(info.colls.length && on('showColls'))) || s.showWords === 'always')) words(info.compounds.slice(0, nColl), L('词组', 'Words'));
     if (more && info.variants.length) f.appendChild(el('div', 'zk-def', L('异体字 ', 'Variants ') + info.variants.join('、')));
 
     const st = STATUS[zhUi ? 'zh' : 'en'][o.status] || '', bits = [];
@@ -129,7 +152,7 @@
       else if (s.showHints !== false) bits.push(`${K('keyMore', 'd')} ${L('更多', 'more')}` + (en ? '' : `  ${K('keyEnglish', 'e')} ${L('英文', 'English')}`));
     }
     if (bits.length) f.appendChild(el('div', 'zk-st', bits.join(' · ')));
-    return f;
+    return out;
   }
-  root.ZkRender = { build, el, toned, tonesFor };
+  root.ZkRender = { ORDER, orderOf, build, el, toned, tonesFor };
 })(typeof self !== 'undefined' ? self : globalThis);

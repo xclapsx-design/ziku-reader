@@ -12,7 +12,7 @@
     keyKnown: '1', keyLearning: '2', keyUnknown: '3', keyCycle: '`', keyAnki: 'a', keyDefine: 'w', keySplit: 's', keyMerge: 'm', keyLang: 'q', touchPanel: true,
     keyMore: 'd', keyEnglish: 'e', keySave: 'r', keyCopy: 'c', keyNext: 'n', keyGram: 'g', popMode: 'hover', toneColors: true,
     showTrad: true, showPinyin: true, showZhuyin: false, showEn: true, showZh: false, showColls: true, showWords: true, showPhrase: true, showOther: true, showCL: true, showTw: false,
-    showNote: false, showStatus: true, showHints: true, colorHead: false, colorColls: true, tone1: '', tone2: '', tone3: '', tone4: '', tone5: '', popTheme: 'yellow', customBg: '#ffffbf', customFg: '#000000', customWord: '#7070e0', uiTheme: 'auto', popSize: 18, senseCount: 5, collCount: 4, uiLang: 'zh', ankiFieldSource: '',
+    showNote: false, showStatus: true, showHints: true, colorHead: false, colorColls: true, tone1: '', tone2: '', tone3: '', tone4: '', tone5: '', popOrder: [...ZkRender.ORDER], popTheme: 'yellow', customBg: '#ffffbf', customFg: '#000000', customWord: '#7070e0', uiTheme: 'auto', popSize: 18, senseCount: 5, collCount: 4, uiLang: 'zh', ankiFieldSource: '',
     hoverUnderline: true, showBadge: true, enabled: true, disabledSites: [], backup: 'weekly',
     ankiUrl: 'http://127.0.0.1:8765', ankiDeck: '', ankiModel: '', ankiFieldWord: '', ankiFieldPinyin: '', ankiFieldZhuyin: '',
     ankiFieldMeaning: '', ankiFieldSentence: '', ankiFieldCombos: '', ankiTags: 'ziku', ankiSetLearning: true
@@ -59,6 +59,46 @@
   }
   // ---------- popup: tick boxes with a live preview ----------
   const L = (zh, en) => (s.uiLang === 'en' ? en : zh);
+  // One list holds what the popup shows and the order it shows it in: drag a row, or use its arrows.
+  const ROWS = {
+    colls: ['showColls', '搭配', 'Collocations'], words: ['showWords', '词组（没有搭配时显示）', 'Common words (when there are no collocations)'], phrase: ['showPhrase', '更长的词组（毫无悬念）', 'Longer phrase it belongs to (毫无悬念)'],
+    word: [null, '词和读音', 'The word and its sound'], en: ['showEn', '英文释义', 'English definitions'], zh: ['showZh', '中文释义（Claude 解释 + 萌典）', 'Chinese definitions (Claude notes + 萌典)'], note: ['showNote', '用法说明', 'Usage notes (in Chinese)']
+  };
+  const mk = (tag, props) => Object.assign(document.createElement(tag), props);
+  for (const id of ZkRender.orderOf(s)) {
+    const [tick, zh, en] = ROWS[id], li = mk('li', {}), name = L(zh, en);
+    li.dataset.id = id;
+    const grip = mk('span', { className: 'grip', textContent: '⠿', title: L('拖动', 'Drag') });
+    const label = mk('label', {});
+    const box = mk('input', { type: 'checkbox', checked: true, disabled: !tick });
+    if (tick) box.id = tick; else box.title = L('这一行一直显示', 'Always shown');
+    label.append(box, mk('span', { textContent: name }));
+    const up = mk('button', { className: 'arrow', textContent: '↑' }), down = mk('button', { className: 'arrow', textContent: '↓' });
+    up.setAttribute('aria-label', L(`${name}：上移`, `Move ${name} up`)); down.setAttribute('aria-label', L(`${name}：下移`, `Move ${name} down`));
+    up.onclick = () => { if (li.previousElementSibling) { li.previousElementSibling.before(li); saveOrder(); up.focus(); } };
+    down.onclick = () => { if (li.nextElementSibling) { li.nextElementSibling.after(li); saveOrder(); down.focus(); } };
+    // pointer events, so dragging works with a mouse and with a finger
+    grip.addEventListener('pointerdown', (e) => {
+      if (e.button) return;
+      e.preventDefault();
+      grip.setPointerCapture(e.pointerId);
+      li.classList.add('drag');
+      const move = (ev) => {
+        // The neighbours move around the dragged row; moving the row itself would make the browser drop it.
+        const mid = (x) => { const r = x.getBoundingClientRect(); return r.top + r.height / 2; };
+        let moved = false, n;
+        while ((n = li.nextElementSibling) && ev.clientY > mid(n)) { li.before(n); moved = true; }
+        if (!moved) while ((n = li.previousElementSibling) && ev.clientY < mid(n)) { li.after(n); moved = true; }
+        if (moved) saveOrder();
+      };
+      const end = () => { li.classList.remove('drag'); grip.removeEventListener('pointermove', move); grip.removeEventListener('pointerup', end); grip.removeEventListener('pointercancel', end); };
+      grip.addEventListener('pointermove', move); grip.addEventListener('pointerup', end); grip.addEventListener('pointercancel', end);
+    });
+    li.append(grip, label, up, down);
+    $('order').appendChild(li);
+  }
+  function saveOrder() { setPop({ popOrder: [...$('order').children].map(x => x.dataset.id) }); }
+  $('orderReset').onclick = () => setPop({ popOrder: [...ZkRender.ORDER] });
   const TICKS = ['showTrad', 'showPhrase', 'showOther', 'showStatus', 'showPinyin', 'showZhuyin', 'showTw', 'showEn', 'showZh', 'showNote', 'showCL', 'showColls', 'showWords', 'toneColors', 'colorColls', 'colorHead', 'showHints'];
   const RANGES = ['popSize', 'senseCount', 'collCount'];
   const SAMPLES = [['剑', '他买了一把剑。'], ['控制', '他学会了控制情绪。'], ['悬念', '这场比赛毫无悬念。'], ['还', '我还没还你钱呢。'], ['垃圾', '这里不能丢垃圾。'], ['穩定', '他的情緒很穩定。']];
@@ -66,6 +106,11 @@
   document.head.appendChild(css);
   let pv = { word: SAMPLES[0][0], sentence: SAMPLES[0][1], more: false }, pvInfo = null, pvRun = 0;
   function showPopSettings() {
+    // redraw the list only when the order really differs, so a drag in progress isn't disturbed
+    const want = ZkRender.orderOf(s), rows = [...$('order').children];
+    if (rows.map(x => x.dataset.id).join() !== want.join()) $('order').append(...want.map(id => rows.find(x => x.dataset.id === id)));
+    const all = [...$('order').children];
+    all.forEach((x, i) => { x.querySelector('.arrow').disabled = i === 0; x.querySelector('.arrow:last-child').disabled = i === all.length - 1; });
     for (const id of TICKS) $(id).checked = !!s[id];
     for (const id of RANGES) { $(id).value = s[id]; $(id + 'V').textContent = s[id] + (id === 'popSize' ? ' px' : ''); }
     for (let i = 1; i <= 5; i++) $('tone' + i).value = ZkThemes.get(s).tones[i - 1];
@@ -114,7 +159,7 @@
   const every = (v) => Object.fromEntries(['showTrad', 'showPhrase', 'showOther', 'showStatus', 'showPinyin', 'showZhuyin', 'showTw', 'showEn', 'showZh', 'showNote', 'showCL', 'showColls', 'showWords', 'showHints'].map(k => [k, v]));
   const PRESETS = {
     sound: { ...every(false), showPinyin: true, showColls: true, showWords: true, toneColors: true, colorColls: true },
-    zhongwen: { ...every(false), showTrad: true, showPhrase: true, showOther: true, showPinyin: true, showEn: true, showCL: true, toneColors: true, popTheme: 'yellow' },
+    zhongwen: { ...every(false), showTrad: true, showPhrase: true, showOther: true, showPinyin: true, showEn: true, showCL: true, toneColors: true, popTheme: 'yellow', popOrder: ['phrase', 'word', 'en', 'zh', 'note', 'colls', 'words'] },
     zh: { ...every(true), showEn: false, showZhuyin: s.showZhuyin, showTw: false },
     all: every(true)
   };

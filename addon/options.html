@@ -15,23 +15,18 @@
       <h3>主题</h3>
       <div class="themes" id="themes" data-raw></div>
       <div class="tones" id="customRow"><label><input type="color" id="customBg"><span>背景</span></label><label><input type="color" id="customFg"><span>文字</span></label><label><input type="color" id="customWord"><span>词的颜色</span></label></div>
-      <h3>词</h3>
-      <label class="row"><input type="checkbox" id="showTrad"> <span>繁体 / 简体另一种写法</span></label>
-      <label class="row"><input type="checkbox" id="showPhrase"> <span>更长的词组（毫无悬念）</span></label>
-      <label class="row"><input type="checkbox" id="showOther"> <span>其他读音（还 hái / huán）</span></label>
-      <label class="row"><input type="checkbox" id="showStatus"> <span>认识 / 学习中 / 不认识</span></label>
-      <h3>读音</h3>
+      <h3>内容和顺序</h3>
+      <p class="hint tight">拖动一行，或者用箭头，改变从上到下的顺序。</p>
+      <ol class="order" id="order" data-raw></ol>
+      <button class="sec small" id="orderReset">恢复默认顺序</button>
+      <h3>细节</h3>
       <label class="row"><input type="checkbox" id="showPinyin"> <span>拼音</span></label>
       <label class="row"><input type="checkbox" id="showZhuyin"> <span>注音符号</span></label>
       <label class="row"><input type="checkbox" id="showTw"> <span>台湾读音</span></label>
-      <h3>释义</h3>
-      <label class="row"><input type="checkbox" id="showEn"> <span>英文释义</span></label>
-      <label class="row"><input type="checkbox" id="showZh"> <span>中文释义（Claude 解释 + 萌典）</span></label>
-      <label class="row"><input type="checkbox" id="showNote"> <span>用法说明</span></label>
+      <label class="row"><input type="checkbox" id="showTrad"> <span>繁体 / 简体另一种写法</span></label>
+      <label class="row"><input type="checkbox" id="showOther"> <span>其他读音（还 hái / huán）</span></label>
       <label class="row"><input type="checkbox" id="showCL"> <span>量词（CL）</span></label>
-      <h3>搭配和词组</h3>
-      <label class="row"><input type="checkbox" id="showColls"> <span>搭配</span></label>
-      <label class="row"><input type="checkbox" id="showWords"> <span>词组（没有搭配时显示）</span></label>
+      <label class="row"><input type="checkbox" id="showStatus"> <span>认识 / 学习中 / 不认识</span></label>
       <h3>声调颜色</h3>
       <label class="row"><input type="checkbox" id="toneColors"> <span>拼音和注音上色</span></label>
       <label class="row"><input type="checkbox" id="colorColls"> <span>搭配和词组的字上色</span></label>

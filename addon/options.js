@@ -12,17 +12,22 @@
     keyKnown: '1', keyLearning: '2', keyUnknown: '3', keyCycle: '`', keyAnki: 'a', keyDefine: 'w', keySplit: 's', keyMerge: 'm', keyLang: 'q', touchPanel: true,
     keyMore: 'd', keyEnglish: 'e', keySave: 'r', keyCopy: 'c', keyNext: 'n', keyGram: 'g', popMode: 'hover', toneColors: true,
     showTrad: true, showPinyin: true, showZhuyin: false, showEn: true, showZh: false, showColls: true, showWords: true, showPhrase: true, showOther: true, showCL: true, showTw: false,
-    showNote: false, showStatus: true, showHints: true, colorHead: false, colorColls: true, tone1: '', tone2: '', tone3: '', tone4: '', tone5: '', popTheme: 'yellow', popSize: 18, senseCount: 5, collCount: 4, uiLang: 'zh', ankiFieldSource: '',
+    showNote: false, showStatus: true, showHints: true, colorHead: false, colorColls: true, tone1: '', tone2: '', tone3: '', tone4: '', tone5: '', popTheme: 'yellow', customBg: '#ffffbf', customFg: '#000000', customWord: '#7070e0', uiTheme: 'auto', popSize: 18, senseCount: 5, collCount: 4, uiLang: 'zh', ankiFieldSource: '',
     hoverUnderline: true, showBadge: true, enabled: true, disabledSites: [], backup: 'weekly',
     ankiUrl: 'http://127.0.0.1:8765', ankiDeck: '', ankiModel: '', ankiFieldWord: '', ankiFieldPinyin: '', ankiFieldZhuyin: '',
     ankiFieldMeaning: '', ankiFieldSentence: '', ankiFieldCombos: '', ankiTags: 'ziku', ankiSetLearning: true
   };
   let s = { ...DEFAULTS, ...((await browser.storage.local.get('settings')).settings || {}) };
   // only write what changed, so the popup's site toggles are never overwritten with stale values
-  const save = async (patch) => {
+  // one save at a time: quick changes (dragging a slider or colour) must not overwrite each other
+  let saving = Promise.resolve();
+  const save = (patch) => {
     Object.assign(s, patch);
-    const cur = (await browser.storage.local.get('settings')).settings || {};
-    await browser.storage.local.set({ settings: { ...cur, ...patch } });
+    saving = saving.catch(() => {}).then(async () => {
+      const cur = (await browser.storage.local.get('settings')).settings || {};
+      await browser.storage.local.set({ settings: { ...cur, ...patch } });
+    });
+    return saving;
   };
 
   const rgba = (hex, a) => {
@@ -36,7 +41,7 @@
     $('uo').textContent = Math.round(s.unknownOpacity * 100) + '%';
   }
 
-  for (const id of ['hskSet', 'popMode', 'keyMore', 'keyEnglish', 'keySave', 'keyCopy', 'keyNext', 'keyGram', 'popTheme', 'backup', 'learningColor', 'unknownColor', 'keyKnown', 'keyLearning', 'keyUnknown', 'keyCycle', 'keyAnki', 'keyDefine', 'keySplit', 'keyMerge', 'keyLang', 'ankiUrl', 'ankiTags']) {
+  for (const id of ['hskSet', 'popMode', 'keyMore', 'keyEnglish', 'keySave', 'keyCopy', 'keyNext', 'keyGram', 'uiTheme', 'backup', 'learningColor', 'unknownColor', 'keyKnown', 'keyLearning', 'keyUnknown', 'keyCycle', 'keyAnki', 'keyDefine', 'keySplit', 'keyMerge', 'keyLang', 'ankiUrl', 'ankiTags']) {
     $(id).value = s[id];
     $(id).addEventListener('input', () => {
       const v = $(id).value;
@@ -56,7 +61,6 @@
   const L = (zh, en) => (s.uiLang === 'en' ? en : zh);
   const TICKS = ['showTrad', 'showPhrase', 'showOther', 'showStatus', 'showPinyin', 'showZhuyin', 'showTw', 'showEn', 'showZh', 'showNote', 'showCL', 'showColls', 'showWords', 'toneColors', 'colorColls', 'colorHead', 'showHints'];
   const RANGES = ['popSize', 'senseCount', 'collCount'];
-  const LT = ['#e03a3e', '#f08a1c', '#2c9a4b', '#2f6bd8', '#8b8b8b'], LT_DARK = ['#ff7b7d', '#ffb054', '#6fd58c', '#86b0ff', '#b6b6b6'];
   const SAMPLES = [['剑', '他买了一把剑。'], ['控制', '他学会了控制情绪。'], ['悬念', '这场比赛毫无悬念。'], ['还', '我还没还你钱呢。'], ['垃圾', '这里不能丢垃圾。'], ['穩定', '他的情緒很穩定。']];
   const css = document.createElement('style');
   document.head.appendChild(css);
@@ -64,8 +68,11 @@
   function showPopSettings() {
     for (const id of TICKS) $(id).checked = !!s[id];
     for (const id of RANGES) { $(id).value = s[id]; $(id + 'V').textContent = s[id] + (id === 'popSize' ? ' px' : ''); }
-    for (let i = 1; i <= 5; i++) $('tone' + i).value = s['tone' + i] || (s.popTheme === 'dark' ? LT_DARK : LT)[i - 1];
-    $('popTheme').value = s.popTheme; $('popMode').value = s.popMode;
+    for (let i = 1; i <= 5; i++) $('tone' + i).value = ZkThemes.get(s).tones[i - 1];
+    for (const b of $('themes').children) b.classList.toggle('on', b.dataset.t === s.popTheme);
+    $('customRow').hidden = s.popTheme !== 'custom';
+    for (const id of ['customBg', 'customFg', 'customWord']) $(id).value = s[id];
+    $('popMode').value = s.popMode;
     $('pvNormal').classList.toggle('on', !pv.more); $('pvMore').classList.toggle('on', pv.more);
     $('langZh').classList.toggle('on', s.uiLang !== 'en'); $('langEn').classList.toggle('on', s.uiLang === 'en');
   }
@@ -92,7 +99,18 @@
   for (const id of RANGES) $(id).oninput = () => setPop({ [id]: Number($(id).value) });
   for (let i = 1; i <= 5; i++) $('tone' + i).oninput = () => setPop({ ['tone' + i]: $('tone' + i).value });
   $('toneReset').onclick = () => setPop({ tone1: '', tone2: '', tone3: '', tone4: '', tone5: '' });
-  $('popTheme').addEventListener('input', () => setPop({ popTheme: $('popTheme').value }));
+  for (const [id, t] of [...Object.entries(ZkThemes.LIST), ['custom', { zh: '自己选颜色…', en: 'My own colors…' }]]) {
+    const b = Object.assign(document.createElement('button'), { textContent: L(t.zh, t.en) });
+    b.dataset.t = id;
+    if (t.bg) { b.style.background = t.bg; b.style.color = t.word; } else { b.style.background = 'transparent'; b.style.color = 'inherit'; }
+    // your own colours start from the theme you were on
+    b.onclick = () => { const now = ZkThemes.get(s); setPop(id === 'custom' && s.popTheme !== 'custom' ? { popTheme: id, customBg: now.bg, customFg: now.fg, customWord: now.word } : { popTheme: id }); };
+    $('themes').appendChild(b);
+  }
+  for (const id of ['customBg', 'customFg', 'customWord']) $(id).oninput = () => setPop({ [id]: $(id).value });
+  const pageTheme = () => { document.documentElement.dataset.theme = s.uiTheme; };
+  $('uiTheme').addEventListener('input', () => setTimeout(pageTheme, 0));
+  pageTheme();
   const every = (v) => Object.fromEntries(['showTrad', 'showPhrase', 'showOther', 'showStatus', 'showPinyin', 'showZhuyin', 'showTw', 'showEn', 'showZh', 'showNote', 'showCL', 'showColls', 'showWords', 'showHints'].map(k => [k, v]));
   const PRESETS = {
     sound: { ...every(false), showPinyin: true, showColls: true, showWords: true, toneColors: true, colorColls: true },

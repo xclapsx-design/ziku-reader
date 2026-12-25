@@ -91,14 +91,15 @@
         for (const [syl, zy] of first.tw) { if (on('showPinyin') || !s.showZhuyin) t.appendChild(reading(syl, 'zk-py')); if (more || s.showZhuyin) t.appendChild(zhuyin(zy, syl)); }
         f.appendChild(t);
       }
-    } else if (info.parts && info.parts.length) {
-      f.appendChild(head(main(o.word), [o.form], null));
+    } else f.appendChild(head(main(o.word), [o.form], null));
+    // a joined word: the words inside it, only after D (or when nothing else is known)
+    if (info.parts && info.parts.length && (more || !first)) {
       for (const p of info.parts) {
         f.appendChild(head(p.w, [p.trad], p.syl, p.zy));
         meanings(p.senses, p.mw, more ? 12 : Math.min(2, max));
         if (on('showColls')) words(p.colls.slice(0, nColl), L('搭配', 'Used with'));
       }
-    } else f.appendChild(head(main(o.word), [o.form], null));
+    }
 
     if (zhDef) {
       if (info.expl) f.appendChild(el('div', 'zk-def', info.expl));

@@ -30,7 +30,7 @@ const DEFAULT_SETTINGS = {
   showPhrase: true, showOther: true, showCL: true, showTw: false, showNote: false, showStatus: true, showHints: true,
   toneColors: true, colorHead: false, colorColls: true,
   tone1: '', tone2: '', tone3: '', tone4: '', tone5: '', // '' = the Learn Tones colours
-  popTheme: 'yellow', popSize: 18, senseCount: 5, collCount: 4,
+  popTheme: 'yellow', customBg: '#ffffbf', customFg: '#000000', customWord: '#7070e0', popSize: 18, senseCount: 5, collCount: 4,
   uiLang: 'zh',             // settings and labels: 'zh' | 'en'
   keyMore: 'd',
   keyEnglish: 'e',
@@ -66,6 +66,7 @@ let history = {};         // 'YYYY-MM-DD' -> { known, learning }
 let meta = { lastBackup: 0, dirty: true };
 let settings = { ...DEFAULT_SETTINGS };
 let dict = null;          // simp -> [[trad, pinyin, defs], ...]  (loaded lazily)
+let extra = {};           // whole-word meanings for common words CC-CEDICT doesn't list (很多, 放在, 桌上)
 let usage = {}, chunks = {};  // collocations + notes, and 语块
 let saved = [];           // words saved with R, each with its sentence and page
 let insertedCss = null;
@@ -84,15 +85,17 @@ async function fetchText(path) {
 }
 
 async function init() {
-  const [segTsv, hskJson, stored, usageJson, chunksJson] = await Promise.all([
+  const [segTsv, hskJson, stored, usageJson, chunksJson, extraJson] = await Promise.all([
     fetchText('data/seg.tsv'),
     fetchText('data/hsk.json'),
     browser.storage.local.get(['settings', 'words', 'custom', 'history', 'meta', 'syncDoc', 'syncAuth', 'syncState', 'saved']),
     fetchText('usage.json'),
-    fetchText('chunks.json')
+    fetchText('chunks.json'),
+    fetchText('extra.json')
   ]);
   usage = JSON.parse(usageJson);
   chunks = JSON.parse(chunksJson);
+  extra = JSON.parse(extraJson);
   saved = stored.saved || [];
   segmenter = new ZkSegmenter(segTsv);
   hsk = JSON.parse(hskJson);
@@ -350,20 +353,10 @@ function buildCss() {
   background: #1f2023 !important; color: #f2f2f2 !important; border-radius: 8px !important;
   box-shadow: 0 4px 18px rgba(0,0,0,.35) !important; font: 13px/1.45 system-ui, sans-serif !important;
   pointer-events: none !important; display: none !important;`;
-  // Looks: 'yellow' has the exact colours of the Zhongwen extension. Tone colours are the ones from Learn Tones.
-  const LT = ['#e03a3e', '#f08a1c', '#2c9a4b', '#2f6bd8', '#8b8b8b'], LT_DARK = ['#ff7b7d', '#ffb054', '#6fd58c', '#86b0ff', '#b6b6b6'];
-  const T = {
-    yellow: { bg: '#ffffbf', fg: '#000', word: '#7070e0', label: '#00008b', mute: '#66664d', line: '#d0d0a0', tones: LT },
-    blue: { bg: '#e6f4ff', fg: '#000', word: '#3082bf', label: '#00008b', mute: '#56646e', line: '#bcd3e4', tones: LT },
-    white: { bg: '#fff', fg: '#111', word: '#111', label: '#444', mute: '#6e6e73', line: '#ddd', tones: LT },
-    dark: { bg: '#1f2023', fg: '#f2f2f2', word: '#fff', label: '#c4b5fd', mute: '#a0a0a8', line: '#3a3b40', tones: LT_DARK }
-  }[s.popTheme] || null;
-  const th = T || { bg: '#ffffbf', fg: '#000', word: '#7070e0', label: '#00008b', mute: '#66664d', line: '#d0d0a0', tones: LT };
-  const hex = (v) => (/^#[0-9a-f]{6}$/i.test(v || '') ? v : '');
-  const tones = th.tones.map((c, i) => hex(s['tone' + (i + 1)]) || c);
+  const th = ZkThemes.get(s), tones = th.tones; // 'yellow' has the exact colours of the Zhongwen extension
   const px = Math.min(30, Math.max(12, Number(s.popSize) || 18)), fs = px + 'px', small = Math.max(11, Math.round(px * 0.67)) + 'px';
   const zf = 'Tahoma, Geneva, "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif';
-  const look = `background: ${th.bg} !important; color: ${th.fg} !important; border: 1px solid ${s.popTheme === 'dark' ? '#3a3b40' : '#d0d0d0'} !important; border-radius: 5px !important; box-shadow: 10px 10px 5px -5px rgba(0,0,0,.4) !important; font: ${fs}/normal ${zf} !important; text-align: left !important;`;
+  const look = `background: ${th.bg} !important; color: ${th.fg} !important; border: 1px solid ${s.popTheme === 'yellow' ? '#d0d0d0' : th.line} !important; border-radius: 5px !important; box-shadow: 10px 10px 5px -5px rgba(0,0,0,.4) !important; font: ${fs}/normal ${zf} !important; text-align: left !important;`;
   const zl = (size, color, extra = '') => `all: initial !important; display: block !important; font: ${size}/normal ${zf} !important; color: ${color} !important; ${extra}`;
   const inl = 'display: inline !important;', P = ':is(#zk-tooltip, #zk-panel)';
   return `
@@ -525,13 +518,30 @@ function toTrad(text) {
   }
   return out + text.slice(at);
 }
+// The segmenter works from word frequencies, so it leaves rarer dictionary words in pieces (打 + 脸).
+// Single characters standing next to each other are joined when the dictionary has the word.
+const FUNC = new Set('的了得地着过和与及在是也就都把被让给对向从到很太更最不没这那我你他她它们有要会能可还又再吧吗呢啊呀嘛么之其而且或但并则所以为于');
+function joinSingles(segs) {
+  const out = [];
+  for (let i = 0; i < segs.length; i++) {
+    const s = segs[i];
+    if (s[1] - s[0] !== 1) { out.push(s); continue; }
+    let j = i, best = null, form = s[2];
+    while (j + 1 < segs.length && j - i < 3 && segs[j + 1][0] === segs[j][1] && segs[j + 1][1] - segs[j + 1][0] === 1) {
+      form += segs[++j][2];
+      if (segmenter.has(form) && ![...form].some((c, x) => FUNC.has(segs[i + x][3])) && !custom.block.includes(form)) best = [s[0], segs[j][1], form, segmenter.keyOf(form), j];
+    }
+    if (best) { out.push(best.slice(0, 4)); i = best[4]; } else out.push(s);
+  }
+  return out;
+}
 const simplify = (t) => [...t].map(c => { const k = segmenter.keyOf(c); return k.length === c.length ? k : c; }).join('');
 
 // tone of every character of a collocation, read word by word (得 in 疼得厉害 is de, 长 in 成长 is zhǎng)
-const toneCache = new Map();
-function tonesOf(text) {
-  if (toneCache.has(text)) return toneCache.get(text);
-  if (text === '差不多得了') return [1, 4, 1, 2, 5]; // 得了 = 'that will do', not 'can manage'
+const sylCache = new Map();
+function syllablesOf(text) { // numbered pinyin per character, '' where there is none
+  if (sylCache.has(text)) return sylCache.get(text);
+  if (text === '差不多得了') return ['cha4', 'bu4', 'duo1', 'de2', 'le5']; // 得了 = 'that will do', not 'can manage'
   const out = [];
   let at = 0;
   const put = (k, before, after) => {
@@ -541,22 +551,96 @@ function tonesOf(text) {
     if (!row) return false;
     const syl = row[1].split(' ');
     if (syl.length !== k.length) return false;
-    for (const x of syl) out.push(Number((x.match(/[1-5]$/) || [0])[0]));
+    out.push(...syl.map(x => x.toLowerCase()));
     return true;
   };
   for (const [a, b, , key] of segmenter.segment(text)) {
-    while (at < a) { out.push(0); at++; }
-    for (let i = 0; i < key.length;) {
-      let L = key.length - i;
-      while (L > 1 && !dict.has(key.substr(i, L))) L--;
-      if (!put(key.substr(i, L), text.slice(0, a + i), text.slice(a + i + L))) for (let j = 0; j < L; j++) out.push(0);
-      i += L;
+    while (at < a) { out.push(''); at++; }
+    for (const k of pieces(key)) {
+      const i = out.length;
+      if (!put(k, text.slice(0, i), text.slice(i + k.length))) for (let j = 0; j < k.length; j++) out.push('');
     }
     at = b;
   }
-  while (out.length < text.length) out.push(0);
-  toneCache.set(text, out);
+  while (out.length < text.length) out.push('');
+  sylCache.set(text, out);
   return out;
+}
+const tonesOf = (text) => syllablesOf(text).map(x => Number((x.match(/[1-5]$/) || [0])[0]));
+
+// the longest dictionary words a joined word is made of: 天气预报员 -> 天气预报 + 员
+function pieces(key) {
+  const out = [];
+  for (let i = 0; i < key.length;) {
+    let L = key.length - i;
+    while (L > 1 && !dict.has(key.substr(i, L))) L--;
+    out.push(key.substr(i, L));
+    i += L;
+  }
+  return out;
+}
+
+// One meaning for a whole joined word the dictionary doesn't list, so the popup never drops to single characters.
+const DIGIT = { 零: 0, 〇: 0, 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 }, UNIT = { 十: 10, 百: 100, 千: 1000, 万: 1e4, 亿: 1e8 };
+function numberOf(t) {
+  if (/[一二两三四五六七八九][一二两三四五六七八九][十百千万亿]/.test(t || '')) return null; // 一二百 = 'one or two hundred'
+  if (!t || ![...t].every(c => DIGIT[c] !== undefined || UNIT[c])) return null;
+  if (t.length > 1 && [...t].every(c => DIGIT[c] !== undefined)) return Number([...t].map(c => DIGIT[c]).join(''));
+  let total = 0, sec = 0, cur = 0;
+  for (const c of t) {
+    if (DIGIT[c] !== undefined) cur = DIGIT[c];
+    else if (UNIT[c] < 1e4) { sec += (cur || (UNIT[c] === 10 && !sec ? 1 : 0)) * UNIT[c]; cur = 0; }
+    else { total = (total + sec + cur) * UNIT[c]; sec = cur = 0; }
+  }
+  return total + sec + cur;
+}
+const QUANT = { 这: 'this', 那: 'that', 哪: 'which', 每: 'every', 某: 'a certain', 各: 'each', 几: 'several', 半: 'half', 多: 'many', 第: 'number', 下: 'next', 上: 'last', 整: 'the whole' };
+const PLACE = { 上: 'on', 下: 'under', 里: 'in', 中: 'in', 内: 'inside', 外: 'outside', 前: 'in front of; before', 后: 'behind; after', 旁: 'beside', 边: 'by' };
+const AFTER = { 在: ' (in / on / at a place)', 到: ' (to; as far as)', 着: ' (going on right now)', 过: ' (have done before)', 完: ' (finish doing)', 出: ' (out)', 来: ' (toward here)', 去: ' (away)', 给: ' (to someone)', 住: ' (firmly)', 掉: ' (away; completely)', 了: ' (done)' };
+const BEFORE = { 不: 'not ', 没: 'did not; have not ', 很: 'very ', 太: 'too ', 最: 'most ', 更: 'more ', 真: 'really ', 别: "don't ", 好: 'so ', 可: 'can ', 想: 'to want to ', 会: 'can; will ', 要: 'to want to; will ', 能: 'can ', 再: 'again; ', 再次: 'again; ', 都: 'all ', 也: 'also ', 就: 'just; then ', 还: 'still ', 只: 'only ' };
+function gloss(k, before, after) {
+  if (extra[k]) return extra[k].split(';')[0];
+  const c = ZkDict.clean(dict.get(k) || [], '', false), top = ZkDict.rank(c.entries, k, before, after).find(x => !/classifier for|measure word/i.test(x.s));
+  if (!top) return '';
+  let t = ZkDict.readable(top.s, false);
+  for (let i = 0; i < 4 && /\([^()]*\)/.test(t); i++) t = t.replace(/\([^()]*\)/g, ' ');
+  return t.replace(/\)|\s*\.\.\.$/g, ' ').split(/[;,]/)[0].replace(/\s+/g, ' ').trim();
+}
+function wholeMeaning(key) {
+  if (extra[key]) return extra[key].split('; ');
+  const num = numberOf(key);
+  if (num !== null && num <= 1e15) return [num.toLocaleString('en-US')];
+  const bare = (t) => t.replace(/^to /, ''), last = key.slice(-1), head = key.slice(0, -1), g = (k) => (dict.has(k) || extra[k] ? gloss(k, '', '') : '');
+  if (key.length === 2 && key[0] === key[1]) { const m = g(key[0]); if (m) return [/^to /.test(m) ? m + ' a little' : 'very ' + m]; }
+  // 三年, 这家, 第一次: number or pointer + counted thing
+  const COUNT = { 个: 'the general counting word', 位: 'people, polite', 家: 'shops, companies, families', 件: 'clothes, matters', 条: 'long thin things, news', 张: 'flat things: paper, tables, tickets', 只: 'animals, one of a pair', 本: 'books', 把: 'things with a handle, chairs', 辆: 'vehicles', 名: 'people, formal', 场: 'games, shows, events', 句: 'sentences', 杯: 'cups, glasses', 瓶: 'bottles', 碗: 'bowls', 双: 'pairs', 套: 'sets', 块: 'pieces; also money', 片: 'slices, flat pieces', 部: 'films, phones', 座: 'mountains, buildings', 首: 'songs, poems', 群: 'groups', 段: 'sections, periods', 种: 'kinds', 类: 'categories', 项: 'items, projects', 份: 'portions, copies, jobs', 封: 'letters, emails', 间: 'rooms', 层: 'floors, layers', 棵: 'trees', 朵: 'flowers', 支: 'pens, teams, songs', 根: 'long thin sticks', 颗: 'small round things', 顿: 'meals, scoldings', 番: 'rounds', 批: 'batches', 口: 'mouthfuls, family members', 台: 'machines', 幅: 'paintings', 篇: 'articles', 页: 'pages', 对: 'couples, pairs', 些: 'some', 步: 'steps', 遍: 'times, start to finish', 趟: 'trips', 回: 'times', 声: 'sounds', 滴: 'drops', 粒: 'grains', 排: 'rows', 堆: 'piles', 匹: 'horses', 头: 'cattle, pigs', 扇: 'doors, windows', 剑: 'sword blows', 刀: 'cuts', 拳: 'punches', 脚: 'kicks', 眼: 'glances' };
+  const TIMES = { 年: ['year', 'years'], 天: ['day', 'days'], 日: ['day', 'days'], 岁: ['year old', 'years old'], 夜: ['night', 'nights'], 周: ['week', 'weeks'], 分: ['minute; point', 'minutes; points'], 秒: ['second', 'seconds'], 点: ["o'clock", "o'clock"], 元: ['yuan', 'yuan'], 米: ['meter', 'meters'], 倍: ['time as much', 'times as much'], 次: ['time', 'times'], 个月: ['month', 'months'], 小时: ['hour', 'hours'], 分钟: ['minute', 'minutes'], 个人: ['person', 'people'], 公里: ['kilometer', 'kilometers'], 万元: ['0,000 yuan', '0,000 yuan'], 代: ['generation', 'generations'], 月: ['month', 'months'] };
+  // 陈大民: three characters starting with a surname are nearly always a person, so don't translate them one by one
+  if (key.length === 3 && !dict.has(key.slice(1)) && !dict.has(key.slice(0, 2)) && '王李张刘陈杨赵黄周吴徐孙胡朱高林何郭马罗梁宋郑谢韩唐冯于董萧程曹袁邓许傅沈曾彭吕苏卢蒋蔡贾丁魏薛叶阎余潘杜戴夏钟汪田任姜范方石姚谭廖邹熊金陆郝孔白崔康毛邱秦江史顾侯邵孟龙万段雷钱汤尹黎易常武乔贺赖龚文欧'.includes(key[0]) && !/[的了着过在是不上下里中]/.test(key.slice(1))) return [`probably a person's name (surname ${key[0]})`];
+  const some = key.match(/^(几)?([十百千万亿]+)(多|几)?(.{0,2})$/);
+  if (some && (some[1] || some[3])) {
+    const word = { 十: 'ten', 百: 'a hundred', 千: 'a thousand', 万: 'ten thousand', 亿: 'a hundred million' }[some[2]], many = { 十: 'dozens of', 百: 'hundreds of', 千: 'thousands of', 万: 'tens of thousands of', 亿: 'hundreds of millions of' }[some[2]];
+    if (word) { const c = some[4]; const what = !c ? '' : TIMES[c] ? ' ' + TIMES[c][1] : COUNT[c] ? ` (${c}: ${COUNT[c]})` : g(c) ? ' ' + bare(g(c)) : ' ' + c; return [(some[1] ? (what.startsWith(' (') || !what ? many.replace(/ of$/, '') : many) : 'over ' + word) + what]; }
+  }
+  const SMALL = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+  const over = key.match(/^([一二两三四五六七八九十百千万亿]+)多(.{1,2})$/);
+  if (over && numberOf(over[1])) { const c = over[2], q = 'over ' + numberOf(over[1]).toLocaleString('en-US'); return [TIMES[c] ? `${q} ${TIMES[c][1]}` : COUNT[c] ? `${q} (${c}: ${COUNT[c]})` : `${q} ${bare(g(c)) || c}`]; }
+  const m = !/[十百千万亿]$/.test(key) && key.match(/^(第?[零〇一二两三四五六七八九十百千万亿]+|[这那哪每某各几半多上下整]一?)(.{1,3})$/);
+  if (m && dict.has(m[2])) {
+    const n = numberOf(m[1].replace('第', '')), rows = dict.get(m[2]), cl = rows.map(r => r[2]).join('/').split('/').find(x => /classifier|measure word/i.test(x));
+    const q = m[1][0] === '第' ? (['', 'first', 'second', 'third', 'fourth', 'fifth'][n] || (n === null ? 'number' : n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'))) : n !== null ? SMALL[n] || n.toLocaleString('en-US') : QUANT[m[1][0]], thing = gloss(m[2], '', '');
+    if (n !== null && m[2] === '万元') return [(n * 1e4).toLocaleString('en-US') + ' yuan'];
+    if (TIMES[m[2]] && !(m[1][0] === '第' && m[2] === '点')) return [`${q} ${TIMES[m[2]][(n !== null && n !== 1 && m[1][0] !== '第') || /^[几多]/.test(m[1]) ? 1 : 0]}`];
+    if (COUNT[m[2]]) return [`${q} (${m[2]}: ${COUNT[m[2]]})`];
+    if (cl) return [`${q} (${m[2]}: ${ZkDict.readable(cl, false)})`];
+    if (thing) return [`${q} ${bare(thing)}`];
+  }
+  if (key.length > 1 && PLACE[last] && g(head) && !/^to /.test(g(head))) return [`${PLACE[last]} the ${g(head).replace(/^(a|an|the) /, '')}`];
+  if (key.length > 1 && AFTER[last] && /^to /.test(g(head))) return [g(head) + AFTER[last]];
+  if (key.length > 1 && BEFORE[key[0]] && g(key.slice(1))) return [BEFORE[key[0]] + bare(g(key.slice(1)))];
+  if (last === '们' && g(head)) return [g(head) + ' (more than one)'];
+  const list = pieces(key).map(k => [k, g(k)]).filter(x => x[1]);
+  return list.length ? [list.map(([k, t]) => `${k} ${t}`).join(' + ')] : [];
 }
 
 // ctx (optional): { form, before, after } = the word as written and the text around it
@@ -585,9 +669,11 @@ async function lookup(key, ctx) {
   if (isTrad) colls = colls.map(x => ({ ...x, t: toTrad(x.t) }));
   let chunk = null;
   if (ctx) {
-    const hit = ZkDict.longest(text, before.length, before.length + key.length, (w, L) => {
+    const cut = new Set([before.length, before.length + key.length]);
+    for (const [a, b] of joinSingles(segmenter.segment(text))) { cut.add(a); cut.add(b); }
+    const hit = ZkDict.longest(text, before.length, before.length + key.length, (w, L, at) => {
       if (chunks[w]) return { c: chunks[w] };
-      if (L < 4) return null;
+      if (L < 3 || !cut.has(at) || !cut.has(at + L)) return null; // whole words only: 把手机 must not give 把手
       const rows = d.get(w);
       return rows && !rows.every(r => /^[A-Z]/.test(r[1])) ? { rows } : null;
     });
@@ -599,25 +685,36 @@ async function lookup(key, ctx) {
       if (k) chunk = { w: hit.w, trad: k.trad, syl: ZkDict.syllables(k.py), zy: ZkZhuyin(k.py), en: k.senses.slice(0, 4).map(x => ZkDict.readable(x, isTrad)).join(' ◆ '), tip: '', ex: '', reg: '' };
     }
   }
-  // a joined word the dictionary doesn't have (拔剑, 与其说): explain the words it is made of
+  // A joined word the dictionary doesn't list (很多, 桌上, 拔剑) is still shown as one word with one
+  // meaning; the words inside it only show after D.
   let parts = null;
+  // an everyday meaning first: for grammar words CC-CEDICT explains badly, and for 语块 and slang (打脸)
+  const leadSense = (extra[key] && entries.length ? extra[key] : '') || (chunks[key] ? chunks[key][3].replace(/\.$/, '') : '');
+  if (leadSense && entries.length && !via) {
+    const e = entries[0];
+    e.senses = [leadSense, ...e.senses.filter(x => x !== leadSense && x.length < 160)];
+    e.defs = e.senses.slice(0, 4).join('; ');
+  }
   if (!entries.length && key.length > 1) {
+    const syl = syllablesOf(key), senses = wholeMeaning(key);
+    if (syl.every(Boolean)) {
+      const py = syl.join(' '), t = toTrad(key);
+      entries.push({ trad: t, trads: [t], pinyin: pinyinMarks(py), syl: ZkDict.syllables(py), zhuyin: ZkZhuyin(py), senses, defs: senses.join('; '), mw: [], tw: [], made: !extra[key] });
+    }
     parts = [];
-    for (let i = 0; i < key.length;) {
-      let L = Math.min(key.length - i, i ? key.length : key.length - 1);
-      while (L > 1 && !d.has(key.substr(i, L))) L--;
-      const k = key.substr(i, L), c3 = ZkDict.clean(d.get(k) || [], '', isTrad);
-      const top = ZkDict.rank(c3.entries, k, before + key.slice(0, i), key.slice(i + L) + after)[0];
+    let i = 0;
+    for (const k of pieces(key)) {
+      const c3 = ZkDict.clean(d.get(k) || [], '', isTrad), top = ZkDict.rank(c3.entries, k, before + key.slice(0, i), key.slice(i + k.length) + after)[0], pu = usage[k];
       if (top) {
-        const e = c3.entries[top.e], pu = usage[k];
-        parts.push({ w: k, trad: e.trad, syl: ZkDict.syllables(e.py), zy: ZkZhuyin(e.py), def: ZkDict.readable(top.s, isTrad), senses: [top.s, ...e.senses.filter(x => x !== top.s)].map(x => ZkDict.readable(x, isTrad)), mw: e.mw,
+        const e = c3.entries[top.e];
+        parts.push({ w: k, trad: e.trad, syl: ZkDict.syllables(e.py), zy: ZkZhuyin(e.py), mw: e.mw, senses: [top.s, ...e.senses.filter(x => x !== top.s)].map(x => ZkDict.readable(x, isTrad)),
           colls: pu ? pu[0].filter(x => x !== key).map(x => ({ t: isTrad ? toTrad(x) : x, tones: tonesOf(x), here: !!ctx && ZkDict.collInText(x, text) })).sort((x, y) => y.here - x.here) : [] });
       }
-      i += L;
+      i += k.length;
     }
   }
   const own = chunks[key];
-  const combos = combosFor(key);
+  const combos = entries[0] && entries[0].made ? [] : combosFor(key); // 两个 has no useful compounds
   return {
     expl: (await loadExpl())[key] || '', note: u ? u[1] : '',
     own: own ? { en: own[3], tip: own[4], ex: own[5], reg: own[6] } : null,
@@ -765,7 +862,7 @@ browser.runtime.onMessage.addListener((msg, sender) => {
       case 'segment': {
         return msg.texts.map(t => {
           const out = [];
-          for (const [a, , form, key] of segmenter.segment(t)) {
+          for (const [a, , form, key] of joinSingles(segmenter.segment(t))) {
             out.push([a, a + form.length, key, statusOf(key)]);
           }
           return out;
@@ -876,7 +973,7 @@ browser.runtime.onMessage.addListener((msg, sender) => {
       case 'previewWord': {
         // the settings preview: a sentence and the word to look up in it
         const w = String(msg.word || '').trim().slice(0, 16), sentence = String(msg.sentence || w), i = Math.max(0, sentence.indexOf(w));
-        const seg = segmenter.segment(sentence).find(x => i >= x[0] && i < x[1]);
+        const seg = joinSingles(segmenter.segment(sentence)).find(x => i >= x[0] && i < x[1]);
         if (!w || !seg) return null;
         const whole = segmenter.has(w) || dict && dict.has(w), form = whole ? w : seg[2], key = whole ? segmenter.keyOf(w) : seg[3], a = whole ? i : seg[0];
         return { key, form, status: statusOf(key), ...(await lookup(key, { form, trad: form !== key, before: sentence.slice(0, a), after: sentence.slice(a + form.length) })) };

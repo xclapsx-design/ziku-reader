@@ -12,6 +12,9 @@
     <div class="ticks">
       <h3>一键设置</h3>
       <div class="btns presets"><button class="sec" data-preset="sound">只看读音和搭配</button><button class="sec" data-preset="zhongwen">像 Zhongwen</button><button class="sec" data-preset="zh">中文释义</button><button class="sec" data-preset="all">全部显示</button></div>
+      <h3>主题</h3>
+      <div class="themes" id="themes" data-raw></div>
+      <div class="tones" id="customRow"><label><input type="color" id="customBg"><span>背景</span></label><label><input type="color" id="customFg"><span>文字</span></label><label><input type="color" id="customWord"><span>词的颜色</span></label></div>
       <h3>词</h3>
       <label class="row"><input type="checkbox" id="showTrad"> <span>繁体 / 简体另一种写法</span></label>
       <label class="row"><input type="checkbox" id="showPhrase"> <span>更长的词组（毫无悬念）</span></label>
@@ -37,7 +40,6 @@
       <button class="sec" id="toneReset">恢复 Learn Tones 的颜色</button>
       <h3>样子</h3>
       <div class="grid g2">
-        <label for="popTheme">底色</label><select id="popTheme"><option value="yellow">黄色（Zhongwen）</option><option value="blue">浅蓝</option><option value="white">白色</option><option value="dark">深色</option></select>
         <label for="popSize">字的大小</label><div class="swatch"><input type="range" id="popSize" min="12" max="30" step="1"> <span id="popSizeV" data-raw></span></div>
         <label for="senseCount">最多几个释义</label><div class="swatch"><input type="range" id="senseCount" min="1" max="10" step="1"> <span id="senseCountV" data-raw></span></div>
         <label for="collCount">最多几个搭配</label><div class="swatch"><input type="range" id="collCount" min="1" max="8" step="1"> <span id="collCountV" data-raw></span></div>
@@ -90,6 +92,8 @@
     <label class="row"><input type="checkbox" id="hoverUnderline"> 鼠标放在词上时显示下划线</label>
     <label>理解率</label>
     <label class="row"><input type="checkbox" id="showBadge"> 在工具栏图标上显示本页认识百分比</label>
+    <label for="uiTheme">设置页的颜色</label>
+    <select id="uiTheme"><option value="auto">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option></select>
     <label>手机</label>
     <label class="row"><input type="checkbox" id="touchPanel"> 在手机版 Firefox 上长按一个词，打开“认识 / 学习中 / 不认识”面板</label>
   </div>
@@ -213,6 +217,7 @@
   <p class="hint" style="margin-top:40px">词典数据：CC-CEDICT（CC BY-SA 4.0）、jieba 词频（MIT）、complete-hsk-vocabulary（MIT）。</p>
 </div>
 <script src="release.js"></script>
+<script src="lib/themes.js"></script>
 <script src="lib/render.js"></script>
 <script src="lib/i18n.js"></script>
 <script src="options.js"></script>

@@ -1,5 +1,5 @@
-:root { color-scheme: light dark; --bg:#fff; --fg:#1d1d1f; --mut:#6e6e73; --line:#d9d9de; --acc:#3a6df0; }
-@media (prefers-color-scheme: dark) { :root { --bg:#1e1f22; --fg:#ececf0; --mut:#9a9aa3; --line:#3a3b40; --acc:#6f95ff; } }
+:root { color-scheme: light; --bg:#fff; --fg:#1d1d1f; --mut:#6e6e73; --line:#d9d9de; --acc:#3a6df0; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme=light]) { color-scheme: dark; --bg:#1e1f22; --fg:#ececf0; --mut:#9a9aa3; --line:#3a3b40; --acc:#6f95ff; } }
 body { background:var(--bg); color:var(--fg); font:14px/1.5 system-ui, "PingFang SC", "Noto Sans CJK SC", sans-serif; margin:0; }
 body.popup { width:290px; padding:14px 16px; }
 h1 { font-size:20px; margin:0 0 2px; }
@@ -62,3 +62,8 @@ h3 { font-size:13px; margin:16px 0 4px; color:var(--mut); font-weight:600; }
 .tones input { width:44px; height:28px; padding:0; border:1px solid var(--line); border-radius:6px; background:none; }
 .g2 { grid-template-columns:150px 1fr; }
 @media (max-width:820px) { .pop2 { grid-template-columns:minmax(0, 1fr); } .pvcol { order:-1; top:0; z-index:2; } .pv { background:var(--bg); } #pvStage { min-height:0; max-height:38vh; overflow:auto; } }
+:root[data-theme=dark] { color-scheme:dark; --bg:#1e1f22; --fg:#ececf0; --mut:#9a9aa3; --line:#3a3b40; --acc:#6f95ff; }
+.themes { display:flex; flex-wrap:wrap; gap:8px; }
+.themes button { border:2px solid transparent; border-radius:8px; padding:6px 10px; font-size:13px; box-shadow:0 0 0 1px var(--line); }
+.themes button.on { border-color:var(--acc); }
+.tones[hidden] { display:none; }

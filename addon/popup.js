@@ -15,6 +15,7 @@
   }
   const L = (zh, en) => (s.uiLang === 'en' ? en : zh);
   ZkI18n.apply(document.body, s.uiLang);
+  document.documentElement.dataset.theme = s.uiTheme || 'auto';
   const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
   let host = '';
   try { host = new URL(tab.url).hostname; } catch (e) {}

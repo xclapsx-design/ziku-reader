@@ -138,7 +138,7 @@
       let v = -si * 0.6 - ei * 1.2;
       const isVerb = /^(\([^)]*\) ?)*to /.test(s), isCl = /classifier for|measure word/i.test(s), isNoun = !isVerb && !isCl;
       if (py) v += e.py.toLowerCase() === py ? 6 : -4;
-      if (e.proper && !/^[A-Z]/.test(entries[0].py)) v -= 5;
+      if (e.proper && entries.some(x => !x.proper)) v -= 8;
       if (RARE.test(s)) v -= 2.5;
       if (isCl) v += num ? 5 : -3;
       if (isVerb && verbCue) v += 2.2;
@@ -156,7 +156,7 @@
   function longest(text, a, b, has, max = 14) {
     for (let L = Math.min(max, text.length); L > b - a; L--) {
       for (let s = Math.max(0, b - L); s <= a && s + L <= text.length; s++) {
-        const w = text.slice(s, s + L), hit = has(w, L);
+        const w = text.slice(s, s + L), hit = has(w, L, s);
         if (hit) return { start: s, end: s + L, w, hit };
       }
     }

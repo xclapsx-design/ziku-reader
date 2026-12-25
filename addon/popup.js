@@ -13,10 +13,12 @@
   for (const [id, k] of [['k1', 'keyKnown'], ['k2', 'keyLearning'], ['k3', 'keyUnknown'], ['kc', 'keyCycle'], ['ka', 'keyAnki'], ['ks', 'keySplit'], ['kw', 'keyDefine'], ['kd', 'keyMore'], ['kr', 'keySave'], ['kg', 'keyGram']]) {
     $(id).textContent = String(s[k]).toUpperCase();
   }
+  const L = (zh, en) => (s.uiLang === 'en' ? en : zh);
+  ZkI18n.apply(document.body, s.uiLang);
   const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
   let host = '';
   try { host = new URL(tab.url).hostname; } catch (e) {}
-  $('host').textContent = host || '本网站';
+  $('host').textContent = host || L('本网站', 'this site');
   $('enabled').checked = s.enabled;
   $('site').checked = !s.disabledSites.includes(host);
   $('site').disabled = !host;
@@ -24,20 +26,20 @@
   if (page.total >= 20 && s.enabled) {
     $('page').hidden = false;
     const pct = Math.floor((page.known / page.total) * 100);
-    $('pct').textContent = `本页认识 ${pct}%`;
+    $('pct').textContent = L(`本页认识 ${pct}%`, `You know ${pct}% of this page`);
     $('pct').className = 'pct ' + (pct >= 95 ? 'g' : pct >= 85 ? 'y' : 'r');
-    $('pageInfo').textContent = `生词 ${page.unknown} 个，学习中 ${page.learning} 个（共 ${page.total} 个词次）`;
-    if (page.unknown) { $('markAll').hidden = false; $('markAll').textContent = `本页 ${page.unknown} 个生词全部标成认识`; }
+    $('pageInfo').textContent = L(`生词 ${page.unknown} 个，学习中 ${page.learning} 个（共 ${page.total} 个词次）`, `${page.unknown} unknown, ${page.learning} learning (${page.total} words in all)`);
+    if (page.unknown) { $('markAll').hidden = false; $('markAll').textContent = L(`本页 ${page.unknown} 个生词全部标成认识`, `Mark all ${page.unknown} unknown words known`); }
   }
   async function showUndo() {
     const n = await browser.runtime.sendMessage({ type: 'canUndoPageKnown', tabId: tab.id });
     $('undoAll').hidden = !n;
-    if (n) { $('page').hidden = false; $('undoAll').textContent = `撤销（把刚才的 ${n} 个词改回生词）`; }
+    if (n) { $('page').hidden = false; $('undoAll').textContent = L(`撤销（把刚才的 ${n} 个词改回生词）`, `Undo (make those ${n} words unknown again)`); }
   }
   $('markAll').onclick = async () => {
     const r = await browser.runtime.sendMessage({ type: 'markPageKnown', tabId: tab.id });
     $('markAll').hidden = true;
-    $('pageInfo').textContent = `已把 ${r.n} 个生词标成认识`;
+    $('pageInfo').textContent = L(`已把 ${r.n} 个生词标成认识`, `${r.n} words marked known`);
     const st = await browser.runtime.sendMessage({ type: 'stats' });
     $('known').textContent = st.known.toLocaleString();
     showUndo();
@@ -45,7 +47,7 @@
   $('undoAll').onclick = async () => {
     const r = await browser.runtime.sendMessage({ type: 'undoPageKnown', tabId: tab.id });
     $('undoAll').hidden = true;
-    $('pageInfo').textContent = `已撤销，${r.n} 个词改回生词`;
+    $('pageInfo').textContent = L(`已撤销，${r.n} 个词改回生词`, `Undone, ${r.n} words are unknown again`);
     const st = await browser.runtime.sendMessage({ type: 'stats' });
     $('known').textContent = st.known.toLocaleString();
   };

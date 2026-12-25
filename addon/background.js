@@ -22,11 +22,16 @@ const DEFAULT_SETTINGS = {
   keySplit: 's',
   keyMerge: 'm',
   keyLang: 'q',
-  defLang: 'en',            // 'en' | 'zh' | 'both': which dictionary the popup shows
   touchPanel: true,         // phone: press and hold a word to open the status panel
   gram: { on: true, lv: { 5: false, 6: true, 7: true }, hidden: [] }, // 句型雷达 grammar marking
   popMode: 'hover',         // 'hover' | 'shift' | 'off': when the dictionary popup shows
-  toneColors: true,
+  // what the popup shows, and how it looks (settings page, with a live preview)
+  showTrad: true, showPinyin: true, showZhuyin: false, showEn: true, showZh: false, showColls: true, showWords: true,
+  showPhrase: true, showOther: true, showCL: true, showTw: false, showNote: false, showStatus: true, showHints: true,
+  toneColors: true, colorHead: false, colorColls: true,
+  tone1: '', tone2: '', tone3: '', tone4: '', tone5: '', // '' = the Learn Tones colours
+  popTheme: 'yellow', popSize: 18, senseCount: 5, collCount: 4,
+  uiLang: 'zh',             // settings and labels: 'zh' | 'en'
   keyMore: 'd',
   keyEnglish: 'e',
   keySave: 'r',
@@ -94,6 +99,13 @@ async function init() {
   // re-read settings: they may have changed while the dictionary was loading
   const fresh = await browser.storage.local.get('settings');
   settings = { ...DEFAULT_SETTINGS, ...(fresh.settings || stored.settings || {}) };
+  // before 1.13 one setting chose the definition language; now each has its own switch
+  if (fresh.settings && fresh.settings.defLang && fresh.settings.showEn === undefined) {
+    const { defLang, ...rest } = fresh.settings;
+    const next = { ...rest, showEn: defLang !== 'zh', showZh: defLang !== 'en' };
+    settings = { ...settings, showEn: next.showEn, showZh: next.showZh };
+    browser.storage.local.set({ settings: next });
+  }
   if (settings.tooltip === 'off' && !(fresh.settings || {}).popMode) settings.popMode = 'off'; // popup was switched off before 1.12
   overrides = stored.words || {};
   custom = { add: [], block: [], ...(stored.custom || {}) };
@@ -338,7 +350,22 @@ function buildCss() {
   background: #1f2023 !important; color: #f2f2f2 !important; border-radius: 8px !important;
   box-shadow: 0 4px 18px rgba(0,0,0,.35) !important; font: 13px/1.45 system-ui, sans-serif !important;
   pointer-events: none !important; display: none !important;`;
-  const line = (size, color, extra = '') => `all: initial !important; display: block !important; font: ${size} system-ui, "PingFang SC", "Noto Sans CJK SC", sans-serif !important; color: ${color} !important; ${extra}`;
+  // Looks: 'yellow' has the exact colours of the Zhongwen extension. Tone colours are the ones from Learn Tones.
+  const LT = ['#e03a3e', '#f08a1c', '#2c9a4b', '#2f6bd8', '#8b8b8b'], LT_DARK = ['#ff7b7d', '#ffb054', '#6fd58c', '#86b0ff', '#b6b6b6'];
+  const T = {
+    yellow: { bg: '#ffffbf', fg: '#000', word: '#7070e0', label: '#00008b', mute: '#66664d', line: '#d0d0a0', tones: LT },
+    blue: { bg: '#e6f4ff', fg: '#000', word: '#3082bf', label: '#00008b', mute: '#56646e', line: '#bcd3e4', tones: LT },
+    white: { bg: '#fff', fg: '#111', word: '#111', label: '#444', mute: '#6e6e73', line: '#ddd', tones: LT },
+    dark: { bg: '#1f2023', fg: '#f2f2f2', word: '#fff', label: '#c4b5fd', mute: '#a0a0a8', line: '#3a3b40', tones: LT_DARK }
+  }[s.popTheme] || null;
+  const th = T || { bg: '#ffffbf', fg: '#000', word: '#7070e0', label: '#00008b', mute: '#66664d', line: '#d0d0a0', tones: LT };
+  const hex = (v) => (/^#[0-9a-f]{6}$/i.test(v || '') ? v : '');
+  const tones = th.tones.map((c, i) => hex(s['tone' + (i + 1)]) || c);
+  const px = Math.min(30, Math.max(12, Number(s.popSize) || 18)), fs = px + 'px', small = Math.max(11, Math.round(px * 0.67)) + 'px';
+  const zf = 'Tahoma, Geneva, "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif';
+  const look = `background: ${th.bg} !important; color: ${th.fg} !important; border: 1px solid ${s.popTheme === 'dark' ? '#3a3b40' : '#d0d0d0'} !important; border-radius: 5px !important; box-shadow: 10px 10px 5px -5px rgba(0,0,0,.4) !important; font: ${fs}/normal ${zf} !important; text-align: left !important;`;
+  const zl = (size, color, extra = '') => `all: initial !important; display: block !important; font: ${size}/normal ${zf} !important; color: ${color} !important; ${extra}`;
+  const inl = 'display: inline !important;', P = ':is(#zk-tooltip, #zk-panel)';
   return `
 ::highlight(zk-learning) { background-color: ${rgba(s.learningColor, s.learningOpacity)}; }
 ::highlight(zk-unknown) { background-color: ${rgba(s.unknownColor, s.unknownOpacity)}; }
@@ -346,64 +373,40 @@ function buildCss() {
 ::highlight(zk-g6) { text-decoration: underline dashed 2px #8b5cf6; }
 ::highlight(zk-g7) { text-decoration: underline solid 2px #6d28d9; }
 ::highlight(zk-hover) { text-decoration: ${s.hoverUnderline ? 'underline 2px rgba(80,120,255,0.9)' : 'none'}; }
-#zk-tooltip { ${box} width: max-content !important; max-width: min(380px, 92vw) !important; padding: 8px 12px 9px !important; }
+#zk-tooltip { ${box} ${look} width: max-content !important; min-width: 100px !important; max-width: min(${Math.round(px * 26.7)}px, 92vw) !important; padding: 4px !important; }
 #zk-tooltip.zk-show, #zk-toast.zk-show { display: block !important; }
-#zk-tooltip .zk-hd { all: initial !important; display: flex !important; align-items: baseline !important; gap: 8px !important; flex-wrap: wrap !important; }
-#zk-tooltip .zk-word { ${line('24px/1.25', '#fff')} }
-#zk-tooltip .zk-alt { ${line('16px/1.25', '#a0a0a8')} }
-#zk-tooltip .zk-py, #zk-panel .zk-s { ${line('16px/1.3', '#d0d0d6')} }
-#zk-tooltip .zk-s { ${line('16px/1.3', '#d0d0d6', 'display: inline !important; font-weight: 600 !important;')} }
-#zk-tooltip .zk-t1 { color: #ff6b63 !important; } #zk-tooltip .zk-t2 { color: #ffa94d !important; }
-#zk-tooltip .zk-t3 { color: #5fd17a !important; } #zk-tooltip .zk-t4 { color: #6aaeff !important; }
-#zk-tooltip .zk-zy { ${line('13px/1.3', '#a0a0a8')} }
-#zk-tooltip .zk-tag { ${line('11px/1.5', '#111', 'margin-left: auto !important; padding: 0 7px !important; border-radius: 9px !important;')} }
-#zk-tooltip .zk-tag0 { background: #5fae7c !important; } #zk-tooltip .zk-tag1 { background: ${s.learningColor} !important; } #zk-tooltip .zk-tag2 { background: ${s.unknownColor} !important; }
-#zk-tooltip .zk-def { ${line('14px/1.45', '#f2f2f2', 'margin-top: 3px !important;')} }
-#zk-tooltip .zk-clip { display: -webkit-box !important; -webkit-box-orient: vertical !important; -webkit-line-clamp: 2 !important; overflow: hidden !important; }
-#zk-tooltip .zk-def.zk-2 { color: #b4b4bb !important; margin-top: 1px !important; }
-#zk-tooltip .zk-def .zk-py { display: inline !important; }
-#zk-tooltip .zk-colls { ${line('15px/1.55', '#ffe08a', 'margin-top: 5px !important;')} }
-#zk-tooltip .zk-c { ${line('15px/1.55', '#ffe08a', 'display: inline-block !important; margin-right: 12px !important; white-space: nowrap !important;')} }
-#zk-tooltip .zk-c.zk-here { color: #fff !important; border-bottom: 2px solid #ffe08a !important; line-height: 1.3 !important; }
-#zk-tooltip .zk-lb { ${line('11px/1.5', '#a0a0a8', 'display: inline !important; margin-right: 8px !important;')} }
-#zk-tooltip .zk-ck { ${line('14px/1.45', '#f2f2f2', 'margin-bottom: 7px !important; padding-bottom: 7px !important; border-bottom: 1px solid #3a3b40 !important;')} }
-#zk-tooltip .zk-ck .zk-word { font-size: 20px !important; }
-#zk-tooltip .zk-note { ${line('14px/1.55', '#d9d6f5', 'margin-top: 5px !important;')} }
-#zk-tooltip .zk-st { ${line('11px/1.4', '#8f8f98', 'margin-top: 6px !important;')} }
-#zk-tooltip .zk-more { ${line('14px/1.45', '#e6e6e6', 'margin-top: 7px !important; padding-top: 6px !important; border-top: 1px solid #3a3b40 !important;')} }
-#zk-tooltip .zk-g, #zk-panel .zk-g { ${line('13px/1.45', '#e6e6e6', 'margin-top: 6px !important; padding-top: 5px !important; border-top: 1px solid #3a3b40 !important;')} }
-#zk-tooltip .zk-gh, #zk-panel .zk-gh { ${line('13px/1.45', '#c4b5fd', 'font-weight: 600 !important; margin-top: 2px !important;')} }
-#zk-tooltip .zk-gen, #zk-panel .zk-gen { ${line('13px/1.45', '#e6e6e6', 'margin-top: 2px !important;')} }
-#zk-tooltip .zk-gex, #zk-panel .zk-gex { ${line('14px/1.5', '#d6ccff', 'margin: 2px 0 0 10px !important;')} }
-#zk-tooltip .zk-zh, #zk-panel .zk-zh { ${line('13px/1.45', '#e6e6e6', 'margin-top: 6px !important; padding-top: 5px !important; border-top: 1px solid #3a3b40 !important;')} }
-#zk-tooltip .zk-zhh, #zk-panel .zk-zhh { ${line('11px/1.4', '#8fd19e')} }
-#zk-tooltip .zk-ex, #zk-panel .zk-ex { ${line('12px/1.45', '#a9a9b0', 'margin: 1px 0 0 14px !important;')} }
+${P} .zk-hd { ${zl(fs, th.fg)} }
+${P} .zk-word, ${P} .zk-alt { ${zl(fs, th.word, inl + ' margin-right: 1em !important;')} }
+${P} .zk-py, ${P} .zk-zy { ${zl(fs, th.fg, inl + ' margin-right: 0.7em !important;')} }
+${P} .zk-s { ${zl(fs, th.fg, inl + ' white-space: pre-wrap !important;')} }
+${P} .zk-h { all: initial !important; font: inherit !important; color: inherit !important; }
+${tones.map((c, i) => `${P} .zk-t${i + 1}.zk-t${i + 1} { color: ${c} !important; }`).join('\n')}
+${P} .zk-def, ${P} .zk-note { ${zl(fs, th.fg)} }
+${P} .zk-colls { ${zl(fs, th.fg, 'margin-top: 3px !important;')} }
+${P} .zk-c { ${zl(fs, th.word, 'display: inline-block !important; margin-right: 0.8em !important; white-space: nowrap !important;')} }
+${P} .zk-c.zk-here { text-decoration: underline 2px ${th.mute} !important; text-underline-offset: 3px !important; }
+${P} .zk-lb { ${zl(fs, th.label, inl + ' font-weight: bold !important; margin-right: 0.6em !important;')} }
+${P} .zk-st { ${zl(small, th.mute, 'margin-top: 3px !important;')} }
+${P} .zk-g { ${zl(fs, th.fg)} }
+${P} .zk-gh { ${zl(fs, th.label, 'font-weight: bold !important; margin-top: 2px !important;')} }
+${P} .zk-gen { ${zl(fs, th.fg, 'margin-top: 2px !important;')} }
+${P} .zk-gex { ${zl(fs, th.word, 'margin: 2px 0 0 10px !important;')} }
 #zk-toast { ${box} right: 16px !important; bottom: 16px !important; padding: 8px 12px !important; font: 13px/1.4 system-ui, "PingFang SC", sans-serif !important; }
-#zk-panel { ${box} pointer-events: auto !important; width: min(92vw, 360px) !important; border-radius: 14px !important;
-  padding: 8px 10px 10px !important; max-height: 46vh !important; overflow-y: auto !important; box-sizing: border-box !important; }
+#zk-panel { ${box} ${look} pointer-events: auto !important; width: min(92vw, 360px) !important; padding: 8px 10px 0 !important; max-height: 52vh !important; overflow-y: auto !important; box-sizing: border-box !important; }
 #zk-panel.zk-show { display: block !important; }
-#zk-panel .zk-head { all: initial !important; display: flex !important; align-items: baseline !important; gap: 8px !important; flex-wrap: wrap !important; padding-right: 30px !important; }
-#zk-panel .zk-head .zk-word { display: inline !important; font: 22px/1.3 system-ui, "PingFang SC", sans-serif !important; color: #fff !important; }
-#zk-panel .zk-head .zk-py { display: inline !important; margin: 0 !important; font-size: 15px !important; }
-#zk-panel .zk-def1 { ${line('13px/1.4', '#bdbdc4', 'white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important;')} }
-#zk-panel .zk-more { all: initial !important; display: block !important; margin-top: 6px !important; }
-#zk-panel .zk-word { ${line('22px/1.3', '#fff')} }
-#zk-panel .zk-py { ${line('17px/1.4', '#9fc3ff', 'margin-top: 2px !important;')} }
-#zk-panel .zk-zy { ${line('15px/1.4', '#c9b6ff')} }
-#zk-panel .zk-def { ${line('15px/1.5', '#e6e6e6', 'margin-top: 4px !important;')} }
-#zk-panel .zk-ex { font-size: 14px !important; }
-#zk-panel .zk-combo { ${line('14px/1.5', '#ffe08a', 'margin-top: 6px !important;')} }
+#zk-panel > .zk-hd:first-of-type { padding-right: 30px !important; }
 #zk-panel .zk-row { all: initial !important; display: flex !important; gap: 6px !important; margin-top: 8px !important; }
+#zk-panel .zk-row.zk-main { position: sticky !important; bottom: 0 !important; background: ${th.bg} !important; padding-bottom: 10px !important; }
 #zk-panel .zk-b { all: initial !important; flex: 1 !important; display: flex !important; align-items: center !important; justify-content: center !important; min-height: 40px !important;
-  border-radius: 12px !important; font: 600 16px/1.2 system-ui, "PingFang SC", sans-serif !important; color: #fff !important; background: #33353b !important; text-align: center !important; cursor: pointer !important; }
+  border-radius: 12px !important; font: 600 16px/1.2 ${zf} !important; color: #fff !important; background: #33353b !important; text-align: center !important; cursor: pointer !important; }
 #zk-panel .zk-b.zk-sm { min-height: 36px !important; font-size: 13px !important; font-weight: 500 !important; }
 #zk-panel .zk-b.zk-m { flex: 0 0 auto !important; padding: 0 12px !important; font-size: 14px !important; font-weight: 500 !important; background: #4a4c53 !important; }
-#zk-panel .zk-b.zk-on { box-shadow: inset 0 0 0 3px #fff !important; }
+#zk-panel .zk-b.zk-on { box-shadow: inset 0 0 0 3px ${th.fg} !important; }
 #zk-panel .zk-b.zk-k { background: #2e7d4f !important; }
 #zk-panel .zk-b.zk-l { background: ${s.learningColor} !important; color: #111 !important; }
 #zk-panel .zk-b.zk-u { background: ${s.unknownColor} !important; color: #111 !important; }
-#zk-panel .zk-x { all: initial !important; position: absolute !important; top: 4px !important; right: 4px !important; width: 34px !important; height: 34px !important;
-  display: flex !important; align-items: center !important; justify-content: center !important; font: 22px/1 system-ui, sans-serif !important; color: #aaa !important; cursor: pointer !important; }
+#zk-panel .zk-x { all: initial !important; position: absolute !important; top: 2px !important; right: 2px !important; width: 34px !important; height: 34px !important;
+  display: flex !important; align-items: center !important; justify-content: center !important; font: 22px/1 system-ui, sans-serif !important; color: ${th.mute} !important; cursor: pointer !important; }
 `;
 }
 
@@ -524,6 +527,38 @@ function toTrad(text) {
 }
 const simplify = (t) => [...t].map(c => { const k = segmenter.keyOf(c); return k.length === c.length ? k : c; }).join('');
 
+// tone of every character of a collocation, read word by word (得 in 疼得厉害 is de, 长 in 成长 is zhǎng)
+const toneCache = new Map();
+function tonesOf(text) {
+  if (toneCache.has(text)) return toneCache.get(text);
+  if (text === '差不多得了') return [1, 4, 1, 2, 5]; // 得了 = 'that will do', not 'can manage'
+  const out = [];
+  let at = 0;
+  const put = (k, before, after) => {
+    const all = dict.get(k) || [], clean = all.filter(e => !/variant of/.test(e[2])), rows = clean.length ? clean : all;
+    const want = ZkDict.reading(k, before, after);
+    const row = (want && rows.find(e => e[1].toLowerCase() === want)) || rows.find(e => !/^[A-Z]/.test(e[1])) || rows[0];
+    if (!row) return false;
+    const syl = row[1].split(' ');
+    if (syl.length !== k.length) return false;
+    for (const x of syl) out.push(Number((x.match(/[1-5]$/) || [0])[0]));
+    return true;
+  };
+  for (const [a, b, , key] of segmenter.segment(text)) {
+    while (at < a) { out.push(0); at++; }
+    for (let i = 0; i < key.length;) {
+      let L = key.length - i;
+      while (L > 1 && !dict.has(key.substr(i, L))) L--;
+      if (!put(key.substr(i, L), text.slice(0, a + i), text.slice(a + i + L))) for (let j = 0; j < L; j++) out.push(0);
+      i += L;
+    }
+    at = b;
+  }
+  while (out.length < text.length) out.push(0);
+  toneCache.set(text, out);
+  return out;
+}
+
 // ctx (optional): { form, before, after } = the word as written and the text around it
 async function lookup(key, ctx) {
   const d = await loadDict();
@@ -535,6 +570,7 @@ async function lookup(key, ctx) {
     if (c2.entries.length) { via = isTrad ? c.variantOf : k2; c = c2; }
   }
   const before = ctx ? simplify(ctx.before || '') : '', after = ctx ? simplify(ctx.after || '') : '';
+  const text = before + key + after;
   const order = ZkDict.rank(c.entries, key, before, after);
   const seen = [];
   for (const o of order) if (!seen.includes(o.e)) seen.push(o.e);
@@ -543,8 +579,8 @@ async function lookup(key, ctx) {
     return { trad: e.trad, trads: e.trads, pinyin: pinyinMarks(e.py), syl: ZkDict.syllables(e.py), zhuyin: ZkZhuyin(e.py),
       senses, defs: senses.slice(0, 4).join('; '), mw: e.mw, tw: e.tw.map(p => [ZkDict.syllables(p), ZkZhuyin(p)]) };
   });
-  const text = before + key + after, u = usage[key];
-  let colls = (u ? u[0] : []).map(t => ({ t, here: !!ctx && ZkDict.collInText(t, text) }));
+  const u = usage[key];
+  let colls = (u ? u[0] : []).map(t => ({ t, tones: tonesOf(t), here: !!ctx && ZkDict.collInText(t, text) }));
   colls.sort((a, b) => b.here - a.here);
   if (isTrad) colls = colls.map(x => ({ ...x, t: toTrad(x.t) }));
   let chunk = null;
@@ -557,10 +593,10 @@ async function lookup(key, ctx) {
     });
     if (hit && hit.hit.c) {
       const [z, t, py, en, tip, ex, reg] = hit.hit.c;
-      chunk = { w: isTrad ? t : z, syl: ZkDict.syllables(py), en, tip, ex, reg };
+      chunk = { w: z, trad: t, syl: ZkDict.syllables(py), zy: ZkZhuyin(py), en, tip, ex, reg };
     } else if (hit) {
       const k = ZkDict.clean(hit.hit.rows, '', isTrad).entries[0];
-      if (k) chunk = { w: isTrad ? k.trad : hit.w, syl: ZkDict.syllables(k.py), en: k.senses.slice(0, 2).map(x => ZkDict.readable(x, isTrad)).join('; '), tip: '', ex: '', reg: '' };
+      if (k) chunk = { w: hit.w, trad: k.trad, syl: ZkDict.syllables(k.py), zy: ZkZhuyin(k.py), en: k.senses.slice(0, 4).map(x => ZkDict.readable(x, isTrad)).join(' ◆ '), tip: '', ex: '', reg: '' };
     }
   }
   // a joined word the dictionary doesn't have (拔剑, 与其说): explain the words it is made of
@@ -574,8 +610,8 @@ async function lookup(key, ctx) {
       const top = ZkDict.rank(c3.entries, k, before + key.slice(0, i), key.slice(i + L) + after)[0];
       if (top) {
         const e = c3.entries[top.e], pu = usage[k];
-        parts.push({ w: form.length === key.length ? form.substr(i, L) : k, syl: ZkDict.syllables(e.py), def: ZkDict.readable(top.s, isTrad),
-          colls: pu ? pu[0].filter(x => x !== key).slice(0, 3).map(x => (isTrad ? toTrad(x) : x)) : [] });
+        parts.push({ w: k, trad: e.trad, syl: ZkDict.syllables(e.py), zy: ZkZhuyin(e.py), def: ZkDict.readable(top.s, isTrad), senses: [top.s, ...e.senses.filter(x => x !== top.s)].map(x => ZkDict.readable(x, isTrad)), mw: e.mw,
+          colls: pu ? pu[0].filter(x => x !== key).map(x => ({ t: isTrad ? toTrad(x) : x, tones: tonesOf(x), here: !!ctx && ZkDict.collInText(x, text) })).sort((x, y) => y.here - x.here) : [] });
       }
       i += L;
     }
@@ -586,7 +622,7 @@ async function lookup(key, ctx) {
     expl: (await loadExpl())[key] || '', note: u ? u[1] : '',
     own: own ? { en: own[3], tip: own[4], ex: own[5], reg: own[6] } : null,
     entries, parts, via, variants: c.variants, colls, chunk,
-    combos: u ? u[0].filter(x => !x.includes('…')) : combos, compounds: isTrad ? combos.map(toTrad) : combos
+    combos: u ? u[0].filter(x => !x.includes('…')) : combos, compounds: combos.map(t => ({ t: isTrad ? toTrad(t) : t, tones: tonesOf(t) }))
   };
 }
 
@@ -597,7 +633,7 @@ async function saveWord(msg) {
   const sentence = msg.before + msg.form + msg.after;
   if (saved.some(x => x.w === msg.form && x.sentence === sentence)) return { ok: true, dup: true, status: statusOf(msg.key) };
   saved.unshift({ w: msg.form, key: msg.key, pinyin: e ? e.pinyin : '', zhuyin: e ? e.zhuyin : '', def: e ? e.senses.slice(0, 2).join('; ') : '',
-    colls: (info.colls.length ? info.colls.map(c => c.t) : info.compounds).slice(0, 5), note: info.note || info.expl,
+    colls: (info.colls.length ? info.colls : info.compounds).map(c => c.t).slice(0, 5), note: info.note || info.expl,
     sentence, before: msg.before, after: msg.after, url: msg.url || '', title: msg.title || '', t: Date.now() });
   meta.dirty = true;
   await browser.storage.local.set({ saved, meta });
@@ -835,6 +871,15 @@ browser.runtime.onMessage.addListener((msg, sender) => {
         saved = saved.filter(x => x.t !== msg.t);
         await browser.storage.local.set({ saved });
         return saved;
+      }
+      case 'popupCss': return buildCss();
+      case 'previewWord': {
+        // the settings preview: a sentence and the word to look up in it
+        const w = String(msg.word || '').trim().slice(0, 16), sentence = String(msg.sentence || w), i = Math.max(0, sentence.indexOf(w));
+        const seg = segmenter.segment(sentence).find(x => i >= x[0] && i < x[1]);
+        if (!w || !seg) return null;
+        const whole = segmenter.has(w) || dict && dict.has(w), form = whole ? w : seg[2], key = whole ? segmenter.keyOf(w) : seg[3], a = whole ? i : seg[0];
+        return { key, form, status: statusOf(key), ...(await lookup(key, { form, trad: form !== key, before: sentence.slice(0, a), after: sentence.slice(a + form.length) })) };
       }
       case 'loadGram': {
         // the grammar patterns are only loaded into frames that actually show Chinese

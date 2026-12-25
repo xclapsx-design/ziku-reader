@@ -1,9 +1,57 @@
 <!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8"><title>字库 设置</title><link rel="stylesheet" href="ui.css"></head>
 <body><div class="wrap">
+  <div class="langsw" role="group" aria-label="Language" data-raw><button id="langZh">中文</button><button id="langEn">English</button></div>
   <h1>字库 设置</h1>
-  <div class="ver" id="ver"></div>
+  <div class="ver" id="ver" data-raw></div>
   <p class="hint">改动会自动保存，所有打开的网页马上生效。</p>
+
+  <h2>弹窗</h2>
+  <p class="hint">勾选你想看到的内容，右边马上能看到效果。按 D 可以临时看全部。</p>
+  <div class="pop2">
+    <div class="ticks">
+      <h3>一键设置</h3>
+      <div class="btns presets"><button class="sec" data-preset="sound">只看读音和搭配</button><button class="sec" data-preset="zhongwen">像 Zhongwen</button><button class="sec" data-preset="zh">中文释义</button><button class="sec" data-preset="all">全部显示</button></div>
+      <h3>词</h3>
+      <label class="row"><input type="checkbox" id="showTrad"> <span>繁体 / 简体另一种写法</span></label>
+      <label class="row"><input type="checkbox" id="showPhrase"> <span>更长的词组（毫无悬念）</span></label>
+      <label class="row"><input type="checkbox" id="showOther"> <span>其他读音（还 hái / huán）</span></label>
+      <label class="row"><input type="checkbox" id="showStatus"> <span>认识 / 学习中 / 不认识</span></label>
+      <h3>读音</h3>
+      <label class="row"><input type="checkbox" id="showPinyin"> <span>拼音</span></label>
+      <label class="row"><input type="checkbox" id="showZhuyin"> <span>注音符号</span></label>
+      <label class="row"><input type="checkbox" id="showTw"> <span>台湾读音</span></label>
+      <h3>释义</h3>
+      <label class="row"><input type="checkbox" id="showEn"> <span>英文释义</span></label>
+      <label class="row"><input type="checkbox" id="showZh"> <span>中文释义（Claude 解释 + 萌典）</span></label>
+      <label class="row"><input type="checkbox" id="showNote"> <span>用法说明</span></label>
+      <label class="row"><input type="checkbox" id="showCL"> <span>量词（CL）</span></label>
+      <h3>搭配和词组</h3>
+      <label class="row"><input type="checkbox" id="showColls"> <span>搭配</span></label>
+      <label class="row"><input type="checkbox" id="showWords"> <span>词组（没有搭配时显示）</span></label>
+      <h3>声调颜色</h3>
+      <label class="row"><input type="checkbox" id="toneColors"> <span>拼音和注音上色</span></label>
+      <label class="row"><input type="checkbox" id="colorColls"> <span>搭配和词组的字上色</span></label>
+      <label class="row"><input type="checkbox" id="colorHead"> <span>词本身的字上色</span></label>
+      <div class="tones"><label><input type="color" id="tone1"><span>一声</span></label><label><input type="color" id="tone2"><span>二声</span></label><label><input type="color" id="tone3"><span>三声</span></label><label><input type="color" id="tone4"><span>四声</span></label><label><input type="color" id="tone5"><span>轻声</span></label></div>
+      <button class="sec" id="toneReset">恢复 Learn Tones 的颜色</button>
+      <h3>样子</h3>
+      <div class="grid g2">
+        <label for="popTheme">底色</label><select id="popTheme"><option value="yellow">黄色（Zhongwen）</option><option value="blue">浅蓝</option><option value="white">白色</option><option value="dark">深色</option></select>
+        <label for="popSize">字的大小</label><div class="swatch"><input type="range" id="popSize" min="12" max="30" step="1"> <span id="popSizeV" data-raw></span></div>
+        <label for="senseCount">最多几个释义</label><div class="swatch"><input type="range" id="senseCount" min="1" max="10" step="1"> <span id="senseCountV" data-raw></span></div>
+        <label for="collCount">最多几个搭配</label><div class="swatch"><input type="range" id="collCount" min="1" max="8" step="1"> <span id="collCountV" data-raw></span></div>
+        <label for="popMode">什么时候显示</label><select id="popMode"><option value="hover">鼠标悬停就显示</option><option value="shift">按住 Shift 时显示</option><option value="off">关闭</option></select>
+      </div>
+      <label class="row"><input type="checkbox" id="showHints"> <span>底部显示快捷键</span></label>
+    </div>
+    <div class="pvcol"><div class="pv">
+      <div class="pvbar"><b>预览</b><span class="seg"><button id="pvNormal">平时</button><button id="pvMore">按 D 之后</button></span></div>
+      <div class="pvwords" id="pvWords" data-raw></div>
+      <div id="pvStage" data-raw><p id="pvSentence"></p><div id="zk-tooltip" class="zk-show"></div></div>
+      <input type="search" id="pvTry" placeholder="试一个词">
+    </div></div>
+  </div>
 
   <h2>进度</h2>
   <div class="stats">
@@ -42,24 +90,10 @@
     <label class="row"><input type="checkbox" id="hoverUnderline"> 鼠标放在词上时显示下划线</label>
     <label>理解率</label>
     <label class="row"><input type="checkbox" id="showBadge"> 在工具栏图标上显示本页认识百分比</label>
-    <label for="popMode">释义弹窗</label>
-    <select id="popMode">
-      <option value="hover">鼠标悬停就显示</option>
-      <option value="shift">按住 Shift 时显示</option>
-      <option value="off">关闭</option>
-    </select>
-    <label>声调颜色</label>
-    <label class="row"><input type="checkbox" id="toneColors"> 拼音按声调上色（一声红、二声橙、三声绿、四声蓝）</label>
-    <label for="defLang">释义语言</label>
-    <select id="defLang">
-      <option value="en">英文（CC-CEDICT）</option>
-      <option value="zh">中文（Claude 解释 + 萌典，按 E 看英文）</option>
-      <option value="both">中英都显示</option>
-    </select>
     <label>手机</label>
     <label class="row"><input type="checkbox" id="touchPanel"> 在手机版 Firefox 上长按一个词，打开“认识 / 学习中 / 不认识”面板</label>
   </div>
-  <p class="demo">我今天<span id="demoL">尝试</span>了一种新的<span id="demoU">烹饪</span>方法。</p>
+  <p class="demo" data-raw>我今天<span id="demoL">尝试</span>了一种新的<span id="demoU">烹饪</span>方法。</p>
 
   <h2>语法（句型雷达）</h2>
   <div class="grid">
@@ -144,17 +178,17 @@
     <button class="sec" id="copyList">复制列表</button>
     <span id="listCount" class="hint"></span>
   </div>
-  <div class="words" id="list"></div>
+  <div class="words" id="list" data-raw></div>
 
   <h2>存下来的词和句子</h2>
   <p class="hint">网页上把鼠标放在词上按 R，就会存下这个词、那句话、搭配和网页链接，并设为“学习中”。可以导出成 Anki 能直接导入的文件。</p>
   <div class="btns"><button id="savedExport">导出给 Anki（TSV）</button><span id="savedCount" class="hint"></span></div>
-  <div id="saved"></div>
+  <div id="saved" data-raw></div>
 
   <h2>分词修正</h2>
   <p class="hint">网页上选中几个字按 W 合成一个词，鼠标放在词上按 S 拆开。点下面的词可以撤销。</p>
-  <p><b>合成的词</b></p><div class="words" id="customAdd"></div>
-  <p><b>拆开的词</b></p><div class="words" id="customBlock"></div>
+  <p><b>合成的词</b></p><div class="words" id="customAdd" data-raw></div>
+  <p><b>拆开的词</b></p><div class="words" id="customBlock" data-raw></div>
 
   <h2>备份和导出</h2>
   <p class="hint">词库存在浏览器本地，更新扩展不会丢，但卸载会丢。自动备份会存到“下载”文件夹里的 ziku-backups 文件夹，只在词库有变化时才存。CSV 包含每个词和它的状态（含 HSK 基础词），任何程序都能读。</p>
@@ -179,5 +213,7 @@
   <p class="hint" style="margin-top:40px">词典数据：CC-CEDICT（CC BY-SA 4.0）、jieba 词频（MIT）、complete-hsk-vocabulary（MIT）。</p>
 </div>
 <script src="release.js"></script>
+<script src="lib/render.js"></script>
+<script src="lib/i18n.js"></script>
 <script src="options.js"></script>
 </body></html>

@@ -2,7 +2,7 @@
 <html lang="zh-CN"><head><meta charset="utf-8"><link rel="stylesheet" href="ui.css"></head>
 <body class="popup">
   <h1>字库</h1>
-  <div class="ver" id="ver"></div>
+  <div class="ver" id="ver" data-raw></div>
   <div class="page" id="page" hidden>
     <div class="pct" id="pct"></div>
     <div class="hint" id="pageInfo"></div>
@@ -14,11 +14,12 @@
     <div><b id="learning" class="y">–</b><span>学习中</span></div>
   </div>
   <label class="row"><input type="checkbox" id="enabled"> 全局开启 <span class="hint">（Alt+Shift+Z）</span></label>
-  <label class="row"><input type="checkbox" id="site"> 在 <span id="host">本网站</span> 开启</label>
+  <label class="row"><input type="checkbox" id="site"> 在 <span id="host" data-raw>本网站</span> 开启</label>
   <label class="row"><input type="checkbox" id="gram"> 语法下划线 <span class="hint">（<span id="kg">G</span> 看解释）</span></label>
   <p class="hint">鼠标放在词上：<kbd id="kd">D</kbd> 更多 <kbd id="kr">R</kbd> 存词和句子 <kbd id="k1">1</kbd> 认识 <kbd id="k2">2</kbd> 学习中 <kbd id="k3">3</kbd> 不认识 <kbd id="kc">`</kbd> 循环 <kbd id="ka">A</kbd> 加到Anki <kbd id="ks">S</kbd> 拆开。选中几个字按 <kbd id="kw">W</kbd> 合成一个词。<kbd>Shift</kbd>+<kbd>4</kbd> 把本页所有生词标成认识。</p>
   <button id="videos" style="margin-bottom:6px">YouTube 视频 · i+1 句子</button>
   <button id="options">设置 / 词库管理</button>
   <script src="release.js"></script>
+  <script src="lib/i18n.js"></script>
   <script src="popup.js"></script>
 </body></html>

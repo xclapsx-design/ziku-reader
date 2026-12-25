@@ -35,7 +35,6 @@
   let hovered = null, hoverRange = null;
   let mouseX = -1, mouseY = -1, rafPending = false, shiftDown = false;
   let tooltip = null;
-  const lookupCache = new Map();
 
   const send = (msg) => browser.runtime.sendMessage(msg);
 
@@ -376,7 +375,6 @@
   function onMouseOut(e) { if (!e.relatedTarget) { mouseX = -1; setHover(null); } }
 
   // ---------------- tooltip ----------------
-  const STATUS_LABEL = ['认识', '学习中', '不认识'];
 
   let more = false, english = false, card = null; // state of the open popup: D, E and the grammar card (G)
   function tooltipWanted() {
@@ -384,12 +382,8 @@
     return settings.popMode === 'shift' ? shiftDown : true;
   }
 
-  function el(tag, cls, text) {
-    const e = document.createElement(tag);
-    e.className = cls;
-    if (text) e.textContent = text;
-    return e;
-  }
+  const el = ZkRender.el;
+  const L = (zh, en) => (settings && settings.uiLang === 'en' ? en : zh);
 
   const LVN = { 5: 'HSK 5', 6: 'HSK 6', 7: 'HSK 7–9' };
   // grammar explanation box (句型雷达)
@@ -397,7 +391,7 @@
     const box = el('div', 'zk-g');
     for (const h of hits) {
       const p = h.p, t = h.trad;
-      box.appendChild(el('div', 'zk-gh', `语法 · ${LVN[p.lv]} · ${t ? p.nameT : p.name}`));
+      box.appendChild(el('div', 'zk-gh', `${L('语法', 'Grammar')} · ${LVN[p.lv]} · ${t ? p.nameT : p.name}`));
       if (!full) continue;
       box.appendChild(el('div', 'zk-gen', p.en));
       for (const x of (t ? p.exT : p.ex).slice(0, 2)) box.appendChild(el('div', 'zk-gex', x));
@@ -410,7 +404,7 @@
       g.hidden = [...new Set([...(g.hidden || []), id])];
       return browser.storage.local.set({ settings: { ...cur, gram: g } });
     });
-    toast('这个语法以后不再标出');
+    toast(L('这个语法以后不再标出', 'This pattern won\'t be marked again'));
   }
   function ensureTooltip() {
     if (tooltip && tooltip.isConnected) return;
@@ -418,12 +412,6 @@
     document.documentElement.appendChild(tooltip);
   }
   function showTooltip() { tooltip.classList.add('zk-show'); positionTooltip(); }
-  const colored = (syl, cls) => {
-    const box = el('span', cls);
-    syl.forEach(([t, n], i) => box.appendChild(el('span', 'zk-s' + (n && settings.toneColors !== false ? ' zk-t' + n : ''), (i ? ' ' : '') + t)));
-    return box;
-  };
-  const K = (name, d) => String(settings[name] || d).toUpperCase();
 
   // text around the word, for picking the meaning and spotting longer phrases
   function contextOf(o) {
@@ -456,87 +444,9 @@
     showTooltip();
   }
 
-  // First screen: word, reading, the meaning that fits, collocations. Everything else waits for D.
+  const viewOf = (o, extra) => ({ word: o.key, form: o.node.data.slice(o.start, o.end), settings, status: statusOf.get(o.key), getZh: () => getZh(o.key), ...extra });
   function renderTooltip(o, info) {
-    const form = o.node.data.slice(o.start, o.end), lang = defLang(), en = lang !== 'zh' || english;
-    const f = document.createDocumentFragment();
-    if (info.chunk) {
-      const c = info.chunk, b = el('div', 'zk-ck'), h = el('div', 'zk-hd');
-      h.append(el('span', 'zk-word', c.w), colored(c.syl, 'zk-py'));
-      b.appendChild(h);
-      if (en) b.appendChild(el('div', 'zk-def', c.en));
-      if (more && c.tip) b.appendChild(el('div', 'zk-def zk-2', c.tip));
-      if (more && c.ex) b.appendChild(el('div', 'zk-note', c.ex));
-      f.appendChild(b);
-    }
-    const head = el('div', 'zk-hd'), first = info.entries[0];
-    head.appendChild(el('span', 'zk-word', form));
-    const other = info.via || (first ? (form === o.key ? first.trads.filter(t => t !== form).join('/') : o.key) : (form === o.key ? '' : o.key));
-    if (other) head.appendChild(el('span', 'zk-alt', (info.via ? '＝' : '') + other));
-    if (first) { head.appendChild(colored(first.syl, 'zk-py')); head.appendChild(el('span', 'zk-zy', first.zhuyin)); }
-    const st = statusOf.get(o.key);
-    head.appendChild(el('span', 'zk-tag zk-tag' + st, STATUS_LABEL[st] || ''));
-    f.appendChild(head);
-
-    const zhLine = info.note || info.expl;
-    if (en) {
-      if (first) {
-        const list = first.senses.slice(0, more ? 12 : 2);
-        // long usage remarks in front of a meaning only show in 更多
-        const brief = (s) => (more ? s : s.replace(/^\([^)]{40,}\) /, ''));
-        list.forEach((s, i) => f.appendChild(el('div', 'zk-def' + (i ? ' zk-2' : '') + (more ? '' : ' zk-clip'), brief(s))));
-        for (const e of info.entries.slice(1, more ? 4 : 2)) {
-          if (!more && /^[A-Z]/.test(e.pinyin) && !/^[A-Z]/.test(first.pinyin)) continue; // surnames can wait
-          const d = el('div', 'zk-def zk-2');
-          if (e.pinyin !== first.pinyin) d.append(colored(e.syl, 'zk-py'), document.createTextNode('  '));
-          d.appendChild(document.createTextNode(e.senses.slice(0, more ? 8 : 1).join('; ')));
-          f.appendChild(d);
-        }
-      } else if (info.parts && info.parts.length) {
-        for (const p of info.parts) {
-          const r = el('div', 'zk-def');
-          r.append(document.createTextNode(p.w + ' '), colored(p.syl, 'zk-py'), document.createTextNode('  ' + p.def));
-          f.appendChild(r);
-          if (p.colls.length) { const b = el('div', 'zk-colls'); b.appendChild(el('span', 'zk-lb', '搭配')); for (const t of p.colls) b.appendChild(el('span', 'zk-c', t)); f.appendChild(b); }
-        }
-      } else {
-        const fb = el('div', 'zk-def zk-2', '词典里没有这个词，每个字的意思：');
-        f.appendChild(fb);
-        charFallback(o.key).then(l => { if (hovered !== o) return; for (const [c, inf] of l.reverse()) fb.after(el('div', 'zk-def', `${c} ${inf.entries[0].pinyin}  ${inf.entries[0].defs}`)); positionTooltip(); });
-      }
-    } else if (zhLine) f.appendChild(el('div', 'zk-def', zhLine));
-    if (lang !== 'en' && (more || (!en && !zhLine) || lang === 'both')) {
-      const z = el('div', 'zk-def zk-2', '…');
-      f.appendChild(z);
-      getZh(o.key).catch(() => null).then(r => {
-        if (hovered !== o) return;
-        const defs = r && r.ok ? r.entries.flatMap(h => h.defs) : [];
-        z.textContent = defs.length ? defs.slice(0, more ? 5 : 1).map((d, i) => (more ? `${i + 1}. ` : '') + d.def).join('\n') : `萌典里没有这个词。按 ${K('keyEnglish', 'e')} 看英文`;
-        z.style.setProperty('white-space', 'pre-line', 'important');
-        positionTooltip();
-      });
-    }
-    // collocations; the ones used in this very sentence come first and are underlined
-    const colls = info.colls.length ? info.colls : info.compounds.map(t => ({ t }));
-    if (colls.length) {
-      const box = el('div', 'zk-colls');
-      box.appendChild(el('span', 'zk-lb', info.colls.length ? '搭配' : '词组'));
-      for (const c of colls.slice(0, more ? 8 : 4)) box.appendChild(el('span', 'zk-c' + (c.here ? ' zk-here' : ''), c.t));
-      f.appendChild(box);
-    }
-    if (more) {
-      const m = el('div', 'zk-more');
-      if (info.note && en) m.appendChild(el('div', 'zk-note', info.note));
-      if (info.expl && info.expl !== zhLine || (info.expl && en && !info.note)) m.appendChild(el('div', 'zk-note', info.expl));
-      if (info.own) m.appendChild(el('div', 'zk-note', [info.own.reg, info.own.en, info.own.tip, info.own.ex].filter(Boolean).join(' · ')));
-      if (first && first.mw.length) m.appendChild(el('div', 'zk-def zk-2', '量词：' + first.mw.join('、')));
-      if (first && first.tw.length) { const t = el('div', 'zk-def zk-2', '台湾读音：'); for (const [syl, zy] of first.tw) t.append(colored(syl, 'zk-py'), document.createTextNode(' ' + zy)); m.appendChild(t); }
-      if (info.variants.length) m.appendChild(el('div', 'zk-def zk-2', '异体字：' + info.variants.join('、')));
-      if (info.colls.length && info.compounds.length) m.appendChild(el('div', 'zk-def zk-2', '词组：' + info.compounds.join('　')));
-      m.appendChild(el('div', 'zk-st', `${K('keyKnown', '1')} 认识  ${K('keyLearning', '2')} 学习中  ${K('keyUnknown', '3')} 不认识  ${K('keySave', 'r')} 存词和句子  ${K('keyAnki', 'a')} 加到 Anki  ${K('keyCopy', 'c')} 复制  ${K('keyNext', 'n')} 下一个词  ${K('keyGram', 'g')} 语法  ${K('keyLang', 'q')} 中/英  ${K('keyMerge', 'm')} 合并  ${K('keySplit', 's')} 拆开`));
-      f.appendChild(m);
-    } else f.appendChild(el('div', 'zk-st', `${K('keyMore', 'd')} 更多${en ? '' : `  ${K('keyEnglish', 'e')} 英文`}`));
-    tooltip.replaceChildren(f);
+    tooltip.replaceChildren(ZkRender.build(info, viewOf(o, { more, english, onLate: () => { if (hovered === o) positionTooltip(); } })));
   }
 
   async function showGrammar(o) {
@@ -544,7 +454,7 @@
     if (!gramReady) await loadGram();
     if (hovered !== o) return;
     const hits = gramReady ? ZkGram.find(o.node, o.start) : [];
-    if (!hits.length) { toast('这句话里没有收录的语法结构'); return; }
+    if (!hits.length) { toast(L('这句话里没有收录的语法结构', 'No grammar pattern found in this sentence')); return; }
     card = { o, hits };
     updateTooltip();
   }
@@ -552,14 +462,14 @@
     browser.storage.local.get('settings').then(r => {
       const cur = r.settings || {}, g = { ...(settings.gram || {}) };
       g.on = !gramOn();
-      toast(g.on ? '语法下划线：开' : '语法下划线：关');
+      toast(g.on ? L('语法下划线：开', 'Grammar lines: on') : L('语法下划线：关', 'Grammar lines: off'));
       return browser.storage.local.set({ settings: { ...cur, gram: g } });
     });
   }
   // copy without needing any clipboard permission: works from the key press itself
   function copyWord(o) {
     const form = o.node.data.slice(o.start, o.end);
-    getHoverInfo(o).then(info => { const e = info.entries[0]; copyText([form, e ? e.pinyin : '', e ? e.senses.slice(0, 3).join('; ') : ''].join('\t')); toast(`已复制「${form}」`); });
+    getHoverInfo(o).then(info => { const e = info.entries[0]; copyText([form, e ? e.pinyin : '', e ? e.senses.slice(0, 3).join('; ') : ''].join('\t')); toast(L(`已复制「${form}」`, `Copied 「${form}」`)); });
   }
   function copyText(text) {
     const on = (e) => { e.preventDefault(); e.stopImmediatePropagation(); e.clipboardData.setData('text/plain', text); };
@@ -569,67 +479,19 @@
 
   // ---------------- definitions (English: CC-CEDICT, Chinese: 萌典) ----------------
   const zhCache = new Map();
-  function getInfo(key) {
-    let p = lookupCache.get(key);
-    if (!p) { p = send({ type: 'lookup', key }); lookupCache.set(key, p); p.catch(() => lookupCache.delete(key)); }
-    return p;
-  }
   function getZh(key) {
     let p = zhCache.get(key);
     if (!p) { p = send({ type: 'lookupZh', key }); zhCache.set(key, p); p.then(r => { if (!r || !r.ok) zhCache.delete(key); }, () => zhCache.delete(key)); }
     return p;
   }
-  const defLang = () => (settings && settings.defLang) || 'en';
-  const wantsZh = () => defLang() !== 'en';
-  // single characters of a word the dictionary doesn't have, so a merged word still gets meanings
-  async function charFallback(form) {
-    const chars = [...new Set([...form])].slice(0, 6);
-    const infos = await Promise.all(chars.map(c => getInfo(c).catch(() => null)));
-    return chars.map((c, i) => [c, infos[i]]).filter(x => x[1] && x[1].entries.length);
-  }
-  function fillWordInfo(box, o, form, info, zh) {
-    box.appendChild(el('div', 'zk-word', form === o.key ? form : `${form}（${o.key}）`));
-    const en = defLang() !== 'zh';
-    if (info.entries.length) {
-      box.appendChild(el('div', 'zk-py', [...new Set(info.entries.map(e => e.pinyin))].join(' / ')));
-      box.appendChild(el('div', 'zk-zy', [...new Set(info.entries.map(e => e.zhuyin))].join(' / ')));
-    } else if (zh && zh.ok) {
-      box.appendChild(el('div', 'zk-py', [...new Set(zh.entries.map(e => e.pinyin))].join(' / ')));
-      box.appendChild(el('div', 'zk-zy', [...new Set(zh.entries.map(e => e.zhuyin))].join(' / ')));
-    }
-    if (info.note) box.appendChild(el('div', 'zk-def', info.note));
-    if (info.expl) box.appendChild(el('div', 'zk-def', '解释：' + info.expl));
-    if (en) {
-      if (info.entries.length) for (const e of info.entries.slice(0, 3)) box.appendChild(el('div', 'zk-def', e.defs));
-      else {
-        const fb = el('div', 'zk-def', '（英文词典里没有这个词，下面是每个字的意思）');
-        box.appendChild(fb);
-        charFallback(o.key).then(list => { for (const [c, inf] of list) box.insertBefore(el('div', 'zk-def', `${c} ${inf.entries[0].pinyin}：${inf.entries[0].defs}`), fb.nextSibling); positionTooltip(); });
-      }
-    }
-    if (wantsZh()) {
-      const z = el('div', 'zk-zh');
-      if (zh && zh.ok) {
-        z.appendChild(el('div', 'zk-zhh', '萌典（国语辞典）'));
-        let n = 0;
-        for (const h of zh.entries) for (const d of h.defs) {
-          if (n >= 4) break;
-          n++;
-          z.appendChild(el('div', 'zk-def', `${n}. ${d.type ? '〔' + d.type + '〕' : ''}${d.def}`));
-          if (d.ex) z.appendChild(el('div', 'zk-ex', d.ex));
-        }
-      } else z.appendChild(el('div', 'zk-zhh', zh ? '萌典里没有这个词（或者现在没联网）' : '萌典加载中…'));
-      box.appendChild(z);
-    }
-    const cl = info.colls.length ? info.colls.map(c => c.t) : info.compounds;
-    if (cl.length) box.appendChild(el('div', 'zk-combo', (info.colls.length ? '搭配：' : '词组：') + cl.join('　')));
-  }
+  // Q: English → Chinese → both
   function cycleLang() {
-    const order = ['en', 'zh', 'both'], next = order[(order.indexOf(defLang()) + 1) % 3];
-    settings.defLang = next;
-    browser.storage.local.get('settings').then(r => browser.storage.local.set({ settings: { ...(r.settings || {}), defLang: next } }));
-    toast({ en: '释义：英文', zh: '释义：中文（萌典）', both: '释义：中英都显示' }[next]);
-    return next;
+    const en = settings.showEn !== false, zh = !!settings.showZh;
+    const next = en && !zh ? { showEn: false, showZh: true } : !en && zh ? { showEn: true, showZh: true } : { showEn: true, showZh: false };
+    Object.assign(settings, next);
+    english = false;
+    browser.storage.local.get('settings').then(r => browser.storage.local.set({ settings: { ...(r.settings || {}), ...next } }));
+    toast(next.showEn && next.showZh ? L('释义：中英都显示', 'Definitions: English and Chinese') : next.showZh ? L('释义：中文', 'Definitions: Chinese') : L('释义：英文', 'Definitions: English'));
   }
   function nextOcc(o) {
     const occs = nodeOccs.get(o.node);
@@ -650,10 +512,10 @@
   }
   async function mergeWithNext(o) {
     const n = nextOcc(o);
-    if (!n) { toast('后面没有紧挨着的词'); return; }
+    if (!n) { toast(L('后面没有紧挨着的词', 'No word right after this one')); return; }
     const a = o.node.data.slice(o.start, o.end), b = n.node.data.slice(n.start, n.end);
     const r = await send({ type: 'mergeWords', text: a + b, prev: a });
-    toast(r.ok ? `「${a + b}」现在算一个词了` : r.error);
+    toast(r.ok ? L(`「${a + b}」现在算一个词了`, `「${a + b}」 is one word now`) : r.error);
   }
 
   function positionTooltip() {
@@ -740,7 +602,7 @@
     let info;
     try { info = await getHoverInfo(o); } catch (e) { return; }
     if (panelOcc !== o) return;
-    renderPanel(o, form, info, false, null);
+    renderPanel(o, form, info, false);
   }
   // small bubble next to the word: pinyin, one short meaning, the three status buttons and 更多
   function placePanel() {
@@ -753,60 +615,43 @@
     panel.style.setProperty('left', left + 'px', 'important');
     panel.style.setProperty('top', Math.max(8, Math.min(top, vh - h - 8)) + 'px', 'important');
   }
-  function renderPanel(o, form, info, more, zh) {
+  function renderPanel(o, form, info, full) {
     panel.replaceChildren();
     const x = el('div', 'zk-x', '✕');
     x.addEventListener('click', (e) => { e.stopPropagation(); closePanel(); });
-    panel.appendChild(x);
-    const head = el('div', 'zk-head');
-    head.appendChild(el('span', 'zk-word', form === o.key ? form : `${form}（${o.key}）`));
-    if (info.entries.length) head.appendChild(el('span', 'zk-py', [...new Set(info.entries.map(e => e.pinyin))].join(' / ')));
-    panel.appendChild(head);
-    if (!more) panel.appendChild(el('div', 'zk-def1', info.entries.length ? info.entries[0].senses.slice(0, 2).join('; ') : '（英文词典里没有这个词，点“更多”）'));
-    if (!more && (info.colls.length || info.compounds.length)) panel.appendChild(el('div', 'zk-combo', (info.colls.length ? info.colls.map(c => c.t) : info.compounds).slice(0, 4).join('　')));
-    const gh = more && gramReady ? ZkGram.find(o.node, o.start) : [];
+    panel.append(x, ZkRender.build(info, viewOf(o, { more: full, panel: true, onLate: () => { if (panelOcc === o) placePanel(); } })));
     const st = statusOf.get(o.key) ?? UNKNOWN;
     const setSt = (n) => {
       applyStatus(o.key, n);
       send({ type: 'setStatus', key: o.key, status: n }).catch(() => {});
       closePanel();
     };
-    const row = el('div', 'zk-row');
-    row.append(btn('zk-k' + (st === KNOWN ? ' zk-on' : ''), '认识', () => setSt(KNOWN)),
-      btn('zk-l' + (st === LEARNING ? ' zk-on' : ''), '学习中', () => setSt(LEARNING)),
-      btn('zk-u' + (st === UNKNOWN ? ' zk-on' : ''), '不认识', () => setSt(UNKNOWN)));
-    if (!more) row.append(btn('zk-m', '更多', async () => {
+    if (full) {
+      const row2 = el('div', 'zk-row');
+      row2.append(btn('zk-sm', L('和后一个词合并', 'Join with next word'), () => { closePanel(); mergeWithNext(o); }),
+        btn('zk-sm', L('拆开', 'Split'), () => {
+          closePanel();
+          if (form.length < 2) { toast(L('单字没法再拆', 'A single character can\'t be split')); return; }
+          send({ type: 'splitWord', form, key: o.key }).then(r => toast(r.ok ? L(`「${form}」以后会拆开`, `「${form}」 will be split from now on`) : r.error));
+        }));
+      panel.appendChild(row2);
+      const gh = gramReady ? ZkGram.find(o.node, o.start) : [];
+      if (gh.length) {
+        panel.appendChild(gramBox(gh, true));
+        const row3 = el('div', 'zk-row');
+        for (const h of gh) row3.append(btn('zk-sm', L(`「${h.trad ? h.p.nameT : h.p.name}」我会了，不再标`, `I know 「${h.trad ? h.p.nameT : h.p.name}」, stop marking it`), () => { closePanel(); hideGrammar(h.p.id); }));
+        panel.appendChild(row3);
+      }
+    }
+    const row = el('div', 'zk-row zk-main');
+    row.append(btn('zk-k' + (st === KNOWN ? ' zk-on' : ''), L('认识', 'Known'), () => setSt(KNOWN)),
+      btn('zk-l' + (st === LEARNING ? ' zk-on' : ''), L('学习中', 'Learning'), () => setSt(LEARNING)),
+      btn('zk-u' + (st === UNKNOWN ? ' zk-on' : ''), L('不认识', 'Unknown'), () => setSt(UNKNOWN)));
+    if (!full) row.append(btn('zk-m', L('更多', 'More'), async () => {
       if (!gramReady) await loadGram();
-      if (panelOcc !== o) return;
-      renderPanel(o, form, info, true, null);
-      const z = await getZh(o.key).catch(() => null);
-      if (panelOcc === o) renderPanel(o, form, info, true, z || { ok: false, entries: [] });
+      if (panelOcc === o) renderPanel(o, form, info, true);
     }));
     panel.appendChild(row);
-    if (more) {
-      const box = el('div', 'zk-more');
-      // full English + 萌典 definitions regardless of the hover-popup language setting
-      const keep = settings.defLang; settings.defLang = 'both';
-      fillWordInfo(box, o, form, info, zh);
-      settings.defLang = keep;
-      box.removeChild(box.firstChild); // the word itself is already in the header
-      const py = box.querySelector('.zk-py'); if (py) py.remove();
-      const row2 = el('div', 'zk-row');
-      row2.append(btn('zk-sm', '和后一个词合并', () => { closePanel(); mergeWithNext(o); }),
-        btn('zk-sm', '拆开', () => {
-          closePanel();
-          if (form.length < 2) { toast('单字没法再拆'); return; }
-          send({ type: 'splitWord', form, key: o.key }).then(r => toast(r.ok ? `「${form}」以后会拆开` : r.error));
-        }));
-      box.appendChild(row2);
-      if (gh.length) {
-        box.appendChild(gramBox(gh, true));
-        const row3 = el('div', 'zk-row');
-        for (const h of gh) row3.append(btn('zk-sm', `「${h.trad ? h.p.nameT : h.p.name}」我会了，不再标`, () => { closePanel(); hideGrammar(h.p.id); }));
-        box.appendChild(row3);
-      }
-      panel.appendChild(box);
-    }
     placePanel();
   }
   // double tap a word: mark it 认识 right away
@@ -827,7 +672,7 @@
       const next = (statusOf.get(o.key) ?? UNKNOWN) === KNOWN ? UNKNOWN : KNOWN;
       applyStatus(o.key, next);
       send({ type: 'setStatus', key: o.key, status: next }).catch(() => {});
-      toast(next === KNOWN ? '认识' : '不认识');
+      toast(next === KNOWN ? L('认识', 'Known') : L('不认识', 'Unknown'));
       flash(o);
       clearSel(); setTimeout(clearSel, 60); setTimeout(clearSel, 250);
       return;
@@ -916,7 +761,7 @@
       if (text && HAN.test(text)) {
         e.preventDefault(); e.stopImmediatePropagation();
         send({ type: 'defineWord', text }).then(r => {
-          if (r.ok) { sel.removeAllRanges(); toast(`「${text}」现在算一个词了`); }
+          if (r.ok) { sel.removeAllRanges(); toast(L(`「${text}」现在算一个词了`, `「${text}」 is one word now`)); }
           else toast(r.error);
         });
         return;
@@ -927,7 +772,7 @@
       e.preventDefault(); e.stopImmediatePropagation();
       sendStats();
       setTimeout(() => send({ type: 'markPageKnown' }).then(r => {
-        toast(r && r.n ? `本页 ${r.n} 个生词已标成认识（在工具栏图标里可以撤销）` : '本页没有生词');
+        toast(r && r.n ? L(`本页 ${r.n} 个生词已标成认识（在工具栏图标里可以撤销）`, `${r.n} unknown words on this page marked known (undo in the toolbar menu)`) : L('本页没有生词', 'No unknown words on this page'));
       }).catch(() => {}), 150);
       return;
     }
@@ -937,14 +782,14 @@
     if (keyMatches(e, k.keyGram || 'g')) return own(() => (e.shiftKey ? toggleGramLines() : showGrammar(o0)));
     if (tooltipWanted()) {
       if (keyMatches(e, k.keyMore || 'd')) return own(() => { more = !more; card = null; updateTooltip(); });
-      if (keyMatches(e, k.keyEnglish || 'e') && defLang() === 'zh') return own(() => { english = !english; updateTooltip(); });
+      if (keyMatches(e, k.keyEnglish || 'e') && k.showEn === false) return own(() => { english = !english; updateTooltip(); });
       if (keyMatches(e, k.keyCopy || 'c')) return own(() => copyWord(o0));
       if (keyMatches(e, k.keyNext || 'n')) return own(() => { const n = nextOcc(o0); if (n) setHover(n); });
     }
     if (keyMatches(e, k.keySave || 'r')) return own(() => {
       const form = o0.node.data.slice(o0.start, o0.end), c = sentenceFor(o0, form);
       send({ type: 'saveWord', key: o0.key, form, before: c.before, after: c.after, url: location.href, title: document.title })
-        .then(r => toast(r.dup ? `「${form}」和这句话已经存过了` : `已存「${form}」和这句话`)).catch(() => toast('没存成功'));
+        .then(r => toast(r.dup ? L(`「${form}」和这句话已经存过了`, `「${form}」 is already saved with this sentence`) : L(`已存「${form}」和这句话`, `Saved 「${form}」 with its sentence`))).catch(() => toast(L('没存成功', 'Couldn\'t save')));
     });
     if (keyMatches(e, k.keyLang || 'q')) {
       e.preventDefault(); e.stopImmediatePropagation();
@@ -961,17 +806,17 @@
       const o = hovered;
       const form = o.node.data.slice(o.start, o.end);
       const ctx = sentenceFor(o, form);
-      toast('正在加到 Anki…');
+      toast(L('正在加到 Anki…', 'Adding to Anki…'));
       send({ type: 'ankiAdd', key: o.key, form, ...ctx, url: location.href, title: document.title }).then(r => {
-        if (r.ok) { if (r.status !== undefined) applyStatus(o.key, r.status); toast(`「${form}」已加到 Anki`); }
+        if (r.ok) { if (r.status !== undefined) applyStatus(o.key, r.status); toast(L(`「${form}」已加到 Anki`, `Added 「${form}」 to Anki`)); }
         else toast(r.error);
-      }).catch(() => toast('加到 Anki 失败'));
+      }).catch(() => toast(L('加到 Anki 失败', 'Couldn\'t add to Anki')));
       return;
     }
     if (keyMatches(e, k.keySplit)) {
       e.preventDefault(); e.stopImmediatePropagation();
       const form = hovered.node.data.slice(hovered.start, hovered.end);
-      send({ type: 'splitWord', form, key: hovered.key }).then(r => toast(r.ok ? `「${form}」以后会拆开` : r.error));
+      send({ type: 'splitWord', form, key: hovered.key }).then(r => toast(r.ok ? L(`「${form}」以后会拆开`, `「${form}」 will be split from now on`) : r.error));
       return;
     }
     const cur = statusOf.get(hovered.key) ?? UNKNOWN;
@@ -1097,7 +942,7 @@
     }
     const oldEnabled = changes.settings.oldValue ? changes.settings.oldValue.enabled !== false : true;
     if (window === window.top && document.hasFocus() && oldEnabled !== settings.enabled) {
-      toast(settings.enabled ? '字库：高亮已打开' : '字库：高亮已关闭');
+      toast(settings.enabled ? L('字库：高亮已打开', '字库: highlights on') : L('字库：高亮已关闭', '字库: highlights off'));
     }
   });
 

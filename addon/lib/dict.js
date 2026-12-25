@@ -111,6 +111,16 @@
     '间jian1 将jiang1 血xue4 色se4 石shi2 薄bao2 折zhe2 省sheng3 落luo4 几ji3 夹jia1 降jiang4 任ren4 藏cang2 朝chao2 称cheng1 冲chong1 创chuang4 恶e4 更geng4 划hua4 奇qi2 卷juan3 似si4 吐tu3 鲜xian1 校xiao4 与yu3 扎zha1 炸zha4 ' +
     '占zhan4 涨zhang3 挣zheng4 钻zuan1 作zuo4 读du2 食shi2 车che1 万wan4 单dan1 合he2 家jia1 红hong2 被bei4 把ba3 打da3 过guo4 什shen2 们men5 吗ma5 呢ne5 吧ba5 啊a5 其qi2 可ke3 比bi3 能neng2 要yao4 有you3 是shi4 尽jin4 供gong1 ' +
     '参can1 担dan1 度du4 服fu2 观guan1 号hao4 荷he2 喝he1 华hua2 晃huang4 济ji4 据ju4 圈quan1 勒le4 俩lia3 陆lu4 露lu4 论lun4 模mo2 磨mo2 宁ning2 迫po4 铺pu1 舍she3 盛sheng4 刺ci4 散san4 扫sao3 杀sha1 熟shu2 帖tie3 通tong1 王wang2 吓xia4 旋xuan2 咽yan4 饮yin3 脏zang1 粘zhan1 症zheng4 殖zhi2 属shu3 仔zi3').split(' ')) USUAL[x[0]] = x.slice(1);
+  for (const x of ('的de5 这zhe4 着zhe5 为wei4 得de5 个ge4 听ting1 无wu2 同tong2 头tou2 约yue1 南nan2 派pai4 子zi3 写xie3 若ruo4 台tai2 边bian1 儿er2 别bie2 远yuan3 拉la1 场chang3 跑pao3 么me5 亲qin1 待dai4 提ti2 啦la5 离li2 体ti3 呀ya5 令ling' +
+    '4 足zu2 罢ba4 居ju1 率lu:4 六liu4 底di3 洞dong4 阿a1 片pian4 奔ben1 解jie3 抢qiang3 弄nong4 厂chang3 追zhui1 板ban3 页ye4 咱zan2 节jie2 广guang3 叶ye4 压ya1 语yu3 稍shao1 雨yu3 骑qi2 泥ni2 渐jian4 横heng2 汗han4 格ge2 遂su' +
+    'i4 乘cheng2 汤tang1 夫fu1 圣sheng4 骨gu3 绿lu:4 丁ding1 炮pao4 侧ce4 哦o4 嘛ma5 载zai4 般ban1 衣yi1 岭ling3 洗xi3 劲jin4 术shu4 哼heng1 脉mai4 价jia4 蒙meng2 卡ka3 挡dang3 沙sha1 塞sai1 尾wei3 累lei4 曲qu3 浅qian3 挑tiao1' +
+    ' 扇shan4 识shi2 怔zheng4 氏shi4 哈ha1 监jian1 蛇she2 唉ai1 埋mai2 泡pao4 涌yong3 嗯en4 抹mo3 喂wei4 壳ke2 采cai3 刷shua1 猫mao1 撒sa1 颈jing3 哄hong3 赚zhuan4 臭chou4 摩mo2 踏ta4 尿niao4 溜liu1 禁jin4 铅qian1 乌wu1 挨ai1 ' +
+    '隐yin3 妻qi1 凉liang2 阙que4 伯bo2 隆long2 仇chou2 砌qi4 胖pang4 冠guan4 委wei3 劈pi1 堡bao3 缝feng4 杆gan1 俊jun4 削xiao1 咋za3 叉cha1 拾shi2 虾xia1 囊nang2 轴zhou2 哟yo1 搂lou3 晕yun1 爪zhua3 蹲dun1 舌she2 喷pen1 歪wai1' +
+    ' 侯hou2 熬ao2 姆mu3 菌jun1 闷men4 谜mi2 肚du4 拽zhuai4 仆pu2 扒ba1 粥zhou1 耶ye1 予yu3 娜na4 菲fei1 哇wa1 坊fang1 剥bo1 秘mi4 丧sang4 否fou3 唯wei2 泊bo2 乙yi3 搁ge1 屏ping2 笼long2 嵌qian4 倘tang3 渠qu2 佣yong1 棱leng2 龟g' +
+    'ui1 芯xin1 荫yin1 宿su4 尺chi3 禅chan2 扛kang2 屯tun2 卜bu3 咳ke2 荤hun1 藉jie4 嚼jiao2 喇la3 适shi4 匾bian3 耙ba4 剿jiao3 姥lao3 哗hua1 栖qi1 呛qiang1 咧lie3 柜gui4 畜chu4 磅bang4 趟tang4 拧ning3 腊la4 澄cheng2 刨bao4 芥' +
+    'jie4 苔tai1 褪tui4 糊hu2 逮dai3 甭beng2 翘qiao4 揣chuai1 驮tuo2 镐gao3 兹zi1 捋lu:3 雀que4 蹬deng1 攒zan3 溃kui4 淋lin2 幢chuang2 络luo4 眯mi1 撇pie3 腌yan1 撩liao2 绷beng1 吱zhi1').split(' ')) if (!USUAL[x[0]]) USUAL[x[0]] = x.slice(1);
+  // two-character words whose first dictionary entry is not the everyday word (东西 'things', 结果 'result')
+  for (const x of '地方di4_fang5 东西dong1_xi5 结果jie2_guo3 重点zhong4_dian3 告诉gao4_su5 人家ren2_jia5 故事gu4_shi5 教学jiao4_xue2 好处hao3_chu5 大夫dai4_fu5 便宜pian2_yi5 媳妇xi2_fu5 买卖mai3_mai5 生意sheng1_yi5 本事ben3_shi5 得罪de2_zui5 工夫gong1_fu5 琢磨zuo2_mo5 分量fen4_liang4 看好kan4_hao3 结实jie1_shi5 地道di4_dao5 失调shi1_tiao2 出息chu1_xi5 大方da4_fang5 单子dan1_zi5 卷子juan4_zi5 落空luo4_kong1 差事chai1_shi5 所长suo3_zhang3 照应zhao4_ying5 字帖zi4_tie4 中招zhong4_zhao1 裁缝cai2_feng5 不了bu4_liao3 世故shi4_gu5 过来guo4_lai5 行头xing2_tou5 乖乖guai1_guai1 杆子gan1_zi5 大爷da4_ye5 摆设bai3_she5'.split(' ')) USUAL[x.slice(0, 2)] = x.slice(2).replace(/_/g, ' ');
   function reading(key, before, after) {
     for (const [b, a, py] of READ[key] || []) if ((!b || b.test(before)) && (!a || a.test(after))) return py;
     return USUAL[key] || null;

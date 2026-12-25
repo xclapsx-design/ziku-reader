@@ -1,0 +1,134 @@
+// Draws the dictionary popup. Used by the page popup, the phone panel and the live preview in settings,
+// so the preview is always the real thing. Every part can be switched on or off in settings.
+(function (root) {
+  'use strict';
+  function el(tag, cls, text) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text) e.textContent = text;
+    return e;
+  }
+  const STATUS = { zh: ['认识', '学习中', '不认识'], en: ['Known', 'Learning', 'Unknown'] };
+  const HAN = /[\u3400-\u9fff\uf900-\ufaff]|[\ud840-\ud8bf][\udc00-\udfff]/;
+
+  // characters in their tone colours; `tones` has one entry per character
+  function toned(cls, text, tones) {
+    const box = el('span', cls), chars = [...text];
+    if (!tones || tones.length !== chars.length) { box.textContent = text; return box; }
+    chars.forEach((c, i) => box.appendChild(el('span', HAN.test(c) && tones[i] ? 'zk-h zk-t' + tones[i] : 'zk-h', c)));
+    return box;
+  }
+  // tones of a word's characters from its syllables (punctuation has no syllable)
+  function tonesFor(word, syl) {
+    const chars = [...word], n = chars.filter(c => HAN.test(c)).length, s = (syl || []).filter(x => x[1]);
+    if (s.length !== n) return null;
+    let i = 0;
+    return chars.map(c => (HAN.test(c) ? s[i++][1] : 0));
+  }
+
+  // o: { word, form, settings, status, more, english, getZh, onLate }
+  function build(info, o) {
+    const s = o.settings, more = !!o.more, zhUi = s.uiLang !== 'en';
+    const L = (zh, en) => (zhUi ? zh : en);
+    const on = (k) => more || s[k] !== false; // D shows every part, whatever is ticked...
+    const en = s.showEn !== false || !!o.english, zhDef = !!s.showZh; // ...except definitions switched off on purpose
+    const f = document.createDocumentFragment();
+    const K = (k, d) => String(s[k] || d).toUpperCase();
+
+    const reading = (syl, cls) => {
+      const box = el('span', cls);
+      syl.forEach(([t, n], i) => box.appendChild(el('span', 'zk-s' + (n && s.toneColors !== false ? ' zk-t' + n : ''), (i ? ' ' : '') + t)));
+      return box;
+    };
+    const zhuyin = (zy, syl) => reading(zy.split(' ').map((z, i) => [z, syl[i] ? syl[i][1] : 0]), 'zk-zy');
+    // one entry the way Zhongwen lays it out: 剑 劍 jiàn
+    const head = (word, trads, syl, zy) => {
+      const h = el('div', 'zk-hd');
+      const name = (cls, w) => (s.colorHead ? toned(cls, w, tonesFor(w, syl)) : el('span', cls, w));
+      h.appendChild(name('zk-word', word));
+      if (on('showTrad')) for (const t of new Set(trads)) if (t && t !== word) h.appendChild(name('zk-alt', t));
+      if (syl && on('showPinyin')) h.appendChild(reading(syl, 'zk-py'));
+      if (zy && (more || s.showZhuyin)) h.appendChild(zhuyin(zy, syl));
+      return h;
+    };
+    const meanings = (senses, mw, max) => {
+      const list = en ? senses.slice(0, max).map(x => (more ? x : x.replace(/^\([^)]{40,}\) /, ''))) : [];
+      if (mw && mw.length && on('showCL')) list.push('CL:' + mw.join(','));
+      if (list.length) f.appendChild(el('div', 'zk-def', list.join(' ◆ ')));
+    };
+    const words = (list, label) => {
+      if (!list.length) return;
+      const box = el('div', 'zk-colls');
+      box.appendChild(el('span', 'zk-lb', label));
+      for (const c of list) {
+        const e = s.colorColls !== false ? toned('zk-c', c.t, c.tones) : el('span', 'zk-c', c.t);
+        if (c.here) e.classList.add('zk-here');
+        box.appendChild(e);
+      }
+      f.appendChild(box);
+    };
+    // with the traditional form hidden, a traditional page still shows the word as written
+    const main = (simp) => (s.showTrad === false && !more && o.form && o.form !== o.word && simp === o.word ? o.form : simp);
+    const max = Number(s.senseCount) || 5, nColl = more ? 10 : Number(s.collCount) || 4;
+
+    if (info.chunk && on('showPhrase')) {
+      const c = info.chunk;
+      f.appendChild(head(c.w, [c.trad], c.syl, c.zy));
+      if (en) f.appendChild(el('div', 'zk-def', c.en));
+      if (more && c.tip && en) f.appendChild(el('div', 'zk-note', c.tip));
+      if (more && c.ex) f.appendChild(el('div', 'zk-note', c.ex));
+    }
+    const first = info.entries[0];
+    if (first) {
+      const surname = (e) => /^[A-Z]/.test(e.pinyin) && !/^[A-Z]/.test(first.pinyin);
+      const list = info.entries.filter(e => more || !surname(e)).slice(0, more ? 4 : s.showOther === false ? 1 : 2);
+      list.forEach((e, i) => {
+        f.appendChild(head(main(o.word), info.via ? [info.via] : e.trads, e.syl, e.zhuyin));
+        meanings(e.senses, e.mw, more ? 20 : i ? Math.min(3, max) : max);
+      });
+      if (first.tw.length && on('showTw')) {
+        const t = el('div', 'zk-def', L('台湾读音 ', 'Taiwan '));
+        for (const [syl, zy] of first.tw) { if (on('showPinyin') || !s.showZhuyin) t.appendChild(reading(syl, 'zk-py')); if (more || s.showZhuyin) t.appendChild(zhuyin(zy, syl)); }
+        f.appendChild(t);
+      }
+    } else if (info.parts && info.parts.length) {
+      f.appendChild(head(main(o.word), [o.form], null));
+      for (const p of info.parts) {
+        f.appendChild(head(p.w, [p.trad], p.syl, p.zy));
+        meanings(p.senses, p.mw, more ? 12 : Math.min(2, max));
+        if (on('showColls')) words(p.colls.slice(0, nColl), L('搭配', 'Used with'));
+      }
+    } else f.appendChild(head(main(o.word), [o.form], null));
+
+    if (zhDef) {
+      if (info.expl) f.appendChild(el('div', 'zk-def', info.expl));
+      if (o.getZh && (more || !info.expl)) {
+        const z = el('div', 'zk-def', '…');
+        f.appendChild(z);
+        o.getZh().catch(() => null).then(r => {
+          const defs = r && r.ok ? r.entries.flatMap(h => h.defs) : [];
+          z.textContent = defs.length ? defs.slice(0, more ? 5 : 2).map(d => d.def).join(' ◆ ') : L('萌典里没有这个词（或者现在没联网）', 'Not in the Chinese dictionary (or you are offline)');
+          if (o.onLate) o.onLate();
+        });
+      }
+    }
+    if (info.note && (more || s.showNote)) f.appendChild(el('div', 'zk-note', info.note));
+    if (more && info.expl && !zhDef) f.appendChild(el('div', 'zk-note', info.expl));
+    if (more && info.own) f.appendChild(el('div', 'zk-note', [info.own.reg, en && info.own.en, en && info.own.tip, info.own.ex].filter(Boolean).join(' ◆ ')));
+    if (info.colls.length && on('showColls')) words(info.colls.slice(0, nColl), L('搭配', 'Used with'));
+    if (info.compounds.length && (more || (s.showWords !== false && !(info.colls.length && on('showColls'))) || s.showWords === 'always')) words(info.compounds.slice(0, nColl), L('词组', 'Words'));
+    if (more && info.variants.length) f.appendChild(el('div', 'zk-def', L('异体字 ', 'Variants ') + info.variants.join('、')));
+
+    const st = STATUS[zhUi ? 'zh' : 'en'][o.status] || '', bits = [];
+    if (st && on('showStatus') && !o.panel) bits.push(st);
+    if (!o.panel) {
+      if (more) bits.push([['keyKnown', '1', '认识', 'known'], ['keyLearning', '2', '学习中', 'learning'], ['keyUnknown', '3', '不认识', 'unknown'], ['keySave', 'r', '存词和句子', 'save word + sentence'],
+        ['keyAnki', 'a', '加到 Anki', 'add to Anki'], ['keyCopy', 'c', '复制', 'copy'], ['keyNext', 'n', '下一个词', 'next word'], ['keyGram', 'g', '语法', 'grammar'], ['keyLang', 'q', '中/英释义', 'definition language'],
+        ['keyMerge', 'm', '合并', 'join'], ['keySplit', 's', '拆开', 'split']].map(([k, d, z, e]) => `${K(k, d)} ${L(z, e)}`).join('  '));
+      else if (s.showHints !== false) bits.push(`${K('keyMore', 'd')} ${L('更多', 'more')}` + (en ? '' : `  ${K('keyEnglish', 'e')} ${L('英文', 'English')}`));
+    }
+    if (bits.length) f.appendChild(el('div', 'zk-st', bits.join(' · ')));
+    return f;
+  }
+  root.ZkRender = { build, el, toned, tonesFor };
+})(typeof self !== 'undefined' ? self : globalThis);

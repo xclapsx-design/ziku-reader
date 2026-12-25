@@ -9,8 +9,10 @@
   $('openVideoLog').onclick = () => browser.tabs.create({ url: browser.runtime.getURL('videos.html?tab=videos') });
   const DEFAULTS = {
     hskSet: 'both', splitKnown: true, learningColor: '#ffd400', learningOpacity: 0.5, unknownColor: '#ff6b6b', unknownOpacity: 0.5,
-    keyKnown: '1', keyLearning: '2', keyUnknown: '3', keyCycle: '`', keyAnki: 'a', keyDefine: 'w', keySplit: 's', keyMerge: 'm', keyLang: 'q', defLang: 'en', touchPanel: true,
-    keyMore: 'd', keyEnglish: 'e', keySave: 'r', keyCopy: 'c', keyNext: 'n', keyGram: 'g', popMode: 'hover', toneColors: true, ankiFieldSource: '',
+    keyKnown: '1', keyLearning: '2', keyUnknown: '3', keyCycle: '`', keyAnki: 'a', keyDefine: 'w', keySplit: 's', keyMerge: 'm', keyLang: 'q', touchPanel: true,
+    keyMore: 'd', keyEnglish: 'e', keySave: 'r', keyCopy: 'c', keyNext: 'n', keyGram: 'g', popMode: 'hover', toneColors: true,
+    showTrad: true, showPinyin: true, showZhuyin: false, showEn: true, showZh: false, showColls: true, showWords: true, showPhrase: true, showOther: true, showCL: true, showTw: false,
+    showNote: false, showStatus: true, showHints: true, colorHead: false, colorColls: true, tone1: '', tone2: '', tone3: '', tone4: '', tone5: '', popTheme: 'yellow', popSize: 18, senseCount: 5, collCount: 4, uiLang: 'zh', ankiFieldSource: '',
     hoverUnderline: true, showBadge: true, enabled: true, disabledSites: [], backup: 'weekly',
     ankiUrl: 'http://127.0.0.1:8765', ankiDeck: '', ankiModel: '', ankiFieldWord: '', ankiFieldPinyin: '', ankiFieldZhuyin: '',
     ankiFieldMeaning: '', ankiFieldSentence: '', ankiFieldCombos: '', ankiTags: 'ziku', ankiSetLearning: true
@@ -34,7 +36,7 @@
     $('uo').textContent = Math.round(s.unknownOpacity * 100) + '%';
   }
 
-  for (const id of ['hskSet', 'popMode', 'keyMore', 'keyEnglish', 'keySave', 'keyCopy', 'keyNext', 'keyGram', 'defLang', 'backup', 'learningColor', 'unknownColor', 'keyKnown', 'keyLearning', 'keyUnknown', 'keyCycle', 'keyAnki', 'keyDefine', 'keySplit', 'keyMerge', 'keyLang', 'ankiUrl', 'ankiTags']) {
+  for (const id of ['hskSet', 'popMode', 'keyMore', 'keyEnglish', 'keySave', 'keyCopy', 'keyNext', 'keyGram', 'popTheme', 'backup', 'learningColor', 'unknownColor', 'keyKnown', 'keyLearning', 'keyUnknown', 'keyCycle', 'keyAnki', 'keyDefine', 'keySplit', 'keyMerge', 'keyLang', 'ankiUrl', 'ankiTags']) {
     $(id).value = s[id];
     $(id).addEventListener('input', () => {
       const v = $(id).value;
@@ -46,17 +48,82 @@
     $(id).value = s[id];
     $(id).addEventListener('input', () => { save({ [id]: Number($(id).value) }); demo(); });
   }
-  for (const id of ['splitKnown', 'hoverUnderline', 'showBadge', 'ankiSetLearning', 'touchPanel', 'toneColors']) {
+  for (const id of ['splitKnown', 'hoverUnderline', 'showBadge', 'ankiSetLearning', 'touchPanel']) {
     $(id).checked = s[id];
     $(id).onchange = () => save({ [id]: $(id).checked });
   }
+  // ---------- popup: tick boxes with a live preview ----------
+  const L = (zh, en) => (s.uiLang === 'en' ? en : zh);
+  const TICKS = ['showTrad', 'showPhrase', 'showOther', 'showStatus', 'showPinyin', 'showZhuyin', 'showTw', 'showEn', 'showZh', 'showNote', 'showCL', 'showColls', 'showWords', 'toneColors', 'colorColls', 'colorHead', 'showHints'];
+  const RANGES = ['popSize', 'senseCount', 'collCount'];
+  const LT = ['#e03a3e', '#f08a1c', '#2c9a4b', '#2f6bd8', '#8b8b8b'], LT_DARK = ['#ff7b7d', '#ffb054', '#6fd58c', '#86b0ff', '#b6b6b6'];
+  const SAMPLES = [['剑', '他买了一把剑。'], ['控制', '他学会了控制情绪。'], ['悬念', '这场比赛毫无悬念。'], ['还', '我还没还你钱呢。'], ['垃圾', '这里不能丢垃圾。'], ['穩定', '他的情緒很穩定。']];
+  const css = document.createElement('style');
+  document.head.appendChild(css);
+  let pv = { word: SAMPLES[0][0], sentence: SAMPLES[0][1], more: false }, pvInfo = null, pvRun = 0;
+  function showPopSettings() {
+    for (const id of TICKS) $(id).checked = !!s[id];
+    for (const id of RANGES) { $(id).value = s[id]; $(id + 'V').textContent = s[id] + (id === 'popSize' ? ' px' : ''); }
+    for (let i = 1; i <= 5; i++) $('tone' + i).value = s['tone' + i] || (s.popTheme === 'dark' ? LT_DARK : LT)[i - 1];
+    $('popTheme').value = s.popTheme; $('popMode').value = s.popMode;
+    $('pvNormal').classList.toggle('on', !pv.more); $('pvMore').classList.toggle('on', pv.more);
+    $('langZh').classList.toggle('on', s.uiLang !== 'en'); $('langEn').classList.toggle('on', s.uiLang === 'en');
+  }
+  async function preview(newWord) {
+    const run = ++pvRun;
+    if (newWord || !pvInfo) {
+      const info = await msg({ type: 'previewWord', word: pv.word, sentence: pv.sentence });
+      if (run !== pvRun) return;
+      pvInfo = info;
+    }
+    const style = await msg({ type: 'popupCss' });
+    if (run !== pvRun) return;
+    css.textContent = style;
+    const w = pvInfo ? pvInfo.form : pv.word, i = pv.sentence.indexOf(w);
+    $('pvSentence').replaceChildren(pv.sentence.slice(0, i), Object.assign(document.createElement('mark'), { textContent: w }), pv.sentence.slice(i + w.length));
+    const box = document.querySelector('#pvStage #zk-tooltip');
+    if (pvInfo) box.replaceChildren(ZkRender.build(pvInfo, { word: pvInfo.key, form: pvInfo.form, settings: s, status: pvInfo.status, more: pv.more, getZh: () => msg({ type: 'lookupZh', key: pvInfo.key }) }));
+    else box.textContent = L('没有找到这个词', 'Word not found');
+    for (const b of $('pvWords').children) b.classList.toggle('on', b.textContent === pv.word);
+  }
+  // every change is saved, then drawn again with the same code the pages use
+  const setPop = async (patch) => { await save(patch); showPopSettings(); setTimeout(preview, 30); };
+  for (const id of TICKS) $(id).onchange = () => setPop({ [id]: $(id).checked });
+  for (const id of RANGES) $(id).oninput = () => setPop({ [id]: Number($(id).value) });
+  for (let i = 1; i <= 5; i++) $('tone' + i).oninput = () => setPop({ ['tone' + i]: $('tone' + i).value });
+  $('toneReset').onclick = () => setPop({ tone1: '', tone2: '', tone3: '', tone4: '', tone5: '' });
+  $('popTheme').addEventListener('input', () => setPop({ popTheme: $('popTheme').value }));
+  const every = (v) => Object.fromEntries(['showTrad', 'showPhrase', 'showOther', 'showStatus', 'showPinyin', 'showZhuyin', 'showTw', 'showEn', 'showZh', 'showNote', 'showCL', 'showColls', 'showWords', 'showHints'].map(k => [k, v]));
+  const PRESETS = {
+    sound: { ...every(false), showPinyin: true, showColls: true, showWords: true, toneColors: true, colorColls: true },
+    zhongwen: { ...every(false), showTrad: true, showPhrase: true, showOther: true, showPinyin: true, showEn: true, showCL: true, toneColors: true, popTheme: 'yellow' },
+    zh: { ...every(true), showEn: false, showZhuyin: s.showZhuyin, showTw: false },
+    all: every(true)
+  };
+  for (const b of document.querySelectorAll('[data-preset]')) b.onclick = () => setPop(PRESETS[b.dataset.preset]);
+  $('pvNormal').onclick = () => { pv.more = false; showPopSettings(); preview(); };
+  $('pvMore').onclick = () => { pv.more = true; showPopSettings(); preview(); };
+  for (const [w, sent] of SAMPLES) $('pvWords').appendChild(Object.assign(document.createElement('button'), { textContent: w, onclick: () => { pv = { ...pv, word: w, sentence: sent }; preview(true); } }));
+  $('pvTry').addEventListener('input', () => { const w = $('pvTry').value.trim(); if (/[\u3400-\u9fff]/.test(w)) { pv = { ...pv, word: w, sentence: w }; preview(true); } });
+  showPopSettings();
+  preview(true);
+
+  // ---------- language of this page ----------
+  // dynamic texts are redrawn after a switch by loading the page again; saved settings are untouched
+  const setLang = async (l) => { if (l === (s.uiLang === 'en' ? 'en' : 'zh')) return; await save({ uiLang: l }); sessionStorage.setItem('zkScroll', String(window.scrollY)); location.reload(); };
+  $('langZh').onclick = () => setLang('zh');
+  $('langEn').onclick = () => setLang('en');
+  ZkI18n.apply(document.body, s.uiLang);
+  document.title = L('字库 设置', '字库 Settings');
+  { const y = sessionStorage.getItem('zkScroll'); if (y) { sessionStorage.removeItem('zkScroll'); setTimeout(() => window.scrollTo(0, Number(y)), 50); } }
+
   // ---------- grammar ----------
   const G0 = { on: true, lv: { 5: false, 6: true, 7: true }, hidden: [] };
   const gram = () => ({ ...G0, ...(s.gram || {}), lv: { ...G0.lv, ...((s.gram || {}).lv || {}) }, hidden: (s.gram || {}).hidden || [] });
   function showGram() {
     const g = gram();
     $('gOn').checked = g.on; $('g5').checked = !!g.lv[5]; $('g6').checked = !!g.lv[6]; $('g7').checked = !!g.lv[7];
-    $('gHidden').textContent = g.hidden.length ? g.hidden.length + ' 个' : '没有';
+    $('gHidden').textContent = g.hidden.length ? String(g.hidden.length) : L('没有', 'None');
     $('gReset').disabled = !g.hidden.length;
   }
   const saveGram = () => { const g = gram(); g.on = $('gOn').checked; g.lv = { 5: $('g5').checked, 6: $('g6').checked, 7: $('g7').checked }; save({ gram: g }); showGram(); };
@@ -83,7 +150,7 @@
     const NS = 'http://www.w3.org/2000/svg';
     const mk = (tag, attrs, text) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); if (text) e.textContent = text; svg.appendChild(e); return e; };
     svg.style.display = days.length < 2 ? 'none' : '';
-    if (days.length < 2) { $('chartNote').textContent = '用几天以后这里会出现“认识的词”的增长曲线。'; return; }
+    if (days.length < 2) { $('chartNote').textContent = L('用几天以后这里会出现“认识的词”的增长曲线。', 'After a few days, a chart of your known words appears here.'); return; }
     const vals = days.map(d => h[d].known);
     const min = Math.min(...vals), max = Math.max(...vals);
     const lo = min - Math.max(5, (max - min) * 0.1), hi = max + Math.max(5, (max - min) * 0.1);
@@ -95,7 +162,7 @@
     mk('text', { x: 40, y: 176 }, days[0]);
     mk('text', { x: 680, y: 176, 'text-anchor': 'end' }, days[days.length - 1]);
     const first = vals[0], last = vals[vals.length - 1];
-    $('chartNote').textContent = `${days.length} 天里认识的词从 ${first} 变成 ${last}（${last - first >= 0 ? '+' : ''}${last - first}）。`;
+    $('chartNote').textContent = L(`${days.length} 天里认识的词从 ${first} 变成 ${last}（${last - first >= 0 ? '+' : ''}${last - first}）。`, `Known words went from ${first} to ${last} in ${days.length} days (${last - first >= 0 ? '+' : ''}${last - first}).`);
   }
   loadStats();
 
@@ -105,28 +172,28 @@
     sel.replaceChildren();
     if (blank) sel.add(new Option(blank, ''));
     for (const v of values) sel.add(new Option(v, v));
-    if (current && !values.includes(current)) sel.add(new Option(current + '（未找到）', current));
+    if (current && !values.includes(current)) sel.add(new Option(current + L('（未找到）', ' (not found)'), current));
     sel.value = current || '';
   }
   async function loadFields() {
-    if (!s.ankiModel) { for (const id of FIELD_IDS) fillSelect($(id), [], s[id], '（不填）'); return; }
+    if (!s.ankiModel) { for (const id of FIELD_IDS) fillSelect($(id), [], s[id], L('（不填）', '(leave empty)')); return; }
     let fields = [];
     try { fields = await msg({ type: 'ankiFields', model: s.ankiModel }); } catch (e) {}
-    for (const id of FIELD_IDS) fillSelect($(id), fields, s[id], '（不填）');
+    for (const id of FIELD_IDS) fillSelect($(id), fields, s[id], L('（不填）', '(leave empty)'));
   }
   async function connectAnki(ask) {
     try {
       if (ask) await msg({ type: 'ankiPermission' });
       const { decks, models } = await msg({ type: 'ankiDecks' });
-      fillSelect($('ankiDeck'), decks, s.ankiDeck, '选择牌组');
-      fillSelect($('ankiModel'), models, s.ankiModel, '选择笔记类型');
+      fillSelect($('ankiDeck'), decks, s.ankiDeck, L('选择牌组', 'Choose a deck'));
+      fillSelect($('ankiModel'), models, s.ankiModel, L('选择笔记类型', 'Choose a note type'));
       await loadFields();
-      $('ankiMsg').textContent = '已连接';
+      $('ankiMsg').textContent = L('已连接', 'Connected');
     } catch (e) {
-      $('ankiMsg').textContent = ask ? '连不上：确认 Anki 开着、装了 AnkiConnect，并在弹窗里点了允许' : '';
-      fillSelect($('ankiDeck'), [], s.ankiDeck, '先连接 Anki');
-      fillSelect($('ankiModel'), [], s.ankiModel, '先连接 Anki');
-      for (const id of FIELD_IDS) fillSelect($(id), [], s[id], '（不填）');
+      $('ankiMsg').textContent = ask ? L('连不上：确认 Anki 开着、装了 AnkiConnect，并在弹窗里点了允许', 'Can\'t connect: check that Anki is open, AnkiConnect is installed, and you allowed access') : '';
+      fillSelect($('ankiDeck'), [], s.ankiDeck, L('先连接 Anki', 'Connect Anki first'));
+      fillSelect($('ankiModel'), [], s.ankiModel, L('先连接 Anki', 'Connect Anki first'));
+      for (const id of FIELD_IDS) fillSelect($(id), [], s[id], L('（不填）', '(leave empty)'));
     }
   }
   $('ankiConnect').onclick = () => connectAnki(true);
@@ -138,17 +205,17 @@
   // ---------- sync ----------
   function showSync(st) {
     const when = st.time ? new Date(st.time).toLocaleString() : '';
-    let t = st.connected ? (st.ok ? `已连接，${when} 同步` : `已连接，但上次同步出错：${st.msg}`) : (st.ok === false ? st.msg : '未连接');
-    if (st.queued) t += `；手机上排队等着加到 Anki 的词：${st.queued} 个`;
+    let t = st.connected ? (st.ok ? L(`已连接，${when} 同步`, `Connected, synced ${when}`) : L(`已连接，但上次同步出错：${st.msg}`, `Connected, but the last sync failed: ${st.msg}`)) : (st.ok === false ? st.msg : L('未连接', 'Not connected'));
+    if (st.queued) t += L(`；手机上排队等着加到 Anki 的词：${st.queued} 个`, `; words waiting on the phone for Anki: ${st.queued}`);
     $('syncMsg').textContent = t;
   }
   $('syncConnect').onclick = async () => {
-    $('syncMsg').textContent = '连接中…';
+    $('syncMsg').textContent = L('连接中…', 'Connecting…');
     const st = await msg({ type: 'syncConnect', token: $('syncToken').value });
     $('syncToken').value = '';
     showSync(st); loadStats(); loadList();
   };
-  $('syncNow').onclick = async () => { $('syncMsg').textContent = '同步中…'; showSync(await msg({ type: 'syncNow' })); showSync(await msg({ type: 'syncStatus' })); loadStats(); loadList(); };
+  $('syncNow').onclick = async () => { $('syncMsg').textContent = L('同步中…', 'Syncing…'); showSync(await msg({ type: 'syncNow' })); showSync(await msg({ type: 'syncStatus' })); loadStats(); loadList(); };
   $('syncDisconnect').onclick = async () => showSync(await msg({ type: 'syncDisconnect' }));
   showSync(await msg({ type: 'syncStatus' }));
 
@@ -158,7 +225,7 @@
       const words = $('bulk').value.split(/[\s,，、;；|]+/).map(w => w.trim()).filter(Boolean);
       if (!words.length) return;
       const n = await msg({ type: 'setMany', words, status: Number(b.dataset.bulk) });
-      $('bulkMsg').textContent = `已更新 ${n} 个词`;
+      $('bulkMsg').textContent = L(`已更新 ${n} 个词`, `${n} words updated`);
       loadList(); loadStats();
     };
   }
@@ -173,7 +240,7 @@
     const f = $('filter').value.trim();
     const shown = f ? current.filter(w => w.includes(f)) : current;
     $('list').replaceChildren(...shown.map(w => { const e = document.createElement('span'); e.textContent = w; return e; }));
-    $('listCount').textContent = `${shown.length} 个`;
+    $('listCount').textContent = L(`${shown.length} 个`, `${shown.length}`);
   }
   $('listSel').onchange = loadList;
   $('filter').oninput = render;
@@ -183,7 +250,7 @@
   function renderCustom(c) {
     const mk = (w) => {
       const e = document.createElement('span');
-      e.className = 'rm'; e.textContent = w; e.title = '点击撤销';
+      e.className = 'rm'; e.textContent = w; e.title = L('点击撤销', 'Click to undo');
       e.onclick = async () => renderCustom(await msg({ type: 'removeCustom', word: w }));
       return e;
     };
@@ -196,14 +263,14 @@
   let savedRows = [];
   function renderSaved(list) {
     savedRows = list;
-    $('savedCount').textContent = list.length ? `${list.length} 个` : '还没有';
+    $('savedCount').textContent = L(list.length ? `${list.length} 个` : '还没有', list.length ? `${list.length} saved` : 'Nothing yet');
     $('savedExport').disabled = !list.length;
     $('saved').replaceChildren(...list.slice(0, 200).map(x => {
       const d = document.createElement('div'), w = document.createElement('b'), p = document.createElement('p'), rm = document.createElement('button');
       d.className = 'sv';
       w.textContent = `${x.w}  ${x.pinyin}`;
       p.append(x.before, Object.assign(document.createElement('mark'), { textContent: x.w }), x.after);
-      rm.className = 'sec'; rm.textContent = '删除';
+      rm.className = 'sec'; rm.textContent = L('删除', 'Delete');
       rm.onclick = async () => renderSaved(await msg({ type: 'removeSaved', t: x.t }));
       d.append(w, p);
       if (/^https?:/.test(x.url)) { const a = document.createElement('a'); a.href = x.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = x.title || x.url; d.append(a, ' '); }
@@ -229,8 +296,8 @@
   }
   const day = () => new Date().toISOString().slice(0, 10);
   $('backupNow').onclick = async () => {
-    try { await msg({ type: 'backupNow' }); $('bkMsg').textContent = '已存到 下载/ziku-backups'; }
-    catch (e) { $('bkMsg').textContent = '备份失败'; }
+    try { await msg({ type: 'backupNow' }); $('bkMsg').textContent = L('已存到 下载/ziku-backups', 'Saved to Downloads/ziku-backups'); }
+    catch (e) { $('bkMsg').textContent = L('备份失败', 'Backup failed'); }
   };
   $('export').onclick = async () => download(`ziku-backup-${day()}.json`, JSON.stringify(await msg({ type: 'export' }), null, 1), 'application/json');
   $('exportCsv').onclick = async () => download(`ziku-words-${day()}.csv`, await msg({ type: 'exportCsv' }), 'text/csv');
@@ -241,15 +308,15 @@
     try {
       const data = JSON.parse(await file.text());
       const n = await msg({ type: 'import', data, merge: true });
-      $('bkMsg').textContent = `导入了 ${n} 个词`;
+      $('bkMsg').textContent = L(`导入了 ${n} 个词`, `${n} words imported`);
       loadList(); loadStats(); renderCustom(await msg({ type: 'getCustom' }));
-    } catch (e) { $('bkMsg').textContent = '文件格式不对'; }
+    } catch (e) { $('bkMsg').textContent = L('文件格式不对', 'Wrong file format'); }
     $('importFile').value = '';
   };
   $('reset').onclick = async () => {
-    if (!confirm('确定清空所有手动改动吗？基础 HSK 词库会保留。建议先导出备份。')) return;
+    if (!confirm(L('确定清空所有手动改动吗？基础 HSK 词库会保留。建议先导出备份。', 'Erase every change you made by hand? The HSK starting words stay. Export a backup first.'))) return;
     await msg({ type: 'resetWords' });
-    $('bkMsg').textContent = '已清空';
+    $('bkMsg').textContent = L('已清空', 'Erased');
     loadList(); loadStats();
   };
 })();

@@ -25,8 +25,14 @@ const DEFAULT_SETTINGS = {
   defLang: 'en',            // 'en' | 'zh' | 'both': which dictionary the popup shows
   touchPanel: true,         // phone: press and hold a word to open the status panel
   gram: { on: true, lv: { 5: false, 6: true, 7: true }, hidden: [] }, // 句型雷达 grammar marking
-  gramHover: true,          // show the grammar card when the mouse is on a grammar marker
-  tooltip: 'shift',         // 'shift' | 'hover' | 'off'
+  popMode: 'hover',         // 'hover' | 'shift' | 'off': when the dictionary popup shows
+  toneColors: true,
+  keyMore: 'd',
+  keyEnglish: 'e',
+  keySave: 'r',
+  keyCopy: 'c',
+  keyNext: 'n',
+  keyGram: 'g',             // grammar card; Shift + this key switches the grammar lines
   hoverUnderline: true,
   showBadge: true,
   enabled: true,
@@ -41,6 +47,7 @@ const DEFAULT_SETTINGS = {
   ankiFieldMeaning: '',
   ankiFieldSentence: '',
   ankiFieldCombos: '',
+  ankiFieldSource: '',
   ankiTags: 'ziku',
   ankiSetLearning: true
 };
@@ -54,6 +61,8 @@ let history = {};         // 'YYYY-MM-DD' -> { known, learning }
 let meta = { lastBackup: 0, dirty: true };
 let settings = { ...DEFAULT_SETTINGS };
 let dict = null;          // simp -> [[trad, pinyin, defs], ...]  (loaded lazily)
+let usage = {}, chunks = {};  // collocations + notes, and 语块
+let saved = [];           // words saved with R, each with its sentence and page
 let insertedCss = null;
 let lastPageMark = null;  // last "mark whole page known" (for undo)
 const tabStats = new Map(); // tabId -> Map(frameId -> {known, total, unknownWords})
@@ -70,16 +79,22 @@ async function fetchText(path) {
 }
 
 async function init() {
-  const [segTsv, hskJson, stored] = await Promise.all([
+  const [segTsv, hskJson, stored, usageJson, chunksJson] = await Promise.all([
     fetchText('data/seg.tsv'),
     fetchText('data/hsk.json'),
-    browser.storage.local.get(['settings', 'words', 'custom', 'history', 'meta', 'syncDoc', 'syncAuth', 'syncState'])
+    browser.storage.local.get(['settings', 'words', 'custom', 'history', 'meta', 'syncDoc', 'syncAuth', 'syncState', 'saved']),
+    fetchText('usage.json'),
+    fetchText('chunks.json')
   ]);
+  usage = JSON.parse(usageJson);
+  chunks = JSON.parse(chunksJson);
+  saved = stored.saved || [];
   segmenter = new ZkSegmenter(segTsv);
   hsk = JSON.parse(hskJson);
   // re-read settings: they may have changed while the dictionary was loading
   const fresh = await browser.storage.local.get('settings');
   settings = { ...DEFAULT_SETTINGS, ...(fresh.settings || stored.settings || {}) };
+  if (settings.tooltip === 'off' && !(fresh.settings || {}).popMode) settings.popMode = 'off'; // popup was switched off before 1.12
   overrides = stored.words || {};
   custom = { add: [], block: [], ...(stored.custom || {}) };
   history = stored.history || {};
@@ -103,6 +118,7 @@ async function init() {
   setTimeout(maybeBackup, 60 * 1000);
   setInterval(() => syncNow(false), 60 * 1000);
   setTimeout(() => syncNow(true), 5000);
+  setTimeout(() => loadDict(), 300); // so the first popup doesn't wait for the dictionary
 }
 
 function applyCustom() {
@@ -279,7 +295,7 @@ function recordHistory() {
 }
 
 function buildExport() {
-  return { app: 'ziku', version: 2, exported: new Date().toISOString(), settings, words: overrides, custom, history };
+  return { app: 'ziku', version: 2, exported: new Date().toISOString(), settings, words: overrides, custom, history, saved };
 }
 
 async function downloadBackup() {
@@ -330,14 +346,31 @@ function buildCss() {
 ::highlight(zk-g6) { text-decoration: underline dashed 2px #8b5cf6; }
 ::highlight(zk-g7) { text-decoration: underline solid 2px #6d28d9; }
 ::highlight(zk-hover) { text-decoration: ${s.hoverUnderline ? 'underline 2px rgba(80,120,255,0.9)' : 'none'}; }
-#zk-tooltip { ${box} max-width: 360px !important; padding: 8px 11px !important; }
+#zk-tooltip { ${box} width: max-content !important; max-width: min(380px, 92vw) !important; padding: 8px 12px 9px !important; }
 #zk-tooltip.zk-show, #zk-toast.zk-show { display: block !important; }
-#zk-tooltip .zk-word { ${line('22px/1.3', '#fff')} }
-#zk-tooltip .zk-py { ${line('14px/1.4', '#9fc3ff', 'margin-top: 2px !important;')} }
-#zk-tooltip .zk-zy { ${line('13px/1.4', '#c9b6ff')} }
-#zk-tooltip .zk-def { ${line('13px/1.45', '#e6e6e6', 'margin-top: 3px !important;')} }
-#zk-tooltip .zk-combo { ${line('13px/1.5', '#ffe08a', 'margin-top: 5px !important;')} }
-#zk-tooltip .zk-st { ${line('11px/1.4', '#a0a0a0', 'margin-top: 6px !important;')} }
+#zk-tooltip .zk-hd { all: initial !important; display: flex !important; align-items: baseline !important; gap: 8px !important; flex-wrap: wrap !important; }
+#zk-tooltip .zk-word { ${line('24px/1.25', '#fff')} }
+#zk-tooltip .zk-alt { ${line('16px/1.25', '#a0a0a8')} }
+#zk-tooltip .zk-py, #zk-panel .zk-s { ${line('16px/1.3', '#d0d0d6')} }
+#zk-tooltip .zk-s { ${line('16px/1.3', '#d0d0d6', 'display: inline !important; font-weight: 600 !important;')} }
+#zk-tooltip .zk-t1 { color: #ff6b63 !important; } #zk-tooltip .zk-t2 { color: #ffa94d !important; }
+#zk-tooltip .zk-t3 { color: #5fd17a !important; } #zk-tooltip .zk-t4 { color: #6aaeff !important; }
+#zk-tooltip .zk-zy { ${line('13px/1.3', '#a0a0a8')} }
+#zk-tooltip .zk-tag { ${line('11px/1.5', '#111', 'margin-left: auto !important; padding: 0 7px !important; border-radius: 9px !important;')} }
+#zk-tooltip .zk-tag0 { background: #5fae7c !important; } #zk-tooltip .zk-tag1 { background: ${s.learningColor} !important; } #zk-tooltip .zk-tag2 { background: ${s.unknownColor} !important; }
+#zk-tooltip .zk-def { ${line('14px/1.45', '#f2f2f2', 'margin-top: 3px !important;')} }
+#zk-tooltip .zk-clip { display: -webkit-box !important; -webkit-box-orient: vertical !important; -webkit-line-clamp: 2 !important; overflow: hidden !important; }
+#zk-tooltip .zk-def.zk-2 { color: #b4b4bb !important; margin-top: 1px !important; }
+#zk-tooltip .zk-def .zk-py { display: inline !important; }
+#zk-tooltip .zk-colls { ${line('15px/1.55', '#ffe08a', 'margin-top: 5px !important;')} }
+#zk-tooltip .zk-c { ${line('15px/1.55', '#ffe08a', 'display: inline-block !important; margin-right: 12px !important; white-space: nowrap !important;')} }
+#zk-tooltip .zk-c.zk-here { color: #fff !important; border-bottom: 2px solid #ffe08a !important; line-height: 1.3 !important; }
+#zk-tooltip .zk-lb { ${line('11px/1.5', '#a0a0a8', 'display: inline !important; margin-right: 8px !important;')} }
+#zk-tooltip .zk-ck { ${line('14px/1.45', '#f2f2f2', 'margin-bottom: 7px !important; padding-bottom: 7px !important; border-bottom: 1px solid #3a3b40 !important;')} }
+#zk-tooltip .zk-ck .zk-word { font-size: 20px !important; }
+#zk-tooltip .zk-note { ${line('14px/1.55', '#d9d6f5', 'margin-top: 5px !important;')} }
+#zk-tooltip .zk-st { ${line('11px/1.4', '#8f8f98', 'margin-top: 6px !important;')} }
+#zk-tooltip .zk-more { ${line('14px/1.45', '#e6e6e6', 'margin-top: 7px !important; padding-top: 6px !important; border-top: 1px solid #3a3b40 !important;')} }
 #zk-tooltip .zk-g, #zk-panel .zk-g { ${line('13px/1.45', '#e6e6e6', 'margin-top: 6px !important; padding-top: 5px !important; border-top: 1px solid #3a3b40 !important;')} }
 #zk-tooltip .zk-gh, #zk-panel .zk-gh { ${line('13px/1.45', '#c4b5fd', 'font-weight: 600 !important; margin-top: 2px !important;')} }
 #zk-tooltip .zk-gen, #zk-panel .zk-gen { ${line('13px/1.45', '#e6e6e6', 'margin-top: 2px !important;')} }
@@ -436,37 +469,29 @@ async function loadDict() {
   return dict;
 }
 
-const TONE_MARKS = { a: 'āáǎàa', e: 'ēéěèe', i: 'īíǐìi', o: 'ōóǒòo', u: 'ūúǔùu', 'ü': 'ǖǘǚǜü' };
-function syllableToMarks(syl) {
-  const m = syl.match(/^([a-zA-Zü:]+)([1-5])$/);
-  if (!m) return syl;
-  const s = m[1].replace(/u:/g, 'ü').replace(/U:/g, 'Ü');
-  const tone = Number(m[2]) - 1;
-  const lower = s.toLowerCase();
-  let idx = -1;
-  if (lower.includes('a')) idx = lower.indexOf('a');
-  else if (lower.includes('e')) idx = lower.indexOf('e');
-  else if (lower.includes('ou')) idx = lower.indexOf('o');
-  else for (let i = lower.length - 1; i >= 0; i--) if ('iouü'.includes(lower[i])) { idx = i; break; }
-  if (idx < 0) return s;
-  const ch = lower[idx];
-  let marked = TONE_MARKS[ch][tone];
-  if (s[idx] !== ch) marked = marked.toUpperCase();
-  return s.slice(0, idx) + marked + s.slice(idx + 1);
-}
-const pinyinMarks = (p) => p.split(' ').map(syllableToMarks).join(' ');
+const pinyinMarks = ZkDict.marks;
 
 // Common words containing this word, most frequent first (从词典里找含这个词的常用词组).
 const comboCache = new Map();
+let charIndex = null;     // char -> dictionary words containing it (built once, then lookups are instant)
+function buildCharIndex() {
+  charIndex = new Map();
+  for (const [w, entries] of dict) {
+    if (w.length < 2 || w.length > 7 || !segmenter.logp.has(w)) continue;
+    if (entries.every(e => /^[A-Z]/.test(e[1]))) continue; // proper nouns only
+    for (const c of new Set(w)) { let a = charIndex.get(c); if (!a) charIndex.set(c, a = []); a.push(w); }
+  }
+}
 function combosFor(key, limit = 6) {
   if (comboCache.has(key)) return comboCache.get(key);
+  if (!charIndex) buildCharIndex();
   const found = [];
-  for (const [w, entries] of dict) {
+  let list = null;
+  for (const c of key) { const a = charIndex.get(c) || []; if (!list || a.length < list.length) list = a; }
+  for (const w of list || []) {
     if (w.length <= key.length || w.length > key.length + 3 || !w.includes(key)) continue;
-    if (entries.every(e => /^[A-Z]/.test(e[1]))) continue; // proper nouns only
     const lp = segmenter.logp.get(w);
-    if (lp === undefined) continue;
-    found.push([w, lp]);
+    if (lp !== undefined) found.push([w, lp]);
   }
   found.sort((a, b) => b[1] - a[1]);
   const out = found.slice(0, limit).map(x => x[0]);
@@ -476,16 +501,108 @@ function combosFor(key, limit = 6) {
 
 let explMap = null;
 async function loadExpl() { if (!explMap) { try { explMap = JSON.parse(await fetchText('data/expl.json')); } catch (e) { explMap = {}; } } return explMap; }
-async function lookup(key) {
+// simplified text -> traditional, word by word through the dictionary (used for collocations on 繁體 pages)
+function toTrad(text) {
+  let out = '', at = 0;
+  for (const [a, b, form, key] of segmenter.segment(text)) {
+    out += text.slice(at, a);
+    const one = (k) => { const r = (dict.get(k) || []).filter(e => !/^[A-Z]/.test(e[1]) && !/variant of/.test(e[2])); return r.length ? r[0][0] : null; };
+    let t = one(key);
+    if (t === null) { // a joined word: convert the longest pieces the dictionary knows
+      t = '';
+      for (let i = 0; i < key.length;) {
+        let L = key.length - i;
+        while (L > 1 && one(key.substr(i, L)) === null) L--;
+        t += one(key.substr(i, L)) || key.substr(i, L);
+        i += L;
+      }
+    }
+    out += t;
+    at = b;
+  }
+  return out + text.slice(at);
+}
+const simplify = (t) => [...t].map(c => { const k = segmenter.keyOf(c); return k.length === c.length ? k : c; }).join('');
+
+// ctx (optional): { form, before, after } = the word as written and the text around it
+async function lookup(key, ctx) {
   const d = await loadDict();
-  const entries = (d.get(key) || []).slice().sort((a, b) => /^[A-Z]/.test(a[1]) - /^[A-Z]/.test(b[1]));
+  const form = (ctx && ctx.form) || key, isTrad = form !== key || !!(ctx && ctx.trad);
+  let c = ZkDict.clean(d.get(key) || [], form, isTrad), via = '';
+  if (!c.entries.length && c.variantOf) { // only a variant: show the word it stands for
+    const k2 = segmenter.keyOf(c.variantOf);
+    const c2 = ZkDict.clean(d.get(k2) || [], '', isTrad);
+    if (c2.entries.length) { via = isTrad ? c.variantOf : k2; c = c2; }
+  }
+  const before = ctx ? simplify(ctx.before || '') : '', after = ctx ? simplify(ctx.after || '') : '';
+  const order = ZkDict.rank(c.entries, key, before, after);
+  const seen = [];
+  for (const o of order) if (!seen.includes(o.e)) seen.push(o.e);
+  const entries = seen.slice(0, 4).map(i => {
+    const e = c.entries[i], senses = order.filter(o => o.e === i).map(o => ZkDict.readable(o.s, isTrad));
+    return { trad: e.trad, trads: e.trads, pinyin: pinyinMarks(e.py), syl: ZkDict.syllables(e.py), zhuyin: ZkZhuyin(e.py),
+      senses, defs: senses.slice(0, 4).join('; '), mw: e.mw, tw: e.tw.map(p => [ZkDict.syllables(p), ZkZhuyin(p)]) };
+  });
+  const text = before + key + after, u = usage[key];
+  let colls = (u ? u[0] : []).map(t => ({ t, here: !!ctx && ZkDict.collInText(t, text) }));
+  colls.sort((a, b) => b.here - a.here);
+  if (isTrad) colls = colls.map(x => ({ ...x, t: toTrad(x.t) }));
+  let chunk = null;
+  if (ctx) {
+    const hit = ZkDict.longest(text, before.length, before.length + key.length, (w, L) => {
+      if (chunks[w]) return { c: chunks[w] };
+      if (L < 4) return null;
+      const rows = d.get(w);
+      return rows && !rows.every(r => /^[A-Z]/.test(r[1])) ? { rows } : null;
+    });
+    if (hit && hit.hit.c) {
+      const [z, t, py, en, tip, ex, reg] = hit.hit.c;
+      chunk = { w: isTrad ? t : z, syl: ZkDict.syllables(py), en, tip, ex, reg };
+    } else if (hit) {
+      const k = ZkDict.clean(hit.hit.rows, '', isTrad).entries[0];
+      if (k) chunk = { w: isTrad ? k.trad : hit.w, syl: ZkDict.syllables(k.py), en: k.senses.slice(0, 2).map(x => ZkDict.readable(x, isTrad)).join('; '), tip: '', ex: '', reg: '' };
+    }
+  }
+  // a joined word the dictionary doesn't have (拔剑, 与其说): explain the words it is made of
+  let parts = null;
+  if (!entries.length && key.length > 1) {
+    parts = [];
+    for (let i = 0; i < key.length;) {
+      let L = Math.min(key.length - i, i ? key.length : key.length - 1);
+      while (L > 1 && !d.has(key.substr(i, L))) L--;
+      const k = key.substr(i, L), c3 = ZkDict.clean(d.get(k) || [], '', isTrad);
+      const top = ZkDict.rank(c3.entries, k, before + key.slice(0, i), key.slice(i + L) + after)[0];
+      if (top) {
+        const e = c3.entries[top.e], pu = usage[k];
+        parts.push({ w: form.length === key.length ? form.substr(i, L) : k, syl: ZkDict.syllables(e.py), def: ZkDict.readable(top.s, isTrad),
+          colls: pu ? pu[0].filter(x => x !== key).slice(0, 3).map(x => (isTrad ? toTrad(x) : x)) : [] });
+      }
+      i += L;
+    }
+  }
+  const own = chunks[key];
+  const combos = combosFor(key);
   return {
-    expl: (await loadExpl())[key] || '',
-    entries: entries.slice(0, 4).map(([t, p, defs]) => ({
-      trad: t, pinyin: pinyinMarks(p), zhuyin: ZkZhuyin(p), defs: defs.split('/').slice(0, 4).join('; ')
-    })),
-    combos: combosFor(key)
+    expl: (await loadExpl())[key] || '', note: u ? u[1] : '',
+    own: own ? { en: own[3], tip: own[4], ex: own[5], reg: own[6] } : null,
+    entries, parts, via, variants: c.variants, colls, chunk,
+    combos: u ? u[0].filter(x => !x.includes('…')) : combos, compounds: isTrad ? combos.map(toTrad) : combos
   };
+}
+
+// ---------- saved words (R) ----------
+async function saveWord(msg) {
+  const info = await lookup(msg.key, { form: msg.form, before: msg.before, after: msg.after });
+  const e = info.entries[0];
+  const sentence = msg.before + msg.form + msg.after;
+  if (saved.some(x => x.w === msg.form && x.sentence === sentence)) return { ok: true, dup: true, status: statusOf(msg.key) };
+  saved.unshift({ w: msg.form, key: msg.key, pinyin: e ? e.pinyin : '', zhuyin: e ? e.zhuyin : '', def: e ? e.senses.slice(0, 2).join('; ') : '',
+    colls: (info.colls.length ? info.colls.map(c => c.t) : info.compounds).slice(0, 5), note: info.note || info.expl,
+    sentence, before: msg.before, after: msg.after, url: msg.url || '', title: msg.title || '', t: Date.now() });
+  meta.dirty = true;
+  await browser.storage.local.set({ saved, meta });
+  if (statusOf(msg.key) !== LEARNING) { setStatus(msg.key, LEARNING); broadcast({ type: 'statusChanged', key: msg.key, status: LEARNING }); }
+  return { ok: true, status: LEARNING };
 }
 
 // ---------- monolingual dictionary: 萌典 (教育部重編國語辭典修訂本, via moedict.tw) ----------
@@ -534,13 +651,13 @@ async function anki(action, params = {}) {
 
 const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-async function ankiAdd({ key, form, sentence, before, after }) {
+async function ankiAdd({ key, form, sentence, before, after, url, title }) {
   if (!segmenter) await ready;
   const s = settings;
   if (!s.ankiDeck || !s.ankiModel || !s.ankiFieldWord) {
     return { ok: false, code: 'config', error: '先在设置页连接 Anki，选好牌组、笔记类型和字段' };
   }
-  const info = await lookup(key);
+  const info = await lookup(key, { form, before, after });
   const e = info.entries;
   // no sentence field picked yet: use the note type's field that looks like one (e.g. "Sentence Ex", 例句)
   let sentField = s.ankiFieldSentence;
@@ -556,7 +673,8 @@ async function ankiAdd({ key, form, sentence, before, after }) {
     [s.ankiFieldZhuyin]: [...new Set(e.map(x => x.zhuyin))].join(' / '),
     [s.ankiFieldMeaning]: e.map(x => esc(x.defs)).join('<br>'),
     [sentField]: sentence ? `${esc(before)}<b>${esc(form)}</b>${esc(after)}` : '',
-    [s.ankiFieldCombos]: info.combos.join('、')
+    [s.ankiFieldCombos]: info.combos.join('、'),
+    [s.ankiFieldSource]: /^https?:/.test(url || '') ? `<a href="${esc(url)}">${esc(title || url)}</a>` : ''
   };
   delete values[''];
   const fields = {};
@@ -701,7 +819,7 @@ browser.runtime.onMessage.addListener((msg, sender) => {
         return { ok: true, key, status: statusOf(key) };
       }
       case 'lookup': {
-        return { key: msg.key, status: statusOf(msg.key), ...(await lookup(msg.key)) };
+        return { key: msg.key, status: statusOf(msg.key), ...(await lookup(msg.key, msg.ctx)) };
       }
       case 'pageStats': {
         if (!sender.tab) return;
@@ -710,6 +828,19 @@ browser.runtime.onMessage.addListener((msg, sender) => {
         frames.set(sender.frameId, msg.stats);
         updateBadge(sender.tab.id);
         return;
+      }
+      case 'saveWord': return saveWord(msg);
+      case 'savedList': return saved;
+      case 'removeSaved': {
+        saved = saved.filter(x => x.t !== msg.t);
+        await browser.storage.local.set({ saved });
+        return saved;
+      }
+      case 'loadGram': {
+        // the grammar patterns are only loaded into frames that actually show Chinese
+        if (!sender.tab) return false;
+        for (const file of ['/lib/patterns.js', '/lib/engine.js', '/lib/gram.js']) await browser.tabs.executeScript(sender.tab.id, { file, frameId: sender.frameId });
+        return true;
       }
       case 'pageSummary': return pageSummary(msg.tabId);
       case 'markPageKnown': {
@@ -757,10 +888,14 @@ browser.runtime.onMessage.addListener((msg, sender) => {
           for (const w of data.custom.block || []) setCustom(w, 'block');
           applyCustom();
         }
+        if (Array.isArray(data.saved)) {
+          const have = new Set(saved.map(x => x.w + x.sentence));
+          saved = saved.concat(data.saved.filter(x => x && x.w && !have.has(x.w + x.sentence)));
+        }
         if (data.history) history = { ...data.history, ...history };
         recordHistory();
         meta.dirty = true;
-        await browser.storage.local.set({ words: overrides, custom, history, meta });
+        await browser.storage.local.set({ words: overrides, custom, history, meta, saved });
         broadcast({ type: 'rescan' });
         return Object.keys(clean).length;
       }
@@ -810,10 +945,13 @@ browser.runtime.onMessage.addListener((msg, sender) => {
 });
 
 browser.commands.onCommand.addListener(async (cmd) => {
-  if (cmd !== 'toggle-highlights') return;
   await ready;
   const cur = (await browser.storage.local.get('settings')).settings || {};
-  await browser.storage.local.set({ settings: { ...cur, enabled: !settings.enabled } });
+  if (cmd === 'toggle-highlights') await browser.storage.local.set({ settings: { ...cur, enabled: !settings.enabled } });
+  if (cmd === 'toggle-grammar') {
+    const g = { ...DEFAULT_SETTINGS.gram, ...(cur.gram || {}) };
+    await browser.storage.local.set({ settings: { ...cur, gram: { ...g, on: !g.on } } });
+  }
 });
 
 browser.storage.onChanged.addListener((changes, area) => {

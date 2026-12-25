@@ -10,7 +10,8 @@
   const DEFAULTS = {
     hskSet: 'both', splitKnown: true, learningColor: '#ffd400', learningOpacity: 0.5, unknownColor: '#ff6b6b', unknownOpacity: 0.5,
     keyKnown: '1', keyLearning: '2', keyUnknown: '3', keyCycle: '`', keyAnki: 'a', keyDefine: 'w', keySplit: 's', keyMerge: 'm', keyLang: 'q', defLang: 'en', touchPanel: true,
-    tooltip: 'shift', hoverUnderline: true, showBadge: true, enabled: true, disabledSites: [], backup: 'weekly',
+    keyMore: 'd', keyEnglish: 'e', keySave: 'r', keyCopy: 'c', keyNext: 'n', keyGram: 'g', popMode: 'hover', toneColors: true, ankiFieldSource: '',
+    hoverUnderline: true, showBadge: true, enabled: true, disabledSites: [], backup: 'weekly',
     ankiUrl: 'http://127.0.0.1:8765', ankiDeck: '', ankiModel: '', ankiFieldWord: '', ankiFieldPinyin: '', ankiFieldZhuyin: '',
     ankiFieldMeaning: '', ankiFieldSentence: '', ankiFieldCombos: '', ankiTags: 'ziku', ankiSetLearning: true
   };
@@ -33,7 +34,7 @@
     $('uo').textContent = Math.round(s.unknownOpacity * 100) + '%';
   }
 
-  for (const id of ['hskSet', 'tooltip', 'defLang', 'backup', 'learningColor', 'unknownColor', 'keyKnown', 'keyLearning', 'keyUnknown', 'keyCycle', 'keyAnki', 'keyDefine', 'keySplit', 'keyMerge', 'keyLang', 'ankiUrl', 'ankiTags']) {
+  for (const id of ['hskSet', 'popMode', 'keyMore', 'keyEnglish', 'keySave', 'keyCopy', 'keyNext', 'keyGram', 'defLang', 'backup', 'learningColor', 'unknownColor', 'keyKnown', 'keyLearning', 'keyUnknown', 'keyCycle', 'keyAnki', 'keyDefine', 'keySplit', 'keyMerge', 'keyLang', 'ankiUrl', 'ankiTags']) {
     $(id).value = s[id];
     $(id).addEventListener('input', () => {
       const v = $(id).value;
@@ -45,7 +46,7 @@
     $(id).value = s[id];
     $(id).addEventListener('input', () => { save({ [id]: Number($(id).value) }); demo(); });
   }
-  for (const id of ['splitKnown', 'hoverUnderline', 'showBadge', 'ankiSetLearning', 'touchPanel']) {
+  for (const id of ['splitKnown', 'hoverUnderline', 'showBadge', 'ankiSetLearning', 'touchPanel', 'toneColors']) {
     $(id).checked = s[id];
     $(id).onchange = () => save({ [id]: $(id).checked });
   }
@@ -61,8 +62,8 @@
   const saveGram = () => { const g = gram(); g.on = $('gOn').checked; g.lv = { 5: $('g5').checked, 6: $('g6').checked, 7: $('g7').checked }; save({ gram: g }); showGram(); };
   for (const id of ['gOn', 'g5', 'g6', 'g7']) $(id).onchange = saveGram;
   $('gReset').onclick = () => { const g = gram(); g.hidden = []; save({ gram: g }); showGram(); };
-  $('gramHover').checked = s.gramHover !== false;
-  $('gramHover').onchange = () => save({ gramHover: $('gramHover').checked });
+  // the lines can also be switched from a page (Shift+G) or the toolbar while this tab is open
+  browser.storage.onChanged.addListener((c, area) => { if (area === 'local' && c.settings && c.settings.newValue) { s.gram = c.settings.newValue.gram; showGram(); } });
   showGram();
   $('hskSet').addEventListener('change', () => setTimeout(() => { loadList(); loadStats(); }, 600));
   demo();
@@ -99,7 +100,7 @@
   loadStats();
 
   // ---------- anki ----------
-  const FIELD_IDS = ['ankiFieldWord', 'ankiFieldPinyin', 'ankiFieldZhuyin', 'ankiFieldMeaning', 'ankiFieldSentence', 'ankiFieldCombos'];
+  const FIELD_IDS = ['ankiFieldWord', 'ankiFieldPinyin', 'ankiFieldZhuyin', 'ankiFieldMeaning', 'ankiFieldSentence', 'ankiFieldCombos', 'ankiFieldSource'];
   function fillSelect(sel, values, current, blank) {
     sel.replaceChildren();
     if (blank) sel.add(new Option(blank, ''));
@@ -190,6 +191,32 @@
     $('customBlock').replaceChildren(...c.block.map(mk));
   }
   renderCustom(await msg({ type: 'getCustom' }));
+
+  // ---------- saved words ----------
+  let savedRows = [];
+  function renderSaved(list) {
+    savedRows = list;
+    $('savedCount').textContent = list.length ? `${list.length} 个` : '还没有';
+    $('savedExport').disabled = !list.length;
+    $('saved').replaceChildren(...list.slice(0, 200).map(x => {
+      const d = document.createElement('div'), w = document.createElement('b'), p = document.createElement('p'), rm = document.createElement('button');
+      d.className = 'sv';
+      w.textContent = `${x.w}  ${x.pinyin}`;
+      p.append(x.before, Object.assign(document.createElement('mark'), { textContent: x.w }), x.after);
+      rm.className = 'sec'; rm.textContent = '删除';
+      rm.onclick = async () => renderSaved(await msg({ type: 'removeSaved', t: x.t }));
+      d.append(w, p);
+      if (/^https?:/.test(x.url)) { const a = document.createElement('a'); a.href = x.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = x.title || x.url; d.append(a, ' '); }
+      d.append(rm);
+      return d;
+    }));
+  }
+  $('savedExport').onclick = () => {
+    const h = (t) => String(t || '').replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])).replace(/[\t\n\r]+/g, ' ');
+    const rows = savedRows.map(x => [h(x.w), h(x.pinyin), h(x.zhuyin), h(x.def), `${h(x.before)}<b>${h(x.w)}</b>${h(x.after)}`, h(x.colls.join('、')), h(x.note), h(x.url)].join('\t'));
+    download(`ziku-saved-${day()}.txt`, '#separator:tab\n#html:true\n#columns:词\t拼音\t注音\t释义\t例句\t搭配\t说明\t链接\n' + rows.join('\n'), 'text/plain');
+  };
+  renderSaved(await msg({ type: 'savedList' }));
 
   // ---------- backup ----------
   function download(name, text, type) {

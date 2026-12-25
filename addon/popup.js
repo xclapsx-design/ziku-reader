@@ -9,8 +9,8 @@
   $('learning').textContent = stats.learning.toLocaleString();
   const { settings = {} } = await browser.storage.local.get('settings');
   const s = { enabled: true, disabledSites: [], keyKnown: '1', keyLearning: '2', keyUnknown: '3', keyCycle: '`',
-    keyAnki: 'a', keySplit: 's', keyDefine: 'w', ...settings };
-  for (const [id, k] of [['k1', 'keyKnown'], ['k2', 'keyLearning'], ['k3', 'keyUnknown'], ['kc', 'keyCycle'], ['ka', 'keyAnki'], ['ks', 'keySplit'], ['kw', 'keyDefine']]) {
+    keyAnki: 'a', keySplit: 's', keyDefine: 'w', keyMore: 'd', keySave: 'r', keyGram: 'g', ...settings };
+  for (const [id, k] of [['k1', 'keyKnown'], ['k2', 'keyLearning'], ['k3', 'keyUnknown'], ['kc', 'keyCycle'], ['ka', 'keyAnki'], ['ks', 'keySplit'], ['kw', 'keyDefine'], ['kd', 'keyMore'], ['kr', 'keySave'], ['kg', 'keyGram']]) {
     $(id).textContent = String(s[k]).toUpperCase();
   }
   const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
@@ -55,6 +55,12 @@
     await browser.storage.local.set({ settings: { ...cur, ...patch } });
   }
   $('enabled').onchange = () => save({ enabled: $('enabled').checked });
+  const G0 = { on: true, lv: { 5: false, 6: true, 7: true }, hidden: [] };
+  $('gram').checked = { ...G0, ...(s.gram || {}) }.on;
+  $('gram').onchange = async () => {
+    const cur = (await browser.storage.local.get('settings')).settings || {};
+    save({ gram: { ...G0, ...(cur.gram || {}), on: $('gram').checked } });
+  };
   $('site').onchange = async () => {
     const cur = (await browser.storage.local.get('settings')).settings || {};
     const list = new Set(cur.disabledSites || []);

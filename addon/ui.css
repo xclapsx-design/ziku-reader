@@ -35,3 +35,7 @@ textarea { width:100%; min-height:110px; box-sizing:border-box; }
 .fields { display:grid; grid-template-columns: 170px 1fr; gap:8px 14px; align-items:center; margin-top:10px; }
 .words span.rm { cursor:pointer; }
 .words span.rm:hover { text-decoration: line-through; color:#d64545; }
+
+.sv { padding: 10px 0; border-bottom: 1px solid rgba(128,128,128,.25); }
+.sv p { margin: 4px 0; }
+.sv mark { background: #ffe08a; color: #111; }

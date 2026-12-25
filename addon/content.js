@@ -7,15 +7,23 @@
   const KNOWN = 0, LEARNING = 1, UNKNOWN = 2;
   const HAN = /[㐀-鿿豈-﫿〇]|[\ud840-\ud8bf][\udc00-\udfff]/;
   const SKIP_SELECTOR = 'script,style,noscript,textarea,input,select,option,template,[contenteditable=""],[contenteditable="true"],#zk-tooltip,#zk-toast,#zk-panel';
-  const MAX_BATCH_NODES = 400, MAX_BATCH_CHARS = 40000;
+  const BLOCK = 'p,li,div,td,th,h1,h2,h3,h4,h5,h6,article,section,blockquote,dd,dt,figcaption,pre,body,main,aside,header,footer,nav,form,ul,ol,table,tr,span[role="paragraph"]';
+  const MAX_BATCH_NODES = 120, MAX_BATCH_CHARS = 8000;   // small batches: each one fits in a frame
+  const SLICE = 6;                                       // ms of page time taken at once
 
   let settings = null;
-  let active = false;
+  let active = false, ready = false;
 
   const statusOf = new Map();          // key -> status
   const nodeOccs = new WeakMap();      // Text -> occ[]
   const keyOccs = new Map();           // key -> Set<occ>
   const pending = new Set();           // Text nodes waiting for segmentation
+  const dirty = new Set();             // changed parts of the page that still have to be looked at
+  // Only text near the screen keeps live markers. Firefox updates every live marker on every page
+  // change, so thousands of off-screen ones are what made big pages freeze.
+  const blockNodes = new Map();        // block element -> Set<Text> with Chinese words
+  const near = new Set();              // blocks on or near the screen
+  let io = null;
   let flushing = false;
   let gen = 0;                         // bumps on every stop() so stale batches are redone
 
@@ -41,7 +49,7 @@
 
   function paint(o, st) {
     if (o.range) { hl[LEARNING].delete(o.range); hl[UNKNOWN].delete(o.range); }
-    if (st === LEARNING || st === UNKNOWN) {
+    if ((st === LEARNING || st === UNKNOWN) && near.has(o.block)) {
       try {
         if (!o.range) o.range = makeRange(o);
         hl[st].add(o.range);
@@ -49,9 +57,85 @@
     }
   }
 
-  function removeNodeOccs(node) {
+  // drop the live markers of a block (it stays segmented, so hovering and coming back are instant)
+  function unpaint(o) {
+    if (!o.range) return;
+    hl[LEARNING].delete(o.range); hl[UNKNOWN].delete(o.range);
+    o.range = null;
+  }
+  function enterBlock(block) {
+    near.add(block);
+    const nodes = blockNodes.get(block);
+    if (nodes) for (const n of nodes) for (const o of nodeOccs.get(n) || []) paint(o, statusOf.get(o.key));
+    queueGram(block);
+  }
+  function leaveBlock(block) {
+    near.delete(block);
+    const nodes = blockNodes.get(block);
+    if (nodes) for (const n of nodes) for (const o of nodeOccs.get(n) || []) unpaint(o);
+    gramQueue.delete(block);
+    if (gramReady) ZkGram.drop(block);
+  }
+  function forgetBlock(block) {
+    leaveBlock(block);
+    blockNodes.delete(block);
+    if (io) io.unobserve(block);
+  }
+
+  // ---------------- grammar lines (only for blocks near the screen, one block per slice) ----------------
+  const gramQueue = new Set();
+  let gramReady = false, gramLoading = null, gramBusy = false;
+  const gramOn = () => !!(settings && settings.gram ? settings.gram.on !== false : true);
+  function loadGram() {
+    if (!gramLoading) gramLoading = send({ type: 'loadGram' }).then(ok => {
+      if (!ok || typeof ZkGram === 'undefined') throw new Error('grammar not loaded');
+      gramReady = true;
+      ZkGram.setState(settings.gram);
+    }).catch(() => { gramLoading = null; });
+    return gramLoading;
+  }
+  function queueGram(block) {
+    if (!gramOn()) return;
+    gramQueue.add(block);
+    runGram();
+  }
+  async function runGram() {
+    if (gramBusy) return;
+    gramBusy = true;
+    try {
+      if (!gramReady) await loadGram();
+      while (gramReady && active && gramQueue.size) {
+        await idle();
+        const t = performance.now();
+        for (const b of gramQueue) {
+          gramQueue.delete(b);
+          if (near.has(b) && b.isConnected) ZkGram.mark(b);
+          if (performance.now() - t > SLICE) break;
+        }
+      }
+    } finally { gramBusy = false; }
+  }
+  function restartGram() {
+    gramQueue.clear();
+    if (gramReady) ZkGram.setState(settings.gram);
+    if (gramOn()) for (const b of near) queueGram(b);
+  }
+
+  // Wait for a quiet moment. Background tabs wait until they are looked at.
+  function idle() {
+    return new Promise(res => {
+      const go = () => requestIdleCallback(() => res(), { timeout: 500 });
+      if (!document.hidden) return go();
+      const on = () => { if (!document.hidden) { document.removeEventListener('visibilitychange', on); go(); } };
+      document.addEventListener('visibilitychange', on);
+    });
+  }
+
+  function removeNodeOccs(node, keepBlock) {
     const occs = nodeOccs.get(node);
     if (!occs) return;
+    const block = occs[0] && occs[0].block, group = block && blockNodes.get(block);
+    if (group) { group.delete(node); if (!group.size && !keepBlock) forgetBlock(block); }
     for (const o of occs) {
       if (o.range) { hl[LEARNING].delete(o.range); hl[UNKNOWN].delete(o.range); }
       const set = keyOccs.get(o.key);
@@ -70,39 +154,43 @@
   }
 
   // ---------------- page comprehension stats ----------------
-  let statsTimer = null;
+  let statsTimer = null, lastStats = '';
   function scheduleStats() {
-    clearTimeout(statsTimer);
-    statsTimer = setTimeout(sendStats, 800);
+    if (!statsTimer) statsTimer = setTimeout(() => { statsTimer = null; if (!document.hidden) sendStats(); }, 1500);
   }
   function sendStats() {
     if (!active) return;
     let known = 0, total = 0;
     const unknownWords = [], learningWords = [];
     for (const [key, set] of keyOccs) {
-      let n = 0;
-      for (const o of set) if (o.node.isConnected) n++;
-      if (!n) continue;
+      const n = set.size;
       total += n;
       const st = statusOf.get(key);
       if (st === KNOWN) known += n;
       else if (st === LEARNING) learningWords.push(key);
       else unknownWords.push(key);
     }
+    const sig = `${location.href}|${known}/${total}/${unknownWords.length}/${learningWords.length}`;
+    if (sig === lastStats) return;
+    lastStats = sig;
     send({ type: 'pageStats', stats: { known, total, unknownWords, learningWords } }).catch(() => {});
   }
 
-  function prune() {
-    for (const [key, set] of keyOccs) {
-      for (const o of set) {
-        if (!o.node.isConnected) {
-          if (o.range) { hl[LEARNING].delete(o.range); hl[UNKNOWN].delete(o.range); }
-          set.delete(o);
-          nodeOccs.delete(o.node);
-        }
+  // forget text that has left the page, a little at a time
+  let pruning = false;
+  async function prune() {
+    if (pruning || document.hidden) return;
+    pruning = true;
+    try {
+      let t = performance.now();
+      for (const [block, nodes] of blockNodes) {
+        if (!active) return;
+        for (const n of [...nodes]) if (!n.isConnected || blockOf(n) !== block) removeNodeOccs(n);
+        if (!nodes.size || !block.isConnected) forgetBlock(block);
+        if (performance.now() - t > SLICE) { await idle(); t = performance.now(); }
       }
-      if (!set.size) keyOccs.delete(key);
-    }
+      scheduleStats();
+    } finally { pruning = false; }
   }
 
   // ---------------- scanning ----------------
@@ -112,30 +200,55 @@
     return !p.closest(SKIP_SELECTOR);
   }
 
-  function scan(root) {
-    if (!root) return;
-    if (root.nodeType === Node.TEXT_NODE) {
-      if (acceptable(root)) enqueue(root);
-      return;
-    }
-    if (root.nodeType !== Node.ELEMENT_NODE && root.nodeType !== Node.DOCUMENT_NODE) return;
-    if (root.nodeType === Node.ELEMENT_NODE && root.closest(SKIP_SELECTOR)) return;
-    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-    let n;
-    while ((n = walker.nextNode())) if (acceptable(n)) pending.add(n);
-    flush();
-  }
+  const blockOf = (n) => { const p = n.parentElement; return p && (p.closest(BLOCK) || p); };
+  const isUi = (n) => (tooltip && tooltip.contains(n)) || (toastEl && toastEl.contains(n)) || (panel && panel.contains(n));
 
-  function enqueue(node) {
-    pending.add(node);
-    flush();
+  // Page changes are only noted here; the work happens later in small slices.
+  function onMutations(muts) {
+    for (const m of muts) {
+      if (m.type === 'characterData') dirty.add(m.target);
+      else for (const n of m.addedNodes) if (n.nodeType === 1 || n.nodeType === 3) dirty.add(n);
+    }
+    if (dirty.size) wake();
+  }
+  let wakeTimer = null;
+  function wake() { if (!wakeTimer) wakeTimer = setTimeout(() => { wakeTimer = null; flush(); }, 120); }
+
+  // walk the changed parts and collect Chinese text; stops whenever the slice is used up
+  let walker = null;
+  function collect(until) {
+    let n = 0;
+    for (;;) {
+      if (!walker) {
+        const next = dirty.values().next();
+        if (next.done) return;
+        const root = next.value;
+        dirty.delete(root);
+        if (!root.isConnected || isUi(root)) continue;
+        if (root.nodeType === 3) {
+          if (nodeOccs.has(root)) removeNodeOccs(root, true);
+          if (acceptable(root)) pending.add(root);
+        } else walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      } else {
+        const t = walker.nextNode();
+        if (!t) walker = null;
+        else if (HAN.test(t.data) && acceptable(t) && !(nodeOccs.has(t) && nodeOccs.get(t).text === t.data && nodeOccs.get(t)[0].block === blockOf(t))) pending.add(t);
+      }
+      if ((++n & 31) === 0 && performance.now() > until) return;
+      if (pending.size >= MAX_BATCH_NODES) return;
+    }
   }
 
   async function flush() {
     if (flushing || !active) return;
     flushing = true;
     try {
-      while (pending.size && active) {
+      while (active && (dirty.size || walker || pending.size)) {
+        await idle();
+        if (!active) break;
+        const g = gen;
+        collect(performance.now() + SLICE);
+        if (!pending.size) continue;
         const nodes = [], texts = [];
         let chars = 0;
         for (const n of pending) {
@@ -144,49 +257,39 @@
           nodes.push(n); texts.push(n.data); chars += n.data.length;
           if (nodes.length >= MAX_BATCH_NODES || chars >= MAX_BATCH_CHARS) break;
         }
-        if (!nodes.length) break;
+        if (!nodes.length) continue;
         let result;
-        const g = gen;
         try { result = await send({ type: 'segment', texts }); } catch (e) { break; }
         if (!active) break;
         if (g !== gen) { for (const n of nodes) pending.add(n); continue; }
+        const touched = new Set();
         for (let i = 0; i < nodes.length; i++) {
           const node = nodes[i];
           if (node.data !== texts[i]) { pending.add(node); continue; }
-          removeNodeOccs(node);
+          removeNodeOccs(node, true);
+          const block = blockOf(node);
+          if (!block || !result[i].length) continue;
           const occs = [];
+          occs.text = node.data;
           for (const [start, end, key, st] of result[i]) {
-            const o = { node, start, end, key, range: null };
+            const o = { node, block, start, end, key, range: null };
             occs.push(o);
             let set = keyOccs.get(key);
             if (!set) keyOccs.set(key, set = new Set());
             set.add(o);
-            const cur = statusOf.has(key) ? statusOf.get(key) : st;
-            statusOf.set(key, cur);
-            paint(o, cur);
+            if (!statusOf.has(key)) statusOf.set(key, st);
           }
-          if (occs.length) nodeOccs.set(node, occs);
+          nodeOccs.set(node, occs);
+          let group = blockNodes.get(block);
+          if (!group) { blockNodes.set(block, group = new Set()); io.observe(block); }
+          group.add(node);
+          if (near.has(block)) { for (const o of occs) paint(o, statusOf.get(o.key)); touched.add(block); }
         }
+        for (const b of touched) queueGram(b);
         scheduleStats();
-        await new Promise(r => setTimeout(r, 0));
       }
     } finally {
       flushing = false;
-    }
-  }
-
-  function onMutations(muts) {
-    for (const m of muts) {
-      if (m.type === 'characterData') {
-        const node = m.target;
-        if ((tooltip && tooltip.contains(node)) || (toastEl && toastEl.contains(node))) continue;
-        removeNodeOccs(node);
-        if (acceptable(node)) enqueue(node);
-      } else {
-        if (tooltip && (m.target === tooltip || tooltip.contains(m.target))) continue;
-        if (toastEl && (m.target === toastEl || toastEl.contains(m.target))) continue;
-        for (const n of m.addedNodes) if (n !== tooltip && n !== toastEl) scan(n);
-      }
     }
   }
 
@@ -229,6 +332,7 @@
   function setHover(o) {
     if (o === hovered) return;
     hovered = o;
+    more = false; english = false; card = null;
     if (hoverRange) { hoverHl.delete(hoverRange); hoverRange = null; }
     if (o) {
       try { hoverRange = makeRange(o); hoverHl.add(hoverRange); } catch (e) { hovered = null; }
@@ -239,24 +343,45 @@
   function updateHover() {
     rafPending = false;
     if (!active || mouseX < 0) return;
-    setHover(occAtPoint(mouseX, mouseY));
+    let o = occAtPoint(mouseX, mouseY);
+    // the popup may lie over the next word the mouse moves to: look underneath it
+    if (!o && tooltip && tooltip.classList.contains('zk-show')) {
+      const r = tooltip.getBoundingClientRect();
+      if (mouseX >= r.left && mouseX <= r.right && mouseY >= r.top && mouseY <= r.bottom) {
+        tooltip.classList.remove('zk-show');
+        o = occAtPoint(mouseX, mouseY);
+      }
+    }
+    setHover(o);
   }
 
+  // while scrolling, wait until the page stands still
+  let scrollTimer = null;
+  function onScroll(e) {
+    if (mouseX < 0) return;
+    if (hovered && e.target.contains && !e.target.contains(hovered.node)) return; // something else scrolled
+    if (tooltip) tooltip.classList.remove('zk-show');
+    clearTimeout(scrollTimer);
+    scrollTimer = setTimeout(() => {
+      if (!active || mouseX < 0) return;
+      const o = occAtPoint(mouseX, mouseY);
+      if (o === hovered) updateTooltip(); else setHover(o);
+    }, 120);
+  }
   function requestHover() {
     if (!rafPending) { rafPending = true; requestAnimationFrame(updateHover); }
   }
 
-  function onMouseMove(e) { mouseX = e.clientX; mouseY = e.clientY; requestHover(); }
+  function onMouseMove(e) { if (e.clientX === mouseX && e.clientY === mouseY) return; mouseX = e.clientX; mouseY = e.clientY; requestHover(); }
   function onMouseOut(e) { if (!e.relatedTarget) { mouseX = -1; setHover(null); } }
 
   // ---------------- tooltip ----------------
   const STATUS_LABEL = ['认识', '学习中', '不认识'];
 
+  let more = false, english = false, card = null; // state of the open popup: D, E and the grammar card (G)
   function tooltipWanted() {
-    if (!hovered || !settings) return false;
-    if (settings.tooltip === 'hover') return true;
-    if (settings.tooltip === 'shift') return shiftDown;
-    return false;
+    if (!hovered || !settings || settings.popMode === 'off') return false;
+    return settings.popMode === 'shift' ? shiftDown : true;
   }
 
   function el(tag, cls, text) {
@@ -266,7 +391,6 @@
     return e;
   }
 
-  const gramAt = (o) => (o && typeof ZkGram !== 'undefined') ? ZkGram.at(o.node, o.start) : [];
   const LVN = { 5: 'HSK 5', 6: 'HSK 6', 7: 'HSK 7–9' };
   // grammar explanation box (句型雷达)
   function gramBox(hits, full) {
@@ -288,39 +412,159 @@
     });
     toast('这个语法以后不再标出');
   }
+  function ensureTooltip() {
+    if (tooltip && tooltip.isConnected) return;
+    if (!tooltip) { tooltip = document.createElement('div'); tooltip.id = 'zk-tooltip'; }
+    document.documentElement.appendChild(tooltip);
+  }
+  function showTooltip() { tooltip.classList.add('zk-show'); positionTooltip(); }
+  const colored = (syl, cls) => {
+    const box = el('span', cls);
+    syl.forEach(([t, n], i) => box.appendChild(el('span', 'zk-s' + (n && settings.toneColors !== false ? ' zk-t' + n : ''), (i ? ' ' : '') + t)));
+    return box;
+  };
+  const K = (name, d) => String(settings[name] || d).toUpperCase();
+
+  // text around the word, for picking the meaning and spotting longer phrases
+  function contextOf(o) {
+    const c = sentenceFor(o, o.node.data.slice(o.start, o.end));
+    return { before: c.before.slice(-24), after: c.after.slice(0, 24) };
+  }
+  function getHoverInfo(o) {
+    if (!o.info) {
+      const form = o.node.data.slice(o.start, o.end), trad = /[們這說來會對時國過為學發還進門問開關見長點樣經裡於與後從麼]/.test(o.node.data);
+      o.info = send({ type: 'lookup', key: o.key, ctx: { form, trad, ...contextOf(o) } });
+      o.info.catch(() => { o.info = null; });
+    }
+    return o.info;
+  }
+
   async function updateTooltip() {
-    const g = gramAt(hovered), gramOnly = !tooltipWanted() && g.length && settings && settings.gramHover !== false;
-    if (!tooltipWanted() && !gramOnly) { if (tooltip) tooltip.classList.remove('zk-show'); return; }
-    const o = hovered;
-    if (gramOnly) {
-      if (!tooltip) { tooltip = document.createElement('div'); tooltip.id = 'zk-tooltip'; document.documentElement.appendChild(tooltip); }
-      tooltip.replaceChildren(gramBox(g, true));
-      tooltip.appendChild(el('div', 'zk-st', '按住 Shift 看这个词的释义'));
-      tooltip.classList.add('zk-show');
-      positionTooltip();
+    if (card && card.o === hovered) {
+      ensureTooltip();
+      tooltip.replaceChildren(gramBox(card.hits, true));
+      showTooltip();
       return;
     }
-    if (!tooltip) {
-      tooltip = document.createElement('div');
-      tooltip.id = 'zk-tooltip';
-      document.documentElement.appendChild(tooltip);
+    if (!tooltipWanted()) { if (tooltip) tooltip.classList.remove('zk-show'); return; }
+    const o = hovered;
+    let info;
+    try { info = await getHoverInfo(o); } catch (e) { return; }
+    if (hovered !== o || !tooltipWanted() || card) return;
+    ensureTooltip();
+    renderTooltip(o, info);
+    showTooltip();
+  }
+
+  // First screen: word, reading, the meaning that fits, collocations. Everything else waits for D.
+  function renderTooltip(o, info) {
+    const form = o.node.data.slice(o.start, o.end), lang = defLang(), en = lang !== 'zh' || english;
+    const f = document.createDocumentFragment();
+    if (info.chunk) {
+      const c = info.chunk, b = el('div', 'zk-ck'), h = el('div', 'zk-hd');
+      h.append(el('span', 'zk-word', c.w), colored(c.syl, 'zk-py'));
+      b.appendChild(h);
+      if (en) b.appendChild(el('div', 'zk-def', c.en));
+      if (more && c.tip) b.appendChild(el('div', 'zk-def zk-2', c.tip));
+      if (more && c.ex) b.appendChild(el('div', 'zk-note', c.ex));
+      f.appendChild(b);
     }
-    const form = o.node.data.slice(o.start, o.end);
-    let info, zh = null;
-    try { [info, zh] = await Promise.all([getInfo(o.key), wantsZh() ? getZh(o.key) : null]); } catch (e) { return; }
-    if (hovered !== o || !tooltipWanted()) return;
-    tooltip.replaceChildren();
-    fillWordInfo(tooltip, o, form, info, zh);
-    const gh = gramAt(o);
-    if (gh.length) tooltip.appendChild(gramBox(gh, true));
+    const head = el('div', 'zk-hd'), first = info.entries[0];
+    head.appendChild(el('span', 'zk-word', form));
+    const other = info.via || (first ? (form === o.key ? first.trads.filter(t => t !== form).join('/') : o.key) : (form === o.key ? '' : o.key));
+    if (other) head.appendChild(el('span', 'zk-alt', (info.via ? '＝' : '') + other));
+    if (first) { head.appendChild(colored(first.syl, 'zk-py')); head.appendChild(el('span', 'zk-zy', first.zhuyin)); }
     const st = statusOf.get(o.key);
-    const k = settings;
-    tooltip.appendChild(el('div', 'zk-st',
-      `${STATUS_LABEL[st] ?? ''}  ·  ${k.keyKnown} 认识  ${k.keyLearning} 学习中  ${k.keyUnknown} 不认识  ${k.keyCycle} 切换  ` +
-      `${(k.keyMerge || 'm').toUpperCase()} 和后一个词合并  ${k.keySplit.toUpperCase()} 拆开  ${(k.keyLang || 'q').toUpperCase()} 中/英释义  ` +
-      `${k.keyAnki.toUpperCase()} 加到Anki  选中后按${k.keyDefine.toUpperCase()} 合成一个词`));
-    tooltip.classList.add('zk-show');
-    positionTooltip();
+    head.appendChild(el('span', 'zk-tag zk-tag' + st, STATUS_LABEL[st] || ''));
+    f.appendChild(head);
+
+    const zhLine = info.note || info.expl;
+    if (en) {
+      if (first) {
+        const list = first.senses.slice(0, more ? 12 : 2);
+        // long usage remarks in front of a meaning only show in 更多
+        const brief = (s) => (more ? s : s.replace(/^\([^)]{40,}\) /, ''));
+        list.forEach((s, i) => f.appendChild(el('div', 'zk-def' + (i ? ' zk-2' : '') + (more ? '' : ' zk-clip'), brief(s))));
+        for (const e of info.entries.slice(1, more ? 4 : 2)) {
+          if (!more && /^[A-Z]/.test(e.pinyin) && !/^[A-Z]/.test(first.pinyin)) continue; // surnames can wait
+          const d = el('div', 'zk-def zk-2');
+          if (e.pinyin !== first.pinyin) d.append(colored(e.syl, 'zk-py'), document.createTextNode('  '));
+          d.appendChild(document.createTextNode(e.senses.slice(0, more ? 8 : 1).join('; ')));
+          f.appendChild(d);
+        }
+      } else if (info.parts && info.parts.length) {
+        for (const p of info.parts) {
+          const r = el('div', 'zk-def');
+          r.append(document.createTextNode(p.w + ' '), colored(p.syl, 'zk-py'), document.createTextNode('  ' + p.def));
+          f.appendChild(r);
+          if (p.colls.length) { const b = el('div', 'zk-colls'); b.appendChild(el('span', 'zk-lb', '搭配')); for (const t of p.colls) b.appendChild(el('span', 'zk-c', t)); f.appendChild(b); }
+        }
+      } else {
+        const fb = el('div', 'zk-def zk-2', '词典里没有这个词，每个字的意思：');
+        f.appendChild(fb);
+        charFallback(o.key).then(l => { if (hovered !== o) return; for (const [c, inf] of l.reverse()) fb.after(el('div', 'zk-def', `${c} ${inf.entries[0].pinyin}  ${inf.entries[0].defs}`)); positionTooltip(); });
+      }
+    } else if (zhLine) f.appendChild(el('div', 'zk-def', zhLine));
+    if (lang !== 'en' && (more || (!en && !zhLine) || lang === 'both')) {
+      const z = el('div', 'zk-def zk-2', '…');
+      f.appendChild(z);
+      getZh(o.key).catch(() => null).then(r => {
+        if (hovered !== o) return;
+        const defs = r && r.ok ? r.entries.flatMap(h => h.defs) : [];
+        z.textContent = defs.length ? defs.slice(0, more ? 5 : 1).map((d, i) => (more ? `${i + 1}. ` : '') + d.def).join('\n') : `萌典里没有这个词。按 ${K('keyEnglish', 'e')} 看英文`;
+        z.style.setProperty('white-space', 'pre-line', 'important');
+        positionTooltip();
+      });
+    }
+    // collocations; the ones used in this very sentence come first and are underlined
+    const colls = info.colls.length ? info.colls : info.compounds.map(t => ({ t }));
+    if (colls.length) {
+      const box = el('div', 'zk-colls');
+      box.appendChild(el('span', 'zk-lb', info.colls.length ? '搭配' : '词组'));
+      for (const c of colls.slice(0, more ? 8 : 4)) box.appendChild(el('span', 'zk-c' + (c.here ? ' zk-here' : ''), c.t));
+      f.appendChild(box);
+    }
+    if (more) {
+      const m = el('div', 'zk-more');
+      if (info.note && en) m.appendChild(el('div', 'zk-note', info.note));
+      if (info.expl && info.expl !== zhLine || (info.expl && en && !info.note)) m.appendChild(el('div', 'zk-note', info.expl));
+      if (info.own) m.appendChild(el('div', 'zk-note', [info.own.reg, info.own.en, info.own.tip, info.own.ex].filter(Boolean).join(' · ')));
+      if (first && first.mw.length) m.appendChild(el('div', 'zk-def zk-2', '量词：' + first.mw.join('、')));
+      if (first && first.tw.length) { const t = el('div', 'zk-def zk-2', '台湾读音：'); for (const [syl, zy] of first.tw) t.append(colored(syl, 'zk-py'), document.createTextNode(' ' + zy)); m.appendChild(t); }
+      if (info.variants.length) m.appendChild(el('div', 'zk-def zk-2', '异体字：' + info.variants.join('、')));
+      if (info.colls.length && info.compounds.length) m.appendChild(el('div', 'zk-def zk-2', '词组：' + info.compounds.join('　')));
+      m.appendChild(el('div', 'zk-st', `${K('keyKnown', '1')} 认识  ${K('keyLearning', '2')} 学习中  ${K('keyUnknown', '3')} 不认识  ${K('keySave', 'r')} 存词和句子  ${K('keyAnki', 'a')} 加到 Anki  ${K('keyCopy', 'c')} 复制  ${K('keyNext', 'n')} 下一个词  ${K('keyGram', 'g')} 语法  ${K('keyLang', 'q')} 中/英  ${K('keyMerge', 'm')} 合并  ${K('keySplit', 's')} 拆开`));
+      f.appendChild(m);
+    } else f.appendChild(el('div', 'zk-st', `${K('keyMore', 'd')} 更多${en ? '' : `  ${K('keyEnglish', 'e')} 英文`}`));
+    tooltip.replaceChildren(f);
+  }
+
+  async function showGrammar(o) {
+    if (card) { card = null; updateTooltip(); return; }
+    if (!gramReady) await loadGram();
+    if (hovered !== o) return;
+    const hits = gramReady ? ZkGram.find(o.node, o.start) : [];
+    if (!hits.length) { toast('这句话里没有收录的语法结构'); return; }
+    card = { o, hits };
+    updateTooltip();
+  }
+  function toggleGramLines() {
+    browser.storage.local.get('settings').then(r => {
+      const cur = r.settings || {}, g = { ...(settings.gram || {}) };
+      g.on = !gramOn();
+      toast(g.on ? '语法下划线：开' : '语法下划线：关');
+      return browser.storage.local.set({ settings: { ...cur, gram: g } });
+    });
+  }
+  // copy without needing any clipboard permission: works from the key press itself
+  function copyWord(o) {
+    const form = o.node.data.slice(o.start, o.end);
+    getHoverInfo(o).then(info => { const e = info.entries[0]; copyText([form, e ? e.pinyin : '', e ? e.senses.slice(0, 3).join('; ') : ''].join('\t')); toast(`已复制「${form}」`); });
+  }
+  function copyText(text) {
+    const on = (e) => { e.preventDefault(); e.stopImmediatePropagation(); e.clipboardData.setData('text/plain', text); };
+    document.addEventListener('copy', on, true);
+    try { document.execCommand('copy'); } finally { document.removeEventListener('copy', on, true); }
   }
 
   // ---------------- definitions (English: CC-CEDICT, Chinese: 萌典) ----------------
@@ -353,6 +597,7 @@
       box.appendChild(el('div', 'zk-py', [...new Set(zh.entries.map(e => e.pinyin))].join(' / ')));
       box.appendChild(el('div', 'zk-zy', [...new Set(zh.entries.map(e => e.zhuyin))].join(' / ')));
     }
+    if (info.note) box.appendChild(el('div', 'zk-def', info.note));
     if (info.expl) box.appendChild(el('div', 'zk-def', '解释：' + info.expl));
     if (en) {
       if (info.entries.length) for (const e of info.entries.slice(0, 3)) box.appendChild(el('div', 'zk-def', e.defs));
@@ -376,7 +621,8 @@
       } else z.appendChild(el('div', 'zk-zhh', zh ? '萌典里没有这个词（或者现在没联网）' : '萌典加载中…'));
       box.appendChild(z);
     }
-    if (info.combos && info.combos.length) box.appendChild(el('div', 'zk-combo', '常见词组：' + info.combos.join('  ')));
+    const cl = info.colls.length ? info.colls.map(c => c.t) : info.compounds;
+    if (cl.length) box.appendChild(el('div', 'zk-combo', (info.colls.length ? '搭配：' : '词组：') + cl.join('　')));
   }
   function cycleLang() {
     const order = ['en', 'zh', 'both'], next = order[(order.indexOf(defLang()) + 1) % 3];
@@ -492,7 +738,7 @@
     panel.classList.add('zk-show');
     placePanel();
     let info;
-    try { info = await getInfo(o.key); } catch (e) { return; }
+    try { info = await getHoverInfo(o); } catch (e) { return; }
     if (panelOcc !== o) return;
     renderPanel(o, form, info, false, null);
   }
@@ -516,10 +762,9 @@
     head.appendChild(el('span', 'zk-word', form === o.key ? form : `${form}（${o.key}）`));
     if (info.entries.length) head.appendChild(el('span', 'zk-py', [...new Set(info.entries.map(e => e.pinyin))].join(' / ')));
     panel.appendChild(head);
-    if (!more) panel.appendChild(el('div', 'zk-def1', info.entries.length ? info.entries[0].defs.split('; ').slice(0, 2).join('; ') : '（英文词典里没有这个词，点“更多”）'));
-    if (info.expl) panel.appendChild(el('div', 'zk-def', '解释：' + info.expl));
-    const gh = gramAt(o);
-    if (gh.length && !more) panel.appendChild(gramBox(gh, false));
+    if (!more) panel.appendChild(el('div', 'zk-def1', info.entries.length ? info.entries[0].senses.slice(0, 2).join('; ') : '（英文词典里没有这个词，点“更多”）'));
+    if (!more && (info.colls.length || info.compounds.length)) panel.appendChild(el('div', 'zk-combo', (info.colls.length ? info.colls.map(c => c.t) : info.compounds).slice(0, 4).join('　')));
+    const gh = more && gramReady ? ZkGram.find(o.node, o.start) : [];
     const st = statusOf.get(o.key) ?? UNKNOWN;
     const setSt = (n) => {
       applyStatus(o.key, n);
@@ -531,6 +776,8 @@
       btn('zk-l' + (st === LEARNING ? ' zk-on' : ''), '学习中', () => setSt(LEARNING)),
       btn('zk-u' + (st === UNKNOWN ? ' zk-on' : ''), '不认识', () => setSt(UNKNOWN)));
     if (!more) row.append(btn('zk-m', '更多', async () => {
+      if (!gramReady) await loadGram();
+      if (panelOcc !== o) return;
       renderPanel(o, form, info, true, null);
       const z = await getZh(o.key).catch(() => null);
       if (panelOcc === o) renderPanel(o, form, info, true, z || { ok: false, entries: [] });
@@ -685,6 +932,20 @@
       return;
     }
     if (!hovered) return;
+    const own = (fn) => { e.preventDefault(); e.stopImmediatePropagation(); fn(); };
+    const o0 = hovered;
+    if (keyMatches(e, k.keyGram || 'g')) return own(() => (e.shiftKey ? toggleGramLines() : showGrammar(o0)));
+    if (tooltipWanted()) {
+      if (keyMatches(e, k.keyMore || 'd')) return own(() => { more = !more; card = null; updateTooltip(); });
+      if (keyMatches(e, k.keyEnglish || 'e') && defLang() === 'zh') return own(() => { english = !english; updateTooltip(); });
+      if (keyMatches(e, k.keyCopy || 'c')) return own(() => copyWord(o0));
+      if (keyMatches(e, k.keyNext || 'n')) return own(() => { const n = nextOcc(o0); if (n) setHover(n); });
+    }
+    if (keyMatches(e, k.keySave || 'r')) return own(() => {
+      const form = o0.node.data.slice(o0.start, o0.end), c = sentenceFor(o0, form);
+      send({ type: 'saveWord', key: o0.key, form, before: c.before, after: c.after, url: location.href, title: document.title })
+        .then(r => toast(r.dup ? `「${form}」和这句话已经存过了` : `已存「${form}」和这句话`)).catch(() => toast('没存成功'));
+    });
     if (keyMatches(e, k.keyLang || 'q')) {
       e.preventDefault(); e.stopImmediatePropagation();
       cycleLang(); updateTooltip();
@@ -701,7 +962,7 @@
       const form = o.node.data.slice(o.start, o.end);
       const ctx = sentenceFor(o, form);
       toast('正在加到 Anki…');
-      send({ type: 'ankiAdd', key: o.key, form, ...ctx }).then(r => {
+      send({ type: 'ankiAdd', key: o.key, form, ...ctx, url: location.href, title: document.title }).then(r => {
         if (r.ok) { if (r.status !== undefined) applyStatus(o.key, r.status); toast(`「${form}」已加到 Anki`); }
         else toast(r.error);
       }).catch(() => toast('加到 Anki 失败'));
@@ -733,9 +994,11 @@
 
   function onBlur() { shiftDown = false; updateTooltip(); }
 
+  function onVisible() { if (!document.hidden) scheduleStats(); }
+
   // ---------------- lifecycle ----------------
   function computeActive() {
-    return !!settings && settings.enabled && !(settings.disabledSites || []).includes(location.hostname);
+    return ready && !!settings && settings.enabled && !(settings.disabledSites || []).includes(location.hostname);
   }
 
   function start() {
@@ -744,16 +1007,18 @@
     CSS.highlights.set('zk-learning', hl[LEARNING]);
     CSS.highlights.set('zk-unknown', hl[UNKNOWN]);
     CSS.highlights.set('zk-hover', hoverHl);
+    io = new IntersectionObserver((list) => { for (const x of list) if (x.isIntersecting) { if (!near.has(x.target)) enterBlock(x.target); } else if (near.has(x.target)) leaveBlock(x.target); }, { rootMargin: '400px 0px' });
     observer = new MutationObserver(onMutations);
     observer.observe(document.documentElement, { childList: true, subtree: true, characterData: true });
     pruneTimer = setInterval(prune, 20000);
     window.addEventListener('mousemove', onMouseMove, { passive: true, capture: true });
     window.addEventListener('mouseout', onMouseOut, true);
-    window.addEventListener('scroll', requestHover, { passive: true, capture: true });
+    window.addEventListener('scroll', onScroll, { passive: true, capture: true });
     window.addEventListener('scroll', placePanel, { passive: true, capture: true });
     window.addEventListener('keydown', onKeyDown, true);
     window.addEventListener('keyup', onKeyUp, true);
     window.addEventListener('blur', onBlur);
+    document.addEventListener('visibilitychange', onVisible);
     window.addEventListener('touchstart', onTouchStart, { passive: true, capture: true });
     window.addEventListener('touchmove', onTouchMove, { passive: true, capture: true });
     window.addEventListener('touchend', onTouchEnd, { passive: false, capture: true });
@@ -761,8 +1026,9 @@
     window.addEventListener('contextmenu', onContextMenu, true);
     document.addEventListener('selectstart', onSelectStart, true);
     window.addEventListener('mousedown', onMouseDownTouch, true);
-    scan(document.body || document.documentElement);
-    if (typeof ZkGram !== 'undefined') ZkGram.setState(settings.gram);
+    dirty.add(document.body || document.documentElement);
+    if (gramReady) ZkGram.setState(settings.gram);
+    flush();
   }
 
   function stop() {
@@ -773,11 +1039,12 @@
     clearInterval(pruneTimer);
     window.removeEventListener('mousemove', onMouseMove, true);
     window.removeEventListener('mouseout', onMouseOut, true);
-    window.removeEventListener('scroll', requestHover, true);
+    window.removeEventListener('scroll', onScroll, true);
     window.removeEventListener('scroll', placePanel, true);
     window.removeEventListener('keydown', onKeyDown, true);
     window.removeEventListener('keyup', onKeyUp, true);
     window.removeEventListener('blur', onBlur);
+    document.removeEventListener('visibilitychange', onVisible);
     window.removeEventListener('touchstart', onTouchStart, true);
     window.removeEventListener('touchmove', onTouchMove, true);
     window.removeEventListener('touchend', onTouchEnd, true);
@@ -786,13 +1053,15 @@
     document.removeEventListener('selectstart', onSelectStart, true);
     window.removeEventListener('mousedown', onMouseDownTouch, true);
     closePanel();
-    if (typeof ZkGram !== 'undefined') ZkGram.stop();
+    if (io) { io.disconnect(); io = null; }
+    gramQueue.clear(); dirty.clear(); walker = null; near.clear(); blockNodes.clear(); lastStats = '';
+    if (gramReady) ZkGram.stop();
     setHover(null);
     hl[LEARNING].clear(); hl[UNKNOWN].clear(); hoverHl.clear();
     for (const set of keyOccs.values()) for (const o of set) { o.range = null; nodeOccs.delete(o.node); }
     keyOccs.clear(); statusOf.clear(); pending.clear();
     if (tooltip) { tooltip.remove(); tooltip = null; }
-    clearTimeout(statsTimer);
+    clearTimeout(statsTimer); statsTimer = null;
     send({ type: 'pageStats', stats: { known: 0, total: 0, unknownWords: [], learningWords: [] } }).catch(() => {});
   }
 
@@ -821,7 +1090,11 @@
     const want = computeActive();
     if (want && !active) start();
     else if (!want && active) stop();
-    else { updateTooltip(); if (active && typeof ZkGram !== 'undefined') ZkGram.setState(settings.gram); }
+    else {
+      updateTooltip();
+      const was = changes.settings.oldValue && changes.settings.oldValue.gram;
+      if (active && JSON.stringify(was) !== JSON.stringify(settings.gram)) restartGram();
+    }
     const oldEnabled = changes.settings.oldValue ? changes.settings.oldValue.enabled !== false : true;
     if (window === window.top && document.hasFocus() && oldEnabled !== settings.enabled) {
       toast(settings.enabled ? '字库：高亮已打开' : '字库：高亮已关闭');
@@ -830,6 +1103,14 @@
 
   send({ type: 'init' }).then((res) => {
     settings = res.settings;
+    // ad and tracking frames are too small to read: don't start in them unless they grow
+    const tiny = () => window !== window.top && (window.innerWidth < 200 || window.innerHeight < 80);
+    if (tiny()) {
+      const grow = () => { if (tiny()) return; window.removeEventListener('resize', grow); ready = true; if (computeActive()) start(); };
+      window.addEventListener('resize', grow);
+      return;
+    }
+    ready = true;
     if (computeActive()) start();
   }).catch(() => {});
 })();

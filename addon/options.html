@@ -42,16 +42,18 @@
     <label class="row"><input type="checkbox" id="hoverUnderline"> 鼠标放在词上时显示下划线</label>
     <label>理解率</label>
     <label class="row"><input type="checkbox" id="showBadge"> 在工具栏图标上显示本页认识百分比</label>
-    <label for="tooltip">释义弹窗</label>
-    <select id="tooltip">
-      <option value="shift">按住 Shift 时显示</option>
+    <label for="popMode">释义弹窗</label>
+    <select id="popMode">
       <option value="hover">鼠标悬停就显示</option>
+      <option value="shift">按住 Shift 时显示</option>
       <option value="off">关闭</option>
     </select>
+    <label>声调颜色</label>
+    <label class="row"><input type="checkbox" id="toneColors"> 拼音按声调上色（一声红、二声橙、三声绿、四声蓝）</label>
     <label for="defLang">释义语言</label>
     <select id="defLang">
       <option value="en">英文（CC-CEDICT）</option>
-      <option value="zh">中文（萌典 · 国语辞典，要联网）</option>
+      <option value="zh">中文（Claude 解释 + 萌典，按 E 看英文）</option>
       <option value="both">中英都显示</option>
     </select>
     <label>手机</label>
@@ -62,11 +64,11 @@
   <h2>语法（句型雷达）</h2>
   <div class="grid">
     <label>标出语法</label>
-    <label class="row"><input type="checkbox" id="gOn"> 在网页上给语法结构画下划线（虚线 = HSK 5/6，实线 = HSK 7–9）</label>
+    <label class="row"><input type="checkbox" id="gOn"> 在网页上给语法结构画紫色下划线（虚线 = HSK 5/6，实线 = HSK 7–9），也可以按 Shift+G 或 Alt+Shift+G 开关</label>
     <label>级别</label>
     <div class="row"><label class="row"><input type="checkbox" id="g5"> HSK 5</label> <label class="row"><input type="checkbox" id="g6"> HSK 6</label> <label class="row"><input type="checkbox" id="g7"> HSK 7–9</label></div>
-    <label>鼠标悬停</label>
-    <label class="row"><input type="checkbox" id="gramHover"> 鼠标放在语法下划线上就显示解释（不用按 Shift）</label>
+    <label for="keyGram">看语法解释</label>
+    <div class="row"><input type="text" id="keyGram" maxlength="1"> 鼠标放在句子上按这个键才显示，不会自己弹出来。下划线关着也能用</div>
     <label>不再标的语法</label>
     <div class="row"><span id="gHidden"></span> <button class="sec" id="gReset">全部恢复</button></div>
   </div>
@@ -77,6 +79,11 @@
     <label for="keyLearning">设为学习中</label><input type="text" id="keyLearning" maxlength="1">
     <label for="keyUnknown">设为不认识</label><input type="text" id="keyUnknown" maxlength="1">
     <label for="keyCycle">循环切换</label><input type="text" id="keyCycle" maxlength="1">
+    <label for="keyMore">弹窗：更多</label><input type="text" id="keyMore" maxlength="1">
+    <label for="keyEnglish">弹窗：显示英文</label><input type="text" id="keyEnglish" maxlength="1">
+    <label for="keySave">存词和句子</label><input type="text" id="keySave" maxlength="1">
+    <label for="keyCopy">复制词条</label><input type="text" id="keyCopy" maxlength="1">
+    <label for="keyNext">看下一个词</label><input type="text" id="keyNext" maxlength="1">
     <label for="keyAnki">加到 Anki</label><input type="text" id="keyAnki" maxlength="1">
     <label for="keySplit">把词拆开</label><input type="text" id="keySplit" maxlength="1">
     <label for="keyMerge">和后一个词合并</label><input type="text" id="keyMerge" maxlength="1">
@@ -101,6 +108,7 @@
     <label for="ankiFieldMeaning">英文释义 → 字段</label><select id="ankiFieldMeaning" class="fsel"></select>
     <label for="ankiFieldSentence">网页原句 → 字段</label><select id="ankiFieldSentence" class="fsel"></select>
     <label for="ankiFieldCombos">常见词组 → 字段</label><select id="ankiFieldCombos" class="fsel"></select>
+    <label for="ankiFieldSource">网页链接 → 字段</label><select id="ankiFieldSource" class="fsel"></select>
     <label for="ankiTags">标签</label><input type="text" id="ankiTags" style="width:200px">
     <label>状态</label><label class="row"><input type="checkbox" id="ankiSetLearning"> 加到 Anki 的生词自动设为“学习中”</label>
   </div>
@@ -137,6 +145,11 @@
     <span id="listCount" class="hint"></span>
   </div>
   <div class="words" id="list"></div>
+
+  <h2>存下来的词和句子</h2>
+  <p class="hint">网页上把鼠标放在词上按 R，就会存下这个词、那句话、搭配和网页链接，并设为“学习中”。可以导出成 Anki 能直接导入的文件。</p>
+  <div class="btns"><button id="savedExport">导出给 Anki（TSV）</button><span id="savedCount" class="hint"></span></div>
+  <div id="saved"></div>
 
   <h2>分词修正</h2>
   <p class="hint">网页上选中几个字按 W 合成一个词，鼠标放在词上按 S 拆开。点下面的词可以撤销。</p>

@@ -42,6 +42,7 @@
     '自动备份': 'Automatic backup', '每周': 'Weekly', '每天': 'Daily', '立即备份': 'Back up now', '导出 JSON': 'Export JSON', '导出完整词表 CSV': 'Export all words (CSV)', '导入备份（合并）': 'Import backup (merge)', '清空我的所有改动': 'Erase all my changes',
     '词典数据：CC-CEDICT（CC BY-SA 4.0）、jieba 词频（MIT）、complete-hsk-vocabulary（MIT）。': 'Dictionary data: CC-CEDICT (CC BY-SA 4.0), jieba word frequencies (MIT), complete-hsk-vocabulary (MIT).',
     // toolbar menu
+    '双击一个词，在“认识”和“不认识”之间切换。学习中的词保持不变。': 'Double-click a word to switch between Known and Unknown. Words marked Learning stay unchanged.',
     '全局开启': 'On everywhere', '在': 'On for', '开启': '', '本网站': 'this site', '语法下划线': 'Grammar lines', '（': '(', '看解释）': 'explains)', '鼠标放在词上：': 'With the mouse on a word: ', '更多': 'more', '认识': 'known', '循环': 'cycle', '加到Anki': 'Anki', '拆开。选中几个字按': 'split. Select characters and press', '合成一个词。': 'to join them.', '把本页所有生词标成认识。': 'marks every unknown word on the page known.', 'YouTube 视频 · i+1 句子': 'YouTube videos · i+1 sentences', '设置 / 词库管理': 'Settings / word list'
   };
   const orig = new WeakMap();

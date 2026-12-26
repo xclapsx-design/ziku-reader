@@ -654,12 +654,32 @@
     panel.appendChild(row);
     placePanel();
   }
-  // double tap a word: mark it 认识 right away
+  // Double-click on desktop or double-tap on a touchscreen.
   let lastTap = null;
   function flash(o) {
     try { const r = makeRange(o); hoverHl.add(r); setTimeout(() => hoverHl.delete(r), 600); } catch (e) { /* ignore */ }
   }
   let lastTouchTap = 0;
+  function toggleKnown(o) {
+    closePanel();
+    const next = statusOf.get(o.key) === KNOWN ? UNKNOWN : KNOWN;
+    applyStatus(o.key, next);
+    send({ type: 'setStatus', key: o.key, status: next }).catch(() => {});
+    toast(next === KNOWN ? L('认识', 'Known') : L('不认识', 'Unknown'));
+    flash(o);
+    clearSel();
+  }
+  function onDoubleClick(e) {
+    if (!active || !e.isTrusted || e.button !== 0 || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+    // Firefox can send a compatibility mouse event after the touch handler already ran.
+    if (e.mozInputSource === 5 || Date.now() - lastTouchTap < 600) return;
+    if (isEditable(e.target) || e.target.closest?.('a[href],button,label,[role="button"],[role="link"],#zk-panel,#zk-tooltip,#zk-toast')) return;
+    const o = occAtPoint(e.clientX, e.clientY);
+    if (!o || statusOf.get(o.key) === LEARNING) return;
+    e.preventDefault();
+    e.stopPropagation();
+    toggleKnown(o);
+  }
   function onTap(e, x, y) {
     const o = occAtPoint(x, y), now = Date.now();
     if (o) lastTouchTap = now;
@@ -667,14 +687,8 @@
     if (lastTap && now - lastTap.t < 330 && lastTap.o.key === o.key && Math.hypot(x - lastTap.x, y - lastTap.y) < 30) {
       lastTap = null;
       if (e.cancelable) e.preventDefault(); // no double-tap zoom
-      closePanel();
-      // double tap: 认识 ⇄ 不认识 (学习中 also becomes 认识)
-      const next = (statusOf.get(o.key) ?? UNKNOWN) === KNOWN ? UNKNOWN : KNOWN;
-      applyStatus(o.key, next);
-      send({ type: 'setStatus', key: o.key, status: next }).catch(() => {});
-      toast(next === KNOWN ? L('认识', 'Known') : L('不认识', 'Unknown'));
-      flash(o);
-      clearSel(); setTimeout(clearSel, 60); setTimeout(clearSel, 250);
+      toggleKnown(o); // On touch, Learning also becomes Known.
+      setTimeout(clearSel, 60); setTimeout(clearSel, 250);
       return;
     }
     lastTap = { o, t: now, x, y };
@@ -724,7 +738,7 @@
   function onSelectStart(e) { if (holdFired || Date.now() - lastTouchTap < 600) e.preventDefault(); }
   function onMouseDownTouch(e) {
     if (!active || !settings.touchPanel || e.detail < 2) return;
-    if (e.mozInputSource !== 5 && Date.now() - lastTouchTap > 600) return; // real mouse: keep double-click selection
+    if (e.mozInputSource !== 5 && Date.now() - lastTouchTap > 600) return;
     if (occAtPoint(e.clientX, e.clientY)) { e.preventDefault(); clearSel(); }
   }
 
@@ -871,6 +885,7 @@
     window.addEventListener('contextmenu', onContextMenu, true);
     document.addEventListener('selectstart', onSelectStart, true);
     window.addEventListener('mousedown', onMouseDownTouch, true);
+    window.addEventListener('dblclick', onDoubleClick, true);
     dirty.add(document.body || document.documentElement);
     if (gramReady) ZkGram.setState(settings.gram);
     flush();
@@ -897,6 +912,7 @@
     window.removeEventListener('contextmenu', onContextMenu, true);
     document.removeEventListener('selectstart', onSelectStart, true);
     window.removeEventListener('mousedown', onMouseDownTouch, true);
+    window.removeEventListener('dblclick', onDoubleClick, true);
     closePanel();
     if (io) { io.disconnect(); io = null; }
     gramQueue.clear(); dirty.clear(); walker = null; near.clear(); blockNodes.clear(); lastStats = '';

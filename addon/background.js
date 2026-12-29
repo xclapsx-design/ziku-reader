@@ -86,15 +86,24 @@ async function fetchText(path) {
 }
 
 async function init() {
-  const [segTsv, hskJson, stored, usageJson, chunksJson, extraJson] = await Promise.all([
+  const [segTsv, hskJson, stored, usageJson, chunksJson, extraJson, pairs] = await Promise.all([
     fetchText('data/seg.tsv'),
     fetchText('data/hsk.json'),
     browser.storage.local.get(['settings', 'words', 'custom', 'history', 'meta', 'syncDoc', 'syncAuth', 'syncState', 'saved']),
     fetchText('usage.json'),
     fetchText('chunks.json'),
-    fetchText('extra.json')
+    fetchText('extra.json'),
+    fetchText('collocations.tsv').catch(() => '')
   ]);
   usage = JSON.parse(usageJson);
+  // Use one local list throughout the popup, component entries, saved words and Anki.
+  // Keep usage notes and idiomatic variants, with literal matches first.
+  for (const line of pairs.split(/\r?\n/)) {
+    const [key, ...list] = line.split('\t');
+    if (!key || !list.length) continue;
+    const [original, note] = usage[key] || [[], ''];
+    usage[key] = [[...new Set([...list,...original])], note];
+  }
   chunks = JSON.parse(chunksJson);
   extra = JSON.parse(extraJson);
   saved = stored.saved || [];

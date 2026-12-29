@@ -1,4 +1,20 @@
-# 字库 Zìkù 1.18
+# 字库 Zìkù 1.19
+
+## 常用搭配
+
+悬停时，“搭配”会优先显示原文中出现的组合。默认显示四条，按 D 展开。可在设置里调整数量或关闭搭配。短语和固定句式沿用声调配色，繁体页面会显示繁体。数据随扩展安装，无需联网。词频因地区、语境而异。
+
+## Common collocations
+
+The first 5,000 rows of collocations.tsv are a frozen frequency-based study list. All entries in that set and in both bundled HSK lists have at least three distinct phrases. Each line has the simplified lookup key followed by tab-separated examples in display order. The text under the pointer takes priority. The list includes common compounds and sentence frames for single characters and grammar words. Press D to expand a lookup. The default preview shows up to four items. The collocation setting and tone palette still apply.
+
+The core list combines written pair frequencies, conversational frequency, jieba word frequency and HSK membership. Ties and topic balance depend on the sample. Frequency, association strength, multiple surrounding contexts and independent usage checks influenced selection. Editorial examples supply common everyday combinations where news text or sparse counts were misleading. Rows are suggestions, not universal frequency rankings. Extra entries outside the study lists can have fewer than three suggestions.
+
+Data credits for the offline phrase list
+
+- Derived and edited from [APDPlat word](https://github.com/ysc/word) by 杨尚川, using word-pair and three-word counts from bigram.txt and trigram.txt under src/main/resources. Distributed with the Apache License 2.0 in Apache-2.0.txt. Changes include filtering, ranking, new examples and merging with the original Zìkù usage notes.
+- [jieba](https://github.com/fxsjy/jieba) by Sun Junyi (MIT) for parts of speech and frequency. [Ansj](https://github.com/NLPchina/ansj_seg) and [Rime Ice](https://github.com/iDvel/rime-ice) as independent occurrence checks.
+- Sentence frequency checks from [Tatoeba contributors](https://tatoeba.org/) via [Chinese Example Sentences](https://github.com/krmanik/Chinese-Example-Sentences) (CC BY 2.0 FR). Only aggregate counts were used. Source sentences are not included.
 
 ## 1.18 使用说明
 

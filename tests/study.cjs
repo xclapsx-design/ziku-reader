@@ -16,7 +16,7 @@ const fixture='<!doctype html><meta charset=utf-8><style>body{font:26px/1.55 san
  await page.route('**/*',route=>{
    const p=new URL(route.request().url()).pathname.slice(1);
    if(p==='favicon.ico')return route.fulfill({status:204});
-   if(p && !/^(data\/(seg.tsv|cedict.tsv|expl.json|hsk.json)|usage.json|chunks.json|extra.json)$/.test(p))return route.abort();
+   if(p && !/^(data\/(seg.tsv|cedict.tsv|expl.json|hsk.json)|collocations\.tsv|usage.json|chunks.json|extra.json)$/.test(p))return route.abort();
    return route.fulfill(p?{path:path.join(root,p)}:{body:fixture,contentType:'text/html; charset=utf-8'});
  });
  await page.goto('http://ziku.test/');
@@ -26,7 +26,7 @@ const fixture='<!doctype html><meta charset=utf-8><style>body{font:26px/1.55 san
    window.state=store;window.post=(m,s={url:location.href+'study.html'})=>handlers[0](m,s);
    window.trace=[];
    window.browser={runtime:{getURL:p=>new URL(p,location.href).href,onMessage:{addListener:f=>handlers.push(f)},
-     getManifest:()=>({version:'1.18.0'}),
+     getManifest:()=>({version:'1.19.0'}),
      sendMessage:async m=>{trace.push(m);return post(m,{tab,frameId:0,url:location.href})}},
     tabs:{get:async()=>tab,query:async()=>[tab],insertCSS:async(id,{code})=>{const el=document.createElement('style');el.textContent=code;document.head.append(el)},
       removeCSS:noop,sendMessage:async(id,msg)=>handlers[1](msg),onUpdated:event,onRemoved:event},
@@ -48,7 +48,31 @@ const fixture='<!doctype html><meta charset=utf-8><style>body{font:26px/1.55 san
    await page.waitForFunction(w=>document.querySelector('#zk-tooltip.zk-show')?.textContent.includes(w),word,{timeout:3500});
  };
  const tip=()=>page.locator('#zk-tooltip').innerText();
+ const rows19=file('collocations.tsv').trim().split(/\r?\n/).map(l=>l.split('\t'));
+ const hsk19=JSON.parse(file('data/hsk.json'));
+ const covered=new Set();
+ const keys=new Set();
+ for(const [key,...ps] of rows19){
+   assert.ok(!keys.has(key),key);keys.add(key);
+   assert.equal(new Set(ps).size,ps.length,key);
+   assert.ok(ps.every(t=>t.includes(key)&&t!==key&&!/[~<>]/.test(t)),key);
+   if(ps.length>=3)covered.add(key);
+ }
+ for(const [key] of rows19.slice(0,5000))assert.ok(covered.has(key),key);
+ for(const k of [...hsk19.old,...hsk19.new])assert.ok(covered.has(k),k);
+ const watch=['打','折磨','特殊','词典','抽象','便条','银行','妥协'];
+ for(const key of watch){
+   const item=await post({type:'lookup',key,ctx:{form:key,before:'',after:''}});
+   assert.ok(item.colls.length>=3,key);
+   assert.ok(item.colls.slice(0,3).every(x=>x.tones.length===x.t.length),key);
+ }
+ const trad=await post({type:'lookup',key:'银行',ctx:{form:'銀行',before:'我去',after:'開戶'}});
+ assert.ok(trad.colls.some(x=>x.t==='銀行卡'));
+ const contextual=await post({type:'lookup',key:'打',ctx:{form:'打',before:'我去',after:'篮球。'}});
+ assert.equal(contextual.colls[0].t,'打篮球');assert.ok(contextual.colls[0].here);
+ console.log('Collocation checks',keys.size,covered.size);
  await hover('te','特殊');
+ assert.ok((await tip()).includes('特殊要求'));
  if(process.env.ZK_SHOTS)await page.locator('#zk-tooltip').screenshot({path:'work/tone.png'});
  assert.deepEqual(await page.locator('#zk-tooltip .zk-word .zk-h').evaluateAll(nodes=>nodes.slice(0,2).map(n=>getComputedStyle(n).color)),['rgb(47, 107, 216)','rgb(224, 58, 62)']);
  await page.keyboard.press('v');await page.waitForFunction(()=>document.querySelector('#zk-tooltip').textContent.includes('特定'));assert.match(await tip(),/独特/);
@@ -125,7 +149,7 @@ const fixture='<!doctype html><meta charset=utf-8><style>body{font:26px/1.55 san
      return r.fulfill({path:path.join(root,name)});
    });
    await p.addInitScript(()=>{
-     window.browser={runtime:{sendMessage:m=>requestStudy(m),getManifest:()=>({version:'1.18.0'})},
+     window.browser={runtime:{sendMessage:m=>requestStudy(m),getManifest:()=>({version:'1.19.0'})},
        storage:{local:{get:async()=>({settings:{uiLang:'en'}})}},tabs:{query:async()=>[{url:'http://ziku.test',id:7}]}};
    });
    await p.goto('http://journal.test/'+name+'.html');return p;

@@ -24,7 +24,7 @@
   $('site').checked = !s.disabledSites.includes(host);
   $('site').disabled = !host;
   const page = await browser.runtime.sendMessage({ type: 'pageSummary', tabId: tab.id });
-  if(s.uiLang==='en')$('ver').textContent='v'+browser.runtime.getManifest().version+' · Context, audio & reading';
+  if(s.uiLang==='en')$('ver').textContent='v'+browser.runtime.getManifest().version+' · Common collocations';
   $('shortcuts').textContent=L('快捷键','Keyboard shortcuts');
   $('extraKeys').textContent=[[s.keyPlay||'p',L('发音','Listen')],[s.keyCompare||'v',L('辨析','Compare')],[s.keyBreak||'b',L('拆字','Characters')],[s.keyVerb||'x',L('保存离合词','Save split verb')]].map(([k,t])=>k.toUpperCase()+' '+t).join(' · ');
   const openReading=()=>{browser.tabs.create({url:browser.runtime.getURL('study.html')});window.close()};

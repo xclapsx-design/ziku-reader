@@ -15,7 +15,7 @@
   let active = false, ready = false;
 
   const statusOf = new Map();          // key -> status
-  const nodeOccs = new WeakMap();      // Text -> occ[]
+  let nodeOccs = new WeakMap();        // Text -> occ[]
   const keyOccs = new Map();           // key -> Set<occ>
   const pending = new Set();           // Text nodes waiting for segmentation
   const dirty = new Set();             // changed parts of the page that still have to be looked at
@@ -42,7 +42,7 @@
   function makeRange(o) {
     const r = document.createRange();
     r.setStart(o.node, o.start);
-    r.setEnd(o.node, o.end);
+    r.setEnd(o.endNode, o.end);
     return r;
   }
 
@@ -65,13 +65,13 @@
   function enterBlock(block) {
     near.add(block);
     const nodes = blockNodes.get(block);
-    if (nodes) for (const n of nodes) for (const o of nodeOccs.get(n) || []) paint(o, statusOf.get(o.key));
+    if (nodes) for (const n of nodes) for (const o of nodeOccs.get(n) || []) if (o.node === n) paint(o, statusOf.get(o.key));
     queueGram(block);
   }
   function leaveBlock(block) {
     near.delete(block);
     const nodes = blockNodes.get(block);
-    if (nodes) for (const n of nodes) for (const o of nodeOccs.get(n) || []) unpaint(o);
+    if (nodes) for (const n of nodes) for (const o of nodeOccs.get(n) || []) if (o.node === n) unpaint(o);
     gramQueue.delete(block);
     if (gramReady) ZkGram.drop(block);
   }
@@ -130,18 +130,25 @@
     });
   }
 
-  function removeNodeOccs(node, keepBlock) {
-    const occs = nodeOccs.get(node);
-    if (!occs) return;
-    const block = occs[0] && occs[0].block, group = block && blockNodes.get(block);
-    if (group) { group.delete(node); if (!group.size && !keepBlock) forgetBlock(block); }
-    for (const o of occs) {
-      if (o.range) { hl[LEARNING].delete(o.range); hl[UNKNOWN].delete(o.range); }
-      const set = keyOccs.get(o.key);
-      if (set) { set.delete(o); if (!set.size) keyOccs.delete(o.key); }
-      if (hovered === o) setHover(null);
+  // All fragments of a word share one occurrence. Invalidate its entire text run
+  // so inserting a separator or removing one letter cannot leave a stale half.
+  function removeNodeOccs(node) {
+    const old = nodeOccs.get(node);
+    if (!old) return;
+    for (const n of old.nodes) {
+      const occs = nodeOccs.get(n);
+      const group = blockNodes.get(occs.block);
+      if (group) { group.delete(n); if (!group.size) forgetBlock(occs.block); }
+      for (const o of occs) {
+        if (o.node !== n) continue;
+        unpaint(o);
+        const set = keyOccs.get(o.key);
+        if (set) { set.delete(o); if (!set.size) keyOccs.delete(o.key); }
+        if (hovered === o) setHover(null);
+      }
+      nodeOccs.delete(n);
+      if (n.isConnected && acceptable(n)) pending.add(n);
     }
-    nodeOccs.delete(node);
   }
 
   function applyStatus(key, st) {
@@ -189,6 +196,7 @@
         if (performance.now() - t > SLICE) { await idle(); t = performance.now(); }
       }
       scheduleStats();
+      if (pending.size) wake();
     } finally { pruning = false; }
   }
 
@@ -202,11 +210,97 @@
   const blockOf = (n) => { const p = n.parentElement; return p && (p.closest(BLOCK) || p); };
   const isUi = (n) => (tooltip && tooltip.contains(n)) || (toastEl && toastEl.contains(n)) || (panel && panel.contains(n));
 
+  const startsHan = new RegExp('^(?:' + HAN.source + ')');
+  const endsHan = new RegExp('(?:' + HAN.source + ')$');
+  const boundary = SKIP_SELECTOR + ',br,hr,img,svg,canvas,video,iframe,button,label,a[href],rt,rp,[hidden],[role="button"],[role="link"],[role="paragraph"]';
+  function transparent(el) {
+    if (!el || el.matches(boundary)) return false;
+    const style = getComputedStyle(el);
+    if (style.visibility !== 'visible' || ['absolute', 'fixed'].includes(style.position)) return false;
+    if (style.display.startsWith('inline') || style.display === 'contents') return true;
+    // Flex turns individual tone-coloured glyphs into block boxes. Only cross
+    // short, horizontal glyph tiles, never ordinary paragraphs or columns.
+    if (!el.matches('span,div,b,strong,i,em,font,mark') || !el.parentElement) return false;
+    const parent = getComputedStyle(el.parentElement);
+    return parent.display.endsWith('flex') && parent.flexDirection === 'row' &&
+      style.display !== 'none' && /^\p{Script=Han}$/u.test(el.textContent);
+  }
+
+  // Follow the text in reading order, without flattening the whole document
+  // or skipping over an intervening control, space, line break or hidden text.
+  function neighbor(node, forward) {
+    const sibling = forward ? 'nextSibling' : 'previousSibling';
+    const child = forward ? 'firstChild' : 'lastChild';
+    let n = node;
+    for (let steps = 0; steps < 48; steps++) {
+      if (!n[sibling]) {
+        n = n.parentElement;
+        if (!transparent(n)) return null;
+        continue;
+      }
+      n = n[sibling];
+      while (n.nodeType === 1) {
+        if (++steps >= 48 || !transparent(n)) return null;
+        if (!n[child]) break;
+        n = n[child];
+      }
+      if (n.nodeType === 3 && n.length) return n;
+    }
+    return null;
+  }
+
+  function textRun(seed, taken) {
+    const nodes = [seed];
+    let length = seed.length;
+    taken.add(seed);
+    for (const forward of [false, true]) {
+      let n = seed;
+      const from = forward ? endsHan : startsHan, to = forward ? startsHan : endsHan;
+      while (nodes.length < MAX_BATCH_NODES && from.test(n.data)) {
+        n = neighbor(n, forward);
+        if (!n || !to.test(n.data) || taken.has(n) || nodeOccs.has(n) ||
+            length + n.length > MAX_BATCH_CHARS || !acceptable(n)) break;
+        if (forward) nodes.push(n); else nodes.unshift(n);
+        length += n.length;
+        taken.add(n);
+        pending.delete(n);
+      }
+    }
+    const parts = nodes.map(n => n.data);
+    return { nodes, parts, text: parts.join('') };
+  }
+
+  // A new or removed separator can split/join the runs on either side of it.
+  function dirtyEdge(parent, n, last) {
+    // textContent replacement inside a span reports no sibling inside that
+    // span. Invalidate the adjacent text outside it as well.
+    for (let i = 0; !n && parent && i < 16; i++) {
+      if (parent.matches(BLOCK + ',' + boundary)) return;
+      n = last ? parent.previousSibling : parent.nextSibling;
+      parent = parent.parentElement;
+    }
+    for (let i = 0; n && i < 32; i++) {
+      if (n.nodeType === 3) { if (nodeOccs.has(n) || HAN.test(n.data)) dirty.add(n); return; }
+      if (n.nodeType === 8 || (n.nodeType === 1 && !n.firstChild && !n.matches(boundary))) {
+        n = last ? n.previousSibling : n.nextSibling;
+        continue;
+      }
+      if (n.nodeType !== 1 || n.matches(boundary + ',p,li,section,article,body,main,table,td,th')) return;
+      n = last ? n.lastChild : n.firstChild;
+    }
+  }
+
   // Page changes are only noted here; the work happens later in small slices.
   function onMutations(muts) {
     for (const m of muts) {
+      if (isUi(m.target)) continue;
       if (m.type === 'characterData') dirty.add(m.target);
-      else for (const n of m.addedNodes) if (n.nodeType === 1 || n.nodeType === 3) dirty.add(n);
+      else {
+        for (const n of m.removedNodes) if (nodeOccs.has(n)) dirty.add(n);
+        for (const n of m.addedNodes) if ((n.nodeType === 1 || n.nodeType === 3) && !isUi(n)) dirty.add(n);
+        dirtyEdge(m.target, m.previousSibling, true);
+        dirtyEdge(m.target, m.nextSibling, false);
+      }
     }
     if (dirty.size) wake();
   }
@@ -223,15 +317,20 @@
         if (next.done) return;
         const root = next.value;
         dirty.delete(root);
-        if (!root.isConnected || isUi(root)) continue;
+        if (!root.isConnected) { removeNodeOccs(root); continue; }
+        if (isUi(root)) continue;
         if (root.nodeType === 3) {
-          if (nodeOccs.has(root)) removeNodeOccs(root, true);
+          removeNodeOccs(root);
+          for (const side of [false, true]) {
+            const other = neighbor(root, side);
+            if (other) removeNodeOccs(other);
+          }
           if (acceptable(root)) pending.add(root);
         } else walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
       } else {
         const t = walker.nextNode();
         if (!t) walker = null;
-        else if (HAN.test(t.data) && acceptable(t) && !(nodeOccs.has(t) && nodeOccs.get(t).text === t.data && nodeOccs.get(t)[0].block === blockOf(t))) pending.add(t);
+        else if (HAN.test(t.data) && acceptable(t) && !(nodeOccs.has(t) && nodeOccs.get(t).text === t.data && nodeOccs.get(t).block === blockOf(t))) pending.add(t);
       }
       if ((++n & 31) === 0 && performance.now() > until) return;
       if (pending.size >= MAX_BATCH_NODES) return;
@@ -248,43 +347,62 @@
         const g = gen;
         collect(performance.now() + SLICE);
         if (!pending.size) continue;
-        const nodes = [], texts = [];
+        const runs = [], taken = new Set();
         let chars = 0;
         for (const n of pending) {
           pending.delete(n);
-          if (!n.isConnected) continue;
-          nodes.push(n); texts.push(n.data); chars += n.data.length;
-          if (nodes.length >= MAX_BATCH_NODES || chars >= MAX_BATCH_CHARS) break;
+          if (!n.isConnected || !acceptable(n) || taken.has(n)) continue;
+          if (nodeOccs.has(n)) { removeNodeOccs(n); pending.delete(n); }
+          const run = textRun(n, taken);
+          runs.push(run); chars += run.text.length;
+          if (taken.size >= MAX_BATCH_NODES || chars >= MAX_BATCH_CHARS) break;
         }
-        if (!nodes.length) continue;
+        if (!runs.length) continue;
         let result;
-        try { result = await send({ type: 'segment', texts }); } catch (e) { break; }
+        try { result = await send({ type: 'segment', texts: runs.map(r => r.text) }); } catch (e) { break; }
         if (!active) break;
-        if (g !== gen) { for (const n of nodes) pending.add(n); continue; }
+        if (g !== gen) continue;
         const touched = new Set();
-        for (let i = 0; i < nodes.length; i++) {
-          const node = nodes[i];
-          if (node.data !== texts[i]) { pending.add(node); continue; }
-          removeNodeOccs(node, true);
-          const block = blockOf(node);
-          if (!block || !result[i].length) continue;
-          const occs = [];
-          occs.text = node.data;
+        for (let i = 0; i < runs.length; i++) {
+          const { nodes, parts, text } = runs[i];
+          if (nodes.some((n, j) => !n.isConnected || n.data !== parts[j] || dirty.has(n))) {
+            for (const n of nodes) if (n.isConnected) pending.add(n);
+            continue;
+          }
+          if (!result[i].length) continue;
+          let base = 0;
+          const offsets = nodes.map(node => {
+            const block = blockOf(node);
+            const occs = Object.assign([], { text: node.data, nodes, block });
+            nodeOccs.set(node, occs);
+            let group = blockNodes.get(block);
+            if (!group) { blockNodes.set(block, group = new Set()); io.observe(block); }
+            group.add(node);
+            if (near.has(block)) touched.add(block);
+            const offset = base;
+            base += node.length;
+            return offset;
+          });
+          // The segmenter uses UTF-16 offsets just like DOM Range. Index one
+          // occurrence under every node it touches, but count and paint it once.
+          let first = 0;
           for (const [start, end, key, st] of result[i]) {
-            const o = { node, block, start, end, key, range: null };
-            occs.push(o);
+            while (first + 1 < nodes.length && offsets[first + 1] <= start) first++;
+            let last = first;
+            while (last + 1 < nodes.length && offsets[last + 1] < end) last++;
+            const node = nodes[first], block = nodeOccs.get(node).block;
+            const o = { node, block, start: start - offsets[first], endNode: nodes[last],
+              end: end - offsets[last], form: text.slice(start, end), key, range: null };
+            for (let j = first; j <= last; j++) nodeOccs.get(nodes[j]).push(o);
             let set = keyOccs.get(key);
             if (!set) keyOccs.set(key, set = new Set());
             set.add(o);
             if (!statusOf.has(key)) statusOf.set(key, st);
+            if (near.has(block)) paint(o, statusOf.get(key));
           }
-          nodeOccs.set(node, occs);
-          let group = blockNodes.get(block);
-          if (!group) { blockNodes.set(block, group = new Set()); io.observe(block); }
-          group.add(node);
-          if (near.has(block)) { for (const o of occs) paint(o, statusOf.get(o.key)); touched.add(block); }
         }
         for (const b of touched) queueGram(b);
+        if (mouseX >= 0 && !hovered) requestHover();
         scheduleStats();
       }
     } finally {
@@ -324,7 +442,7 @@
     if (charRectHit(node, offset, x, y)) idx = offset;
     else if (charRectHit(node, offset - 1, x, y)) idx = offset - 1;
     if (idx < 0) return null;
-    for (const o of occs) if (idx >= o.start && idx < o.end) return o;
+    for (const o of occs) if ((node !== o.node || idx >= o.start) && (node !== o.endNode || idx < o.end)) return o;
     return null;
   }
 
@@ -415,12 +533,12 @@
 
   // text around the word, for picking the meaning and spotting longer phrases
   function contextOf(o) {
-    const c = sentenceFor(o, o.node.data.slice(o.start, o.end));
+    const c = sentenceFor(o, o.form);
     return { before: c.before.slice(-24), after: c.after.slice(0, 24) };
   }
   function getHoverInfo(o) {
     if (!o.info) {
-      const form = o.node.data.slice(o.start, o.end), trad = /[們這說來會對時國過為學發還進門問開關見長點樣經裡於與後從麼]/.test(o.node.data);
+      const form = o.form, trad = /[們這說來會對時國過為學發還進門問開關見長點樣經裡於與後從麼]/.test(o.form + o.node.data);
       o.info = send({ type: 'lookup', key: o.key, ctx: { form, trad, ...contextOf(o) } });
       o.info.catch(() => { o.info = null; });
     }
@@ -444,7 +562,7 @@
     showTooltip();
   }
 
-  const viewOf = (o, extra) => ({ word: o.key, form: o.node.data.slice(o.start, o.end), settings, status: statusOf.get(o.key), getZh: () => getZh(o.key), ...extra });
+  const viewOf = (o, extra) => ({ word: o.key, form: o.form, settings, status: statusOf.get(o.key), getZh: () => getZh(o.key), ...extra });
   function renderTooltip(o, info) {
     tooltip.replaceChildren(ZkRender.build(info, viewOf(o, { more, english, onLate: () => { if (hovered === o) positionTooltip(); } })));
   }
@@ -468,7 +586,7 @@
   }
   // copy without needing any clipboard permission: works from the key press itself
   function copyWord(o) {
-    const form = o.node.data.slice(o.start, o.end);
+    const form = o.form;
     getHoverInfo(o).then(info => { const e = info.entries[0]; copyText([form, e ? e.pinyin : '', e ? e.senses.slice(0, 3).join('; ') : ''].join('\t')); toast(L(`已复制「${form}」`, `Copied 「${form}」`)); });
   }
   function copyText(text) {
@@ -494,26 +612,14 @@
     toast(next.showEn && next.showZh ? L('释义：中英都显示', 'Definitions: English and Chinese') : next.showZh ? L('释义：中文', 'Definitions: Chinese') : L('释义：英文', 'Definitions: English'));
   }
   function nextOcc(o) {
-    const occs = nodeOccs.get(o.node);
-    if (occs) { const n = occs.find(x => x.start === o.end); if (n) return n; }
-    // the next word may start in the following text node (e.g. inside a link or <b>)
-    const walker = document.createTreeWalker(document.body || document.documentElement, NodeFilter.SHOW_TEXT);
-    walker.currentNode = o.node;
-    let t = walker.nextNode(), hops = 0;
-    if (o.end < o.node.data.length) return null; // something non-Chinese follows in the same node
-    while (t && hops < 3) {
-      if (t.data.length) {
-        const occ = (nodeOccs.get(t) || []).find(x => x.start === 0);
-        return occ || null;
-      }
-      t = walker.nextNode(); hops++;
-    }
-    return null;
+    const atEnd = o.end === o.endNode.length;
+    const node = atEnd ? neighbor(o.endNode, true) : o.endNode;
+    return nodeOccs.get(node)?.find(x => x.node === node && x.start === (atEnd ? 0 : o.end)) || null;
   }
   async function mergeWithNext(o) {
     const n = nextOcc(o);
     if (!n) { toast(L('后面没有紧挨着的词', 'No word right after this one')); return; }
-    const a = o.node.data.slice(o.start, o.end), b = n.node.data.slice(n.start, n.end);
+    const a = o.form, b = n.form;
     const r = await send({ type: 'mergeWords', text: a + b, prev: a });
     toast(r.ok ? L(`「${a + b}」现在算一个词了`, `「${a + b}」 is one word now`) : r.error);
   }
@@ -538,7 +644,8 @@
       if (!d.startsWith('inline') && d !== 'contents') break;
       block = block.parentElement;
     }
-    let full = o.node.data, idx = o.start;
+    while (block && !block.contains(o.endNode)) block = block.parentElement;
+    let full = o.node === o.endNode ? o.node.data : form, idx = o.node === o.endNode ? o.start : 0;
     try {
       const r = document.createRange();
       r.setStart(block, 0);
@@ -595,7 +702,7 @@
     closePanel();
     panelOcc = o;
     try { panelRange = makeRange(o); hoverHl.add(panelRange); } catch (e) { /* ignore */ }
-    const form = o.node.data.slice(o.start, o.end);
+    const form = o.form;
     panel.replaceChildren(el('div', 'zk-word', form));
     panel.classList.add('zk-show');
     placePanel();
@@ -801,7 +908,7 @@
       if (keyMatches(e, k.keyNext || 'n')) return own(() => { const n = nextOcc(o0); if (n) setHover(n); });
     }
     if (keyMatches(e, k.keySave || 'r')) return own(() => {
-      const form = o0.node.data.slice(o0.start, o0.end), c = sentenceFor(o0, form);
+      const form = o0.form, c = sentenceFor(o0, form);
       send({ type: 'saveWord', key: o0.key, form, before: c.before, after: c.after, url: location.href, title: document.title })
         .then(r => toast(r.dup ? L(`「${form}」和这句话已经存过了`, `「${form}」 is already saved with this sentence`) : L(`已存「${form}」和这句话`, `Saved 「${form}」 with its sentence`))).catch(() => toast(L('没存成功', 'Couldn\'t save')));
     });
@@ -818,7 +925,7 @@
     if (keyMatches(e, k.keyAnki)) {
       e.preventDefault(); e.stopImmediatePropagation();
       const o = hovered;
-      const form = o.node.data.slice(o.start, o.end);
+      const form = o.form;
       const ctx = sentenceFor(o, form);
       toast(L('正在加到 Anki…', 'Adding to Anki…'));
       send({ type: 'ankiAdd', key: o.key, form, ...ctx, url: location.href, title: document.title }).then(r => {
@@ -829,7 +936,7 @@
     }
     if (keyMatches(e, k.keySplit)) {
       e.preventDefault(); e.stopImmediatePropagation();
-      const form = hovered.node.data.slice(hovered.start, hovered.end);
+      const form = hovered.form;
       send({ type: 'splitWord', form, key: hovered.key }).then(r => toast(r.ok ? L(`「${form}」以后会拆开`, `「${form}」 will be split from now on`) : r.error));
       return;
     }
@@ -919,7 +1026,7 @@
     if (gramReady) ZkGram.stop();
     setHover(null);
     hl[LEARNING].clear(); hl[UNKNOWN].clear(); hoverHl.clear();
-    for (const set of keyOccs.values()) for (const o of set) { o.range = null; nodeOccs.delete(o.node); }
+    nodeOccs = new WeakMap();
     keyOccs.clear(); statusOf.clear(); pending.clear();
     if (tooltip) { tooltip.remove(); tooltip = null; }
     clearTimeout(statsTimer); statsTimer = null;

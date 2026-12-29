@@ -26,7 +26,7 @@ const fixture='<!doctype html><meta charset=utf-8><style>body{font:26px/1.55 san
    window.state=store;window.post=(m,s={url:location.href+'study.html'})=>handlers[0](m,s);
    window.trace=[];
    window.browser={runtime:{getURL:p=>new URL(p,location.href).href,onMessage:{addListener:f=>handlers.push(f)},
-     getManifest:()=>({version:'1.19.1'}),
+     getManifest:()=>({version:'1.20.0'}),
      sendMessage:async m=>{trace.push(m);return post(m,{tab,frameId:0,url:location.href})}},
     tabs:{get:async()=>tab,query:async()=>[tab],insertCSS:async(id,{code})=>{const el=document.createElement('style');el.textContent=code;document.head.append(el)},
       removeCSS:noop,sendMessage:async(id,msg)=>handlers[1](msg),onUpdated:event,onRemoved:event},
@@ -44,6 +44,7 @@ const fixture='<!doctype html><meta charset=utf-8><style>body{font:26px/1.55 san
  const report=()=>post({type:'studyReport',days:7});
  const hover=async(id,word)=>{
    const b=await page.locator('#'+id).boundingBox();
+   if(await page.evaluate(b=>!!document.elementFromPoint(b.x+12,b.y+b.height/2)?.closest('#zk-tooltip.zk-show'),b))await page.keyboard.press('Escape');
    await page.mouse.move(b.x+12,b.y+b.height/2);
    await page.waitForFunction(w=>document.querySelector('#zk-tooltip.zk-show')?.textContent.includes(w),word,{timeout:3500});
  };
@@ -75,6 +76,81 @@ const fixture='<!doctype html><meta charset=utf-8><style>body{font:26px/1.55 san
  assert.ok((await tip()).includes('特殊要求'));
  if(process.env.ZK_SHOTS)await page.locator('#zk-tooltip').screenshot({path:'work/tone.png'});
  assert.deepEqual(await page.locator('#zk-tooltip .zk-word .zk-h').evaluateAll(nodes=>nodes.slice(0,2).map(n=>getComputedStyle(n).color)),['rgb(47, 107, 216)','rgb(224, 58, 62)']);
+ // Follow real dictionary results across cards without losing the page selection.
+ const cards=page.locator('#zk-trail .zk-child');
+ const count=async n=>page.waitForFunction(n=>document.querySelectorAll('#zk-trail .zk-child').length===n,n,{timeout:3000});
+ const follow=async (depth,word,click=false)=>{
+   const parent=depth===0?page.locator('#zk-tooltip'):cards.nth(depth-1);
+   const target=parent.locator('.zk-link').filter({hasText:new RegExp('^'+word+'$')}).first();
+   await target.waitFor({timeout:2500});
+   if(click)await target.click();else {
+     const r=await target.boundingBox();
+     await page.mouse.move(r.x+r.width/2,r.y+r.height/2,{steps:10});
+   }
+   await count(depth+1);
+   assert.equal(await cards.nth(depth).locator('.zk-word').first().innerText(),word);
+ };
+ const inBounds=()=>cards.evaluateAll(els=>els.every(el=>{
+   const r=el.getBoundingClientRect();return r.left>=0 && r.top>=0 && r.right<=innerWidth && r.bottom<=innerHeight;
+ }));
+ const rootCard=page.locator('#zk-tooltip');
+ const rootBox=await rootCard.boundingBox();
+ await page.mouse.move(rootBox.x+14,rootBox.y-3);
+ await delay(120);
+ await page.mouse.move(rootBox.x+14,rootBox.y+12);
+ await delay(380);
+ assert.ok(await rootCard.isVisible());
+ await follow(0,'特殊情况');
+ assert.equal(await cards.first().locator('.zk-word').first().locator('.zk-h').count(),4);
+ await follow(1,'情况');
+ await follow(2,'了解情况');
+ await follow(3,'了解');
+ await follow(4,'深入了解');
+ assert.ok(await inBounds());
+ assert.deepEqual(await page.evaluate(()=>[...CSS.highlights.get('zk-hover')].map(r=>r.toString())),['特殊']);
+ if(process.env.ZK_SHOTS)await page.screenshot({path:'work/nested.png'});
+ await page.keyboard.press('b');
+ await cards.last().getByText('Character meanings').waitFor({timeout:2500});
+ await page.keyboard.press('Escape');await count(5);
+ await page.keyboard.press('d');await count(5);
+ await page.keyboard.press('Escape');await count(4);
+ await cards.last().locator('.zk-back').click();await count(3);
+ await follow(0,'特殊待遇',true);
+ await page.keyboard.press('Escape');await count(0);
+ const link=rootCard.locator('.zk-link').filter({hasText:'特殊要求'}).first();
+ await link.focus();await page.keyboard.press('Enter');await count(1);
+ assert.equal(await cards.last().locator('.zk-word').first().innerText(),'特殊要求');
+ await page.keyboard.press('Escape');await count(0);
+ assert.ok(await link.evaluate(el=>el===document.activeElement));
+ // A late reply must not replace the newer branch.
+ await page.evaluate(()=>{
+   const send=browser.runtime.sendMessage;
+   browser.runtime.sendMessage=async m=>{
+     if(m.type==='lookupRelated' && m.key==='特殊待遇')await new Promise(r=>setTimeout(r,500));
+     return send(m);
+   };
+ });
+ await rootCard.locator('.zk-link').filter({hasText:'特殊待遇'}).first().click();
+ await follow(0,'特殊情况',true);await delay(550);
+ assert.equal(await cards.last().locator('.zk-word').first().innerText(),'特殊情况');
+ await page.mouse.move(1000,750);await count(0);
+ assert.equal(await rootCard.isVisible(),false);
+ await page.setViewportSize({width:360,height:310});
+ await hover('te','特殊');
+ await follow(0,'特殊情况',true);
+ await follow(1,'情况',true);
+ assert.ok(await inBounds());
+ await page.keyboard.press('d');
+ await cards.last().evaluate(el=>{el.scrollTop=el.scrollHeight});
+ await delay(360);await count(2);
+ await cards.last().locator('.zk-close').click();await count(0);
+ assert.equal(await rootCard.isVisible(),false);
+ const peer=await post({type:'lookupRelated',key:'特殊情况',form:'特殊情況',source:'特殊',trad:true});
+ assert.equal(peer.partner.t,'情況');
+ assert.ok(peer.colls.some(item=>item.key==='了解情况' && item.t.includes('情況')));
+ console.log('Five levels, backtracking, keyboard, branches, late replies, traditional text and compact layout passed');
+ await page.setViewportSize({width:1200,height:900});
+ await hover('te','特殊');
  await page.keyboard.press('v');await page.waitForFunction(()=>document.querySelector('#zk-tooltip').textContent.includes('特定'));assert.match(await tip(),/独特/);
  if(process.env.ZK_SHOTS)await page.locator('#zk-tooltip').screenshot({path:'work/contrast.png'});
  await page.keyboard.press('Escape');
@@ -97,6 +173,8 @@ const fixture='<!doctype html><meta charset=utf-8><style>body{font:26px/1.55 san
    const r=await post({type:'lookup',key:'打',ctx:{form:'打',before:'我',after}});assert.equal(r.entries[0].senses[0],meaning);
  }
  console.log('Context and simplified/traditional matching passed');
+ // The interactive card obscures the sentence underneath it until dismissed.
+ await page.keyboard.press('Escape');
  const prefs={type:'studySet',tabId:7,host:'ziku.test',stats:true,mine:true};
  assert.equal(await post(prefs),true);await delay(2200);
  let snap=await report();
@@ -149,7 +227,7 @@ const fixture='<!doctype html><meta charset=utf-8><style>body{font:26px/1.55 san
      return r.fulfill({path:path.join(root,name)});
    });
    await p.addInitScript(()=>{
-     window.browser={runtime:{sendMessage:m=>requestStudy(m),getManifest:()=>({version:'1.19.1'})},
+     window.browser={runtime:{sendMessage:m=>requestStudy(m),getManifest:()=>({version:'1.20.0'})},
        storage:{local:{get:async()=>({settings:{uiLang:'en'}})}},tabs:{query:async()=>[{url:'http://ziku.test',id:7}]}};
    });
    await p.goto('http://journal.test/'+name+'.html');return p;

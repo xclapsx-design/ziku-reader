@@ -66,13 +66,19 @@
       if (mw && mw.length && on('showCL')) list.push('CL:' + mw.join(','));
       if (list.length) f.appendChild(el('div', 'zk-def', list.join(' ◆ ')));
     };
-    const words = (list, label) => {
+    const words = (list, label, source=o.word, partner=null) => {
       if (!list.length) return;
       const box = el('div', 'zk-colls');
       box.appendChild(el('span', 'zk-lb', label));
+      if (partner) {
+        const peer=toned('zk-c',partner.t,s.colorColls!==false?partner.tones:null);
+        o.link?.(peer,partner,source);
+        box.append(peer,el('span','zk-lb','›'));
+      }
       for (const c of list) {
         const e = s.colorColls !== false ? toned('zk-c', c.t, c.tones) : el('span', 'zk-c', c.t);
         if (c.here) e.classList.add('zk-here');
+        o.link?.(e,c,partner?.key||source);
         box.appendChild(e);
       }
       f.appendChild(box);
@@ -129,9 +135,9 @@
       if (more && info.expl && !zhDef) f.appendChild(el('div', 'zk-note', info.expl));
       if (more && info.own) f.appendChild(el('div', 'zk-note', [info.own.reg, en && info.own.en, en && info.own.tip, info.own.ex].filter(Boolean).join(' ◆ ')));
     });
-    part('colls', () => { if (on('showColls')) words(info.colls.slice(0, nColl), L('搭配', 'Used with')); });
+    part('colls', () => { if (on('showColls')) words(info.colls.slice(0, nColl), info.partner?L('相关词','Explore'):L('搭配','Used with'),o.word,info.partner); });
     part('words', () => { if (more || (s.showWords !== false && !(info.colls.length && on('showColls')))) words(info.compounds.slice(0, nColl), L('词组', 'Words')); });
-    if(info.split && on('showPhrase')){
+    if(info.split && on('showPhrase') && !o.nested){
       const line=el('div','zk-hd');
       line.append(el('span','zk-lb',L('离合词','Split verb')),
         toned('zk-word',info.split.base,info.split.tones),on('showPinyin')?reading(info.split.syl,'zk-py'):'');
@@ -144,7 +150,9 @@
         d.related?L('相关词（不一定是近义词）','Related words · not necessarily synonyms'):L('近义词辨析','Compare usage')));
       for(const item of d.rows){
         const line=el('div','zk-detail');
-        line.append(toned('zk-word',item.word,tonesFor(item.word,item.syl)));
+        const term=toned('zk-word',item.word,tonesFor(item.word,item.syl));
+        if(item.word!==o.word)o.link?.(term,{key:item.key||item.word,t:item.word},o.word);
+        line.append(term);
         if(item.syl?.length&&on('showPinyin'))line.append(reading(item.syl,'zk-py'));
         if(item.meaning)line.append(document.createTextNode(item.meaning));
         if(item.example)line.append(el('div','zk-example',item.example));
@@ -161,7 +169,7 @@
       for (const p of info.parts) {
         f.appendChild(head(p.w, [p.trad], p.syl, p.zy));
         meanings(p.senses, p.mw, more ? 12 : Math.min(2, max));
-        if (on('showColls')) words(p.colls.slice(0, nColl), L('搭配', 'Used with'));
+        if (on('showColls')) words(p.colls.slice(0, nColl), L('搭配', 'Used with'),p.w);
       }
     }
     if (more && info.variants.length) f.appendChild(el('div', 'zk-def', L('异体字 ', 'Variants ') + info.variants.join('、')));
@@ -178,10 +186,10 @@
     const st = STATUS[zhUi ? 'zh' : 'en'][o.status] || '', bits = [];
     if (st && on('showStatus') && !o.panel) bits.push(st);
     if (!o.panel) {
-      if (more) bits.push([['keyKnown', '1', '认识', 'known'], ['keyLearning', '2', '学习中', 'learning'], ['keyUnknown', '3', '不认识', 'unknown'], ['keySave', 'r', '存词和句子', 'save word + sentence'],
+      if (more && !o.nested) bits.push([['keyKnown', '1', '认识', 'known'], ['keyLearning', '2', '学习中', 'learning'], ['keyUnknown', '3', '不认识', 'unknown'], ['keySave', 'r', '存词和句子', 'save word + sentence'],
         ['keyAnki', 'a', '加到 Anki', 'add to Anki'], ['keyCopy', 'c', '复制', 'copy'], ['keyNext', 'n', '下一个词', 'next word'], ['keyGram', 'g', '语法', 'grammar'], ['keyLang', 'q', '中/英释义', 'definition language'],
         ['keyMerge', 'm', '合并', 'join'], ['keySplit', 's', '拆开', 'split']].map(([k, d, z, e]) => `${K(k, d)} ${L(z, e)}`).join('  '));
-      else if (s.showHints !== false) bits.push(`${K('keyMore', 'd')} ${L('更多', 'more')}` + (en ? '' : `  ${K('keyEnglish', 'e')} ${L('英文', 'English')}`));
+      else if (!more && s.showHints !== false) bits.push(`${K('keyMore', 'd')} ${L('更多', 'more')}` + (en ? '' : `  ${K('keyEnglish', 'e')} ${L('英文', 'English')}`));
     }
     if(!o.panel && (more || s.showHints!==false)){
       bits.push(K('keyPlay','p')+L(' 发音',' Listen'),K('keyCompare','v')+L(' 辨析',' Compare'));

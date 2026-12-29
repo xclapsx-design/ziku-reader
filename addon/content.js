@@ -6,7 +6,7 @@
 
   const KNOWN = 0, LEARNING = 1, UNKNOWN = 2;
   const HAN = /[㐀-鿿豈-﫿〇]|[\ud840-\ud8bf][\udc00-\udfff]/;
-  const SKIP_SELECTOR = 'script,style,noscript,textarea,input,select,option,template,[contenteditable=""],[contenteditable="true"],#zk-tooltip,#zk-toast,#zk-panel';
+  const SKIP_SELECTOR = 'script,style,noscript,textarea,input,select,option,template,[contenteditable=""],[contenteditable="true"],#zk-tooltip,#zk-toast,#zk-panel,#zk-trail';
   const BLOCK = 'p,li,div,td,th,h1,h2,h3,h4,h5,h6,article,section,blockquote,dd,dt,figcaption,pre,body,main,aside,header,footer,nav,form,ul,ol,table,tr,span[role="paragraph"]';
   const MAX_BATCH_NODES = 120, MAX_BATCH_CHARS = 8000;   // small batches: each one fits in a frame
   const SLICE = 6;                                       // ms of page time taken at once
@@ -159,7 +159,9 @@
     statusOf.set(key, st);
     const set = keyOccs.get(key);
     if (set) for (const o of set) paint(o, st);
-    if (hovered && hovered.key === key) updateTooltip();
+    const child=trail.current();
+    if(child?.key===key && child.data.status!==st){child.data.status=st;trail.render(child)}
+    if (!child && hovered && hovered.key === key) updateTooltip();
     scheduleStats();
   }
 
@@ -213,7 +215,7 @@
   }
 
   const blockOf = (n) => { const p = n.parentElement; return p && (p.closest(BLOCK) || p); };
-  const isUi = (n) => (tooltip && tooltip.contains(n)) || (toastEl && toastEl.contains(n)) || (panel && panel.contains(n));
+  const isUi = (n) => trail.contains(n) || (tooltip && tooltip.contains(n)) || (toastEl && toastEl.contains(n)) || (panel && panel.contains(n));
 
   const startsHan = new RegExp('^(?:' + HAN.source + ')');
   const endsHan = new RegExp('(?:' + HAN.source + ')$');
@@ -462,7 +464,7 @@
       const activity=await reading.lookup(o.key);
       if(!activity)return;
       info.activity=activity;
-      if(!touch && hovered===o && tooltipWanted() && !card)renderTooltip(o,info);
+      if(!touch && hovered===o && tooltipWanted() && !card && !trail.busy() && !tooltip?.matches(':hover'))renderTooltip(o,info);
     },600);
   }
   async function showDetail(o,mode,touch=false){
@@ -511,6 +513,9 @@
 
   function setHover(o) {
     if (o === hovered) return;
+    cancelLeave();
+    trail.clear();
+    if(hovered && !o && active)reading.schedule();
     hovered = o;
     detail=null;detailId++;lastOpened=null;clearTimeout(lookupTimer);
     more = false; english = false; card = null;
@@ -521,16 +526,30 @@
     updateTooltip();
   }
 
-  function updateHover() {
+  // Let the pointer cross whitespace or page text between the word and the cards.
+  let leaveTimer=0,overCard=false;
+  function cancelLeave(){
+    clearTimeout(leaveTimer);
+    leaveTimer=0;
+    overCard=false;
+  }
+  function updateHover(expired=false) {
     rafPending = false;
-    if (!active || mouseX < 0) return;
-    let o = occAtPoint(mouseX, mouseY);
-    // the popup may lie over the next word the mouse moves to: look underneath it
-    if (!o && tooltip && tooltip.classList.contains('zk-show')) {
-      const r = tooltip.getBoundingClientRect();
-      if (mouseX >= r.left && mouseX <= r.right && mouseY >= r.top && mouseY <= r.bottom) {
-        tooltip.classList.remove('zk-show');
-        o = occAtPoint(mouseX, mouseY);
+    if (!active || mouseX < 0 || panelOcc) return;
+    const target=document.elementFromPoint(mouseX,mouseY);
+    if (tooltip?.contains(target) || trail.contains(target)){
+      cancelLeave();
+      overCard=true;
+      return;
+    }
+    const o=occAtPoint(mouseX,mouseY);
+    if(o===hovered){cancelLeave();return}
+    if(!expired && tooltip?.classList.contains('zk-show')){
+      const r=tooltip.getBoundingClientRect();
+      const gap=mouseX>=r.left-6 && mouseX<=r.right+6 && mouseY>=r.top-7 && mouseY<=r.bottom+7;
+      if(!o || gap || overCard || trail.busy()){
+        if(!leaveTimer)leaveTimer=setTimeout(()=>{leaveTimer=0;updateHover(true)},320);
+        return;
       }
     }
     setHover(o);
@@ -539,9 +558,13 @@
   // while scrolling, wait until the page stands still
   let scrollTimer = null;
   function onScroll(e) {
-    if (mouseX < 0) return;
+    if (e.target.nodeType && (tooltip?.contains(e.target) || trail.contains(e.target) || panel?.contains(e.target))) {
+      trail.layout();
+      return;
+    }
+    if (mouseX < 0 || panelOcc) return;
     if (hovered && e.target.contains && !e.target.contains(hovered.node)) return; // something else scrolled
-    if (tooltip) tooltip.classList.remove('zk-show');
+    setHover(null);
     clearTimeout(scrollTimer);
     scrollTimer = setTimeout(() => {
       if (!active || mouseX < 0) return;
@@ -550,7 +573,7 @@
     }, 120);
   }
   function requestHover() {
-    if (!rafPending) { rafPending = true; requestAnimationFrame(updateHover); }
+    if (!rafPending) { rafPending = true; requestAnimationFrame(()=>updateHover()); }
   }
 
   function onMouseMove(e) { if (e.clientX === mouseX && e.clientY === mouseY) return; mouseX = e.clientX; mouseY = e.clientY; requestHover(); }
@@ -566,6 +589,15 @@
 
   const el = ZkRender.el;
   const L = (zh, en) => (settings && settings.uiLang === 'en' ? en : zh);
+
+  function closeAll(){
+    cancelLeave();
+    mouseX=-1;
+    setHover(null);
+    closePanel();
+    trail.clear();
+  }
+  const trail=ZkTrail({send,settings:()=>settings,L,getZh,reading,closeAll});
 
   const LVN = { 5: 'HSK 5', 6: 'HSK 6', 7: 'HSK 7–9' };
   // grammar explanation box (句型雷达)
@@ -603,6 +635,7 @@
   function getHoverInfo(o) {
     if (!o.info) {
       const form = o.form, trad = /[們這說來會對時國過為學發還進門問開關見長點樣經裡於與後從麼]/.test(o.form + o.node.data);
+      o.trad=trad;
       o.info = send({ type: 'lookup', key: o.key, ctx: { form, trad, ...contextOf(o) } });
       o.info.catch(() => { o.info = null; });
     }
@@ -612,11 +645,12 @@
   async function updateTooltip() {
     if (card && card.o === hovered) {
       ensureTooltip();
+      trail.clear();
       tooltip.replaceChildren(gramBox(card.hits, true));
       showTooltip();
       return;
     }
-    if (!tooltipWanted()) { if (tooltip) tooltip.classList.remove('zk-show'); return; }
+    if (!tooltipWanted()) { if(!panelOcc)trail.clear(); if (tooltip) tooltip.classList.remove('zk-show'); return; }
     const o = hovered;
     let info;
     try { info = await getHoverInfo(o); } catch (e) { return; }
@@ -628,8 +662,9 @@
     showTooltip();
   }
 
-  const viewOf = (o, extra) => ({ word: o.key, form: o.form, detail:detail?.o===o?detail:null, settings, status: statusOf.get(o.key), getZh: () => getZh(o.key), ...extra });
+  const viewOf = (o, extra) => ({ word: o.key, form: o.form, link:trail.link(o), detail:detail?.o===o?detail:null, settings, status: statusOf.get(o.key), getZh: () => getZh(o.key), ...extra });
   function renderTooltip(o, info) {
+    trail.clear();
     tooltip.replaceChildren(ZkRender.build(info, viewOf(o, { more, english, onLate: () => { if (hovered === o) positionTooltip(); } })));
   }
 
@@ -694,16 +729,18 @@
     if (!tooltip || !hoverRange) return;
     const r = hoverRange.getBoundingClientRect();
     const tw = tooltip.offsetWidth, th = tooltip.offsetHeight;
-    let left = Math.min(Math.max(4, r.left), window.innerWidth - tw - 4);
+    const left = Math.max(4,Math.min(r.left, window.innerWidth - tw - 4));
     let top = r.bottom + 6;
     if (top + th > window.innerHeight - 4) top = r.top - th - 6;
     tooltip.style.setProperty('left', `${left}px`, 'important');
-    tooltip.style.setProperty('top', `${Math.max(4, top)}px`, 'important');
+    tooltip.style.setProperty('top', `${Math.max(4,Math.min(top,window.innerHeight-th-4))}px`, 'important');
+    trail.layout();
   }
 
   // ---------------- sentence context & toast ----------------
   const SENT_END = /[。！？!?；;\n…]/;
   function sentenceFor(o, form) {
+    if(o.nested)return {before:'',after:'',sentence:form};
     let block = o.node.parentElement;
     for (let i = 0; i < 8 && block && block.parentElement; i++) {
       const d = getComputedStyle(block).display;
@@ -750,7 +787,7 @@
   function closePanel() {
     if (panel) panel.classList.remove('zk-show');
     if (panelRange) { hoverHl.delete(panelRange); panelRange = null; }
-    if(panelOcc){detail=null;detailId++;lastOpened=null;clearTimeout(lookupTimer)}
+    if(panelOcc){trail.clear();detail=null;detailId++;lastOpened=null;clearTimeout(lookupTimer)}
     panelOcc = null;
   }
   function btn(cls, text, fn) {
@@ -791,6 +828,7 @@
     panel.style.setProperty('top', Math.max(8, Math.min(top, vh - h - 8)) + 'px', 'important');
   }
   function renderPanel(o, form, info, full) {
+    trail.clear();
     panel.replaceChildren();
     const x = el('div', 'zk-x', '✕');
     x.addEventListener('click', (e) => { e.stopPropagation(); closePanel(); });
@@ -854,7 +892,7 @@
     if (!active || !e.isTrusted || e.button !== 0 || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
     // Firefox can send a compatibility mouse event after the touch handler already ran.
     if (e.mozInputSource === 5 || Date.now() - lastTouchTap < 600) return;
-    if (isEditable(e.target) || e.target.closest?.('a[href],button,label,[role="button"],[role="link"],#zk-panel,#zk-tooltip,#zk-toast')) return;
+    if (isEditable(e.target) || e.target.closest?.('a[href],button,label,[role="button"],[role="link"],#zk-panel,#zk-tooltip,#zk-toast,#zk-trail')) return;
     const o = occAtPoint(e.clientX, e.clientY);
     if (!o || statusOf.get(o.key) === LEARNING) return;
     e.preventDefault();
@@ -875,6 +913,7 @@
     lastTap = { o, t: now, x, y };
   }
   function onTouchStart(e) {
+    if(isUi(e.target)){clearTimeout(holdTimer);holdXY=tapStart=null;holdFired=false;return;}
     if (!active || !settings.touchPanel) return;
     if (panel && panelOcc && !panel.contains(e.target)) closePanel();
     if (e.touches.length !== 1) { clearTimeout(holdTimer); holdXY = null; return; }
@@ -944,13 +983,23 @@
   function onKeyDown(e) {
     if (!active) return;
     if (e.key === 'Shift') {
-      if (!shiftDown) { shiftDown = true; updateTooltip(); }
+      if (!shiftDown) { shiftDown = true; if(settings.popMode==='shift')updateTooltip(); }
       return;
     }
     if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
     if (isEditable(e.target) || isEditable(document.activeElement)) return;
-    const k = settings;
-    if (keyMatches(e, k.keyDefine)) {
+    const k = settings, child=trail.current();
+    const own = (fn) => { e.preventDefault(); e.stopImmediatePropagation(); fn(); };
+    if(e.key==='Escape' && (child || panelOcc || tooltip?.classList.contains('zk-show'))){
+      return own(()=>{
+        if(e.repeat)return;
+        if(child?.detail){child.request=child.detail=null;trail.render(child)}
+        else if(child)trail.back();
+        else if(detail && !panelOcc){detail=null;detailId++;updateTooltip()}
+        else closeAll();
+      });
+    }
+    if (!child && keyMatches(e, k.keyDefine)) {
       const sel = window.getSelection();
       const text = sel ? sel.toString().replace(/\s+/g, '') : '';
       if (text && HAN.test(text)) {
@@ -963,7 +1012,7 @@
       }
     }
     // Shift+4: every red (unknown) word on this page -> known
-    if (e.shiftKey && (e.code === 'Digit4' || e.key === '$')) {
+    if (!child && e.shiftKey && (e.code === 'Digit4' || e.key === '$')) {
       e.preventDefault(); e.stopImmediatePropagation();
       sendStats();
       setTimeout(() => send({ type: 'markPageKnown' }).then(r => {
@@ -971,39 +1020,47 @@
       }).catch(() => {}), 150);
       return;
     }
-    if (!hovered) return;
-    const own = (fn) => { e.preventDefault(); e.stopImmediatePropagation(); fn(); };
-    const o0 = hovered;
-    if (keyMatches(e, k.keyGram || 'g')) return own(() => (e.shiftKey ? toggleGramLines() : showGrammar(o0)));
-    if (tooltipWanted()) {
+    const o0 = child || hovered;
+    if (!o0) return;
+    if (!child && keyMatches(e, k.keyGram || 'g')) return own(() => (e.shiftKey ? toggleGramLines() : showGrammar(o0)));
+    if (child || tooltipWanted()) {
       if(keyMatches(e,k.keyVerb||'x') && o0.hasVerb)return own(()=>{if(!e.repeat)saveVerb(o0)});
-      if(e.key==='Escape' && detail)return own(()=>{detail=null;detailId++;updateTooltip()});
+      if(child){
+        if(keyMatches(e,k.keyCompare||'v'))return own(()=>trail.detail(child,'compare'));
+        if(keyMatches(e,k.keyBreak||'b'))return own(()=>trail.detail(child,'break'));
+        if(keyMatches(e,k.keyMore||'d'))return own(()=>{
+          child.more=!child.more;child.detail=null;child.request=null;trail.render(child);
+        });
+        if(keyMatches(e,k.keyEnglish||'e') && k.showEn===false)return own(()=>{
+          child.english=!child.english;trail.render(child);
+        });
+      }
       if(keyMatches(e,k.keyPlay||'p'))return own(()=>{if(!e.repeat)pronounce(o0,e.shiftKey)});
       if(keyMatches(e,k.keyCompare||'v'))return own(()=>showDetail(o0,'compare'));
       if(keyMatches(e,k.keyBreak||'b'))return own(()=>showDetail(o0,'break'));
       if (keyMatches(e, k.keyMore || 'd')) return own(() => { more = !more; card = null; detail=null; detailId++; updateTooltip(); });
       if (keyMatches(e, k.keyEnglish || 'e') && k.showEn === false) return own(() => { english = !english; updateTooltip(); });
       if (keyMatches(e, k.keyCopy || 'c')) return own(() => copyWord(o0));
-      if (keyMatches(e, k.keyNext || 'n')) return own(() => { const n = nextOcc(o0); if (n) setHover(n); });
+      if (!child && keyMatches(e, k.keyNext || 'n')) return own(() => { const n = nextOcc(o0); if (n) setHover(n); });
     }
     if (keyMatches(e, k.keySave || 'r')) return own(() => {
       const form = o0.form, c = sentenceFor(o0, form);
       send({ type: 'saveWord', key: o0.key, form, before: c.before, after: c.after, url: location.href, title: document.title })
-        .then(r => toast(r.dup ? L(`「${form}」和这句话已经存过了`, `「${form}」 is already saved with this sentence`) : L(`已存「${form}」和这句话`, `Saved 「${form}」 with its sentence`))).catch(() => toast(L('没存成功', 'Couldn\'t save')));
+        .then(r => toast(child ? (r.dup ? L('已存过这个词','Already saved') : L('已存词语 ','Saved ')+form) : r.dup ? L(`「${form}」和这句话已经存过了`, `「${form}」 is already saved with this sentence`) : L(`已存「${form}」和这句话`, `Saved 「${form}」 with its sentence`))).catch(() => toast(L('没存成功', 'Couldn\'t save')));
     });
-    if (keyMatches(e, k.keyLang || 'q')) {
+    if (!child && keyMatches(e, k.keyLang || 'q')) {
       e.preventDefault(); e.stopImmediatePropagation();
       cycleLang(); updateTooltip();
       return;
     }
-    if (keyMatches(e, k.keyMerge || 'm')) {
+    if (!child && keyMatches(e, k.keyMerge || 'm')) {
       e.preventDefault(); e.stopImmediatePropagation();
       mergeWithNext(hovered);
       return;
     }
     if (keyMatches(e, k.keyAnki)) {
       e.preventDefault(); e.stopImmediatePropagation();
-      const o = hovered;
+      const o = o0;
       const form = o.form;
       const ctx = sentenceFor(o, form);
       toast(L('正在加到 Anki…', 'Adding to Anki…'));
@@ -1013,13 +1070,13 @@
       }).catch(() => toast(L('加到 Anki 失败', 'Couldn\'t add to Anki')));
       return;
     }
-    if (keyMatches(e, k.keySplit)) {
+    if (!child && keyMatches(e, k.keySplit)) {
       e.preventDefault(); e.stopImmediatePropagation();
       const form = hovered.form;
       send({ type: 'splitWord', form, key: hovered.key }).then(r => toast(r.ok ? L(`「${form}」以后会拆开`, `「${form}」 will be split from now on`) : r.error));
       return;
     }
-    const cur = statusOf.get(hovered.key) ?? UNKNOWN;
+    const cur = child ? child.data.status : statusOf.get(o0.key) ?? UNKNOWN;
     let next = null;
     if (keyMatches(e, k.keyKnown)) next = KNOWN;
     else if (keyMatches(e, k.keyLearning)) next = LEARNING;
@@ -1028,16 +1085,20 @@
     if (next === null) return;
     e.preventDefault();
     e.stopImmediatePropagation();
-    const key = hovered.key;
+    const key = o0.key;
     applyStatus(key, next);
     send({ type: 'setStatus', key, status: next }).catch(() => {});
   }
 
   function onKeyUp(e) {
-    if (e.key === 'Shift') { shiftDown = false; updateTooltip(); }
+    if (e.key === 'Shift') { shiftDown = false; if(settings.popMode==='shift')updateTooltip(); }
   }
 
-  function onBlur() { shiftDown = false; updateTooltip(); }
+  function onBlur() { shiftDown = false; closeAll(); }
+  function onResize(){
+    if(panelOcc)placePanel();else if(hovered)positionTooltip();
+    trail.layout();
+  }
 
   function onVisible() { if (!document.hidden) scheduleStats(); }
 
@@ -1064,6 +1125,7 @@
     window.addEventListener('keydown', onKeyDown, true);
     window.addEventListener('keyup', onKeyUp, true);
     window.addEventListener('blur', onBlur);
+    window.addEventListener('resize', onResize);
     document.addEventListener('visibilitychange', onVisible);
     window.addEventListener('touchstart', onTouchStart, { passive: true, capture: true });
     window.addEventListener('touchmove', onTouchMove, { passive: true, capture: true });
@@ -1082,6 +1144,7 @@
     if (!active) return;
     active = false;
     reading.stop();
+    cancelLeave();clearTimeout(scrollTimer);trail.destroy();
     gen++;
     observer && observer.disconnect();
     clearInterval(pruneTimer);
@@ -1092,6 +1155,7 @@
     window.removeEventListener('keydown', onKeyDown, true);
     window.removeEventListener('keyup', onKeyUp, true);
     window.removeEventListener('blur', onBlur);
+    window.removeEventListener('resize', onResize);
     document.removeEventListener('visibilitychange', onVisible);
     window.removeEventListener('touchstart', onTouchStart, true);
     window.removeEventListener('touchmove', onTouchMove, true);

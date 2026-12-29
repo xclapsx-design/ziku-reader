@@ -1,4 +1,14 @@
-# 字库 Zìkù 1.19.1
+# 字库 Zìkù 1.20.0
+
+## 逐层查词
+
+把鼠标移进词典，悬停在搭配或词组上就能继续查词，也可以直接点击。按 Esc 或点击左上角的上一个词返回，点击 × 或移出所有词卡即可关闭。没有整条释义时，词典会尽量显示各部分的意思。“相关词”会标明下一组搭配属于哪个词。
+
+## Follow a collocation
+
+Move from the highlighted word into its card. Pause on a phrase under Used with or Words, or click it to open immediately. You can keep going, for example 特殊 → 特殊情况 → 情况 → 了解情况. Use Esc to step back or select the previous word at the top of a card. Move away or click × to close the stack. Keyboard users can Tab to a phrase and press Enter or Space.
+
+If the dictionary lacks a single translation, the card can show meanings of the individual words joined with +. Explore names the word behind the next suggestions. The deepest card receives shortcuts such as D for more, P for pronunciation and R to save the selected expression on its own.
 
 ## 常用搭配
 

@@ -370,7 +370,7 @@ function buildCss() {
   const zf = 'Tahoma, Geneva, "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif';
   const look = `background: ${th.bg} !important; color: ${th.fg} !important; border: 1px solid ${s.popTheme === 'yellow' ? '#d0d0d0' : th.line} !important; border-radius: 5px !important; box-shadow: 10px 10px 5px -5px rgba(0,0,0,.4) !important; font: ${fs}/normal ${zf} !important; text-align: left !important;`;
   const zl = (size, color, extra = '') => `all: initial !important; display: block !important; font: ${size}/normal ${zf} !important; color: ${color} !important; ${extra}`;
-  const inl = 'display: inline !important;', P = ':is(#zk-tooltip, #zk-panel)';
+  const inl = 'display: inline !important;', P = ':is(#zk-tooltip, #zk-panel, #zk-trail)';
   return `
 ::highlight(zk-learning) { background-color: ${rgba(s.learningColor, s.learningOpacity)}; }
 ::highlight(zk-unknown) { background-color: ${rgba(s.unknownColor, s.unknownOpacity)}; }
@@ -378,7 +378,18 @@ function buildCss() {
 ::highlight(zk-g6) { text-decoration: underline dashed 2px #8b5cf6; }
 ::highlight(zk-g7) { text-decoration: underline solid 2px #6d28d9; }
 ::highlight(zk-hover) { text-decoration: ${s.hoverUnderline ? 'underline 2px rgba(80,120,255,0.9)' : 'none'}; }
-#zk-tooltip { ${box} ${look} width: max-content !important; min-width: 100px !important; max-width: min(${Math.round(px * 26.7)}px, 92vw) !important; padding: 4px !important; }
+#zk-trail { all: initial !important; display: contents !important; }
+#zk-tooltip, #zk-trail .zk-child { ${box} ${look} width: max-content !important; min-width: min(100px,90vw) !important; max-width: min(${Math.round(px * 26.7)}px, 92vw) !important; padding: 4px !important;
+  pointer-events: auto !important; max-height: calc(100vh - 20px) !important; overflow-y: auto !important; }
+#zk-trail .zk-child { display:block !important; overscroll-behavior:contain !important; }
+#zk-trail .zk-nav { ${zl(small,th.mute,'display:flex !important; align-items:center !important; justify-content:space-between !important; gap:12px !important; border-bottom:1px solid '+th.line+' !important; margin-bottom:4px !important;')} }
+#zk-trail .zk-back { ${zl(small,th.label,'cursor:pointer !important; padding:4px 3px !important; font-weight:bold !important;')} }
+#zk-trail .zk-close { ${zl(fs,th.mute,'cursor:pointer !important; padding:0 5px !important;')} }
+${P} .zk-link, ${P} .zk-link .zk-h { cursor:pointer !important; }
+${P} .zk-link:hover, ${P} .zk-link.zk-open, ${P} .zk-link:focus-visible, #zk-trail .zk-nav button:hover, #zk-trail .zk-nav button:focus-visible {
+  background: color-mix(in srgb,${th.label} 12%,transparent) !important;
+  border-radius:3px !important; outline:1px solid color-mix(in srgb,${th.label} 42%,transparent) !important;
+}
 #zk-tooltip.zk-show, #zk-toast.zk-show { display: block !important; }
 ${P} .zk-hd { ${zl(fs, th.fg)} }
 ${P} .zk-word, ${P} .zk-alt { ${zl(fs, th.word, inl + ' margin-right: 1em !important;')} }
@@ -683,7 +694,7 @@ async function lookup(key, ctx) {
       senses, defs: senses.slice(0, 4).join('; '), mw: e.mw, tw: e.tw.map(p => [ZkDict.syllables(p), ZkZhuyin(p)]) };
   });
   const u = usage[key];
-  let colls = (u ? u[0] : []).map(t => ({ t, tones: tonesOf(t), here: !!ctx && ZkDict.collInText(t, text) }));
+  let colls = (u ? u[0] : []).map(t => ({ t, key:t, tones: tonesOf(t), here: !!ctx && ZkDict.collInText(t, text) }));
   colls.sort((a, b) => b.here - a.here);
   if (isTrad) colls = colls.map(x => ({ ...x, t: toTrad(x.t) }));
   let chunk = null;
@@ -727,7 +738,7 @@ async function lookup(key, ctx) {
       if (top) {
         const e = c3.entries[top.e];
         parts.push({ w: k, trad: e.trad, syl: ZkDict.syllables(e.py), zy: ZkZhuyin(e.py), mw: e.mw, senses: [top.s, ...e.senses.filter(x => x !== top.s)].map(x => ZkDict.readable(x, isTrad)),
-          colls: pu ? pu[0].filter(x => x !== key).map(x => ({ t: isTrad ? toTrad(x) : x, tones: tonesOf(x), here: !!ctx && ZkDict.collInText(x, text) })).sort((x, y) => y.here - x.here) : [] });
+          colls: pu ? pu[0].filter(x => x !== key).map(x => ({ key:x, t: isTrad ? toTrad(x) : x, tones: tonesOf(x), here: !!ctx && ZkDict.collInText(x, text) })).sort((x, y) => y.here - x.here) : [] });
       }
       i += k.length;
     }
@@ -739,8 +750,33 @@ async function lookup(key, ctx) {
     own: own ? { en: own[3], tip: own[4], ex: own[5], reg: own[6] } : null,
     ...ZkInsights.enrich(key,ctx,entries,before,after),
     entries, parts, via, variants: c.variants, colls, chunk,
-    combos: u ? u[0].filter(x => !x.includes('…')) : combos, compounds: combos.map(t => ({ t: isTrad ? toTrad(t) : t, tones: tonesOf(t) }))
+    combos: u ? u[0].filter(x => !x.includes('…')) : combos, compounds: combos.map(t => ({ key:t, t: isTrad ? toTrad(t) : t, tones: tonesOf(t) }))
   };
+}
+
+// Related lookups stay out of the page segmenter and the user's custom dictionary.
+// When a phrase is not a dictionary headword, also offer combinations of the
+// other word, e.g. 特殊 → 特殊情况 → 情况 → 了解情况.
+async function relatedLookup(msg, sender) {
+  const {key,form,source=''}=msg;
+  if (typeof key!=='string' || typeof form!=='string' || typeof source!=='string' || !key || key.length>48 || form.length>48) return null;
+  const trad=!!msg.trad || form!==key;
+  const info=await lookup(key,{form,trad,before:'',after:''});
+  if (!info.colls.length) {
+    const i=source?key.indexOf(source):-1;
+    const rest=i<0?[key]:[key.slice(0,i),key.slice(i+source.length)];
+    const candidates=rest.flatMap(t=>t.split(/[^\p{Script=Han}]+/u))
+      .filter(Boolean).flatMap(t=>usage[t]?[t]:pieces(t)).sort((a,b)=>b.length-a.length);
+    for(const w of candidates){
+      if(w===key || w===source || !usage[w]) continue;
+      const list=usage[w][0].filter(t=>t!==key && t.includes(w));
+      if(!list.length)continue;
+      info.partner={key:w,t:trad?toTrad(w):w,tones:tonesOf(w)};
+      info.colls=list.map(t=>({key:t,t:trad?toTrad(t):t,tones:tonesOf(t)}));
+      break;
+    }
+  }
+  return {...info,key,status:statusOf(key),activity:ZkStudy.config(sender).stats?ZkStudy.stats(key):null};
 }
 
 // ---------- saved words (R) ----------
@@ -881,7 +917,9 @@ browser.runtime.onMessage.addListener((msg, sender) => {
       case 'pronounce': return ZkVoice.speak(msg,sender);
       case 'wordDetail': {
         await loadDict();
-        return ZkInsights.details(msg.key,msg.form,msg.syl,msg.mode);
+        const detail=ZkInsights.details(msg.key,msg.form,msg.syl,msg.mode);
+        for(const row of detail.rows)row.key=segmenter.keyOf(row.word);
+        return detail;
       }
       case 'init': {
         if (sender.tab) injectCss(sender.tab.id, sender.frameId);
@@ -979,6 +1017,7 @@ browser.runtime.onMessage.addListener((msg, sender) => {
         broadcast({ type: 'rescan' });
         return { ok: true, key, status: statusOf(key) };
       }
+      case 'lookupRelated': return relatedLookup(msg,sender);
       case 'lookup': {
         return { key: msg.key, status: statusOf(msg.key), activity: ZkStudy.config(sender).stats ? ZkStudy.stats(msg.key) : null, ...(await lookup(msg.key, msg.ctx)) };
       }

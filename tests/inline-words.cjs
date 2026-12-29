@@ -48,6 +48,7 @@ async function test(){
  const navigate=async()=>{await page.waitForFunction(()=>CSS.highlights.has('zk-hover'),null,{timeout:5000});await page.evaluate(()=>Promise.all([loadDict(),loadExpl()]).then(()=>true));await delay(500)};
  const click=async(id,times=2)=>{
    const [x,y]=await page.evaluate(id=>{let range=document.createRange();range.selectNodeContents(document.getElementById(id));let r=range.getBoundingClientRect();return [r.x+12,r.y+r.height/2]},id);
+   if(await page.evaluate(([x,y])=>!!document.elementFromPoint(x,y)?.closest('#zk-tooltip.zk-show'),[x,y]))await page.keyboard.press('Escape');
    await page.mouse.move(x,y);await delay(170);
    if(times)await page.mouse.click(x,y,{clickCount:times,delay:30});
  };

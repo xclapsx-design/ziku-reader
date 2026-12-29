@@ -890,6 +890,7 @@
   }
   function onDoubleClick(e) {
     if (!active || !e.isTrusted || e.button !== 0 || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+    if (e.target?.matches?.('[data-zk="player"]')) return; // Handled inside the video reader.
     // Firefox can send a compatibility mouse event after the touch handler already ran.
     if (e.mozInputSource === 5 || Date.now() - lastTouchTap < 600) return;
     if (isEditable(e.target) || e.target.closest?.('a[href],button,label,[role="button"],[role="link"],#zk-panel,#zk-tooltip,#zk-toast,#zk-trail')) return;

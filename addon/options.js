@@ -53,12 +53,18 @@
     $(id).value = s[id];
     $(id).addEventListener('input', () => { save({ [id]: Number($(id).value) }); demo(); });
   }
-  for (const id of ['splitKnown', 'hoverUnderline', 'showBadge', 'ankiSetLearning', 'touchPanel']) {
+  for (const id of ['splitKnown', 'hoverUnderline', 'showBadge', 'ankiSetLearning', 'touchPanel', 'ytSubtitlesOnly']) {
     $(id).checked = s[id];
     $(id).onchange = () => save({ [id]: $(id).checked });
   }
   // ---------- popup: tick boxes with a live preview ----------
   const L = (zh, en) => (s.uiLang === 'en' ? en : zh);
+  $('ytModeLabel').textContent=L('只显示字幕','Subtitles only');
+  $('ytModeHelp').textContent=L('隐藏播放器下方的字库工具栏和旁边的字幕列表，仍可在视频中查词和摘句。','Hide the ZIKU toolbar and transcript. You can still look up words and mine sentences in the video.');
+  $('ytClicks').textContent=L('悬停查词，单击字幕中的词标为“学习中”。双击标为“认识”，再双击切换为“不认识”。','Hover to look up a word. Click once to mark it Learning. Double-click to mark it Known, then double-click again to mark it Unknown.');
+  browser.storage.onChanged.addListener((changes,area)=>{
+    if(area==='local'&&changes.settings)$('ytSubtitlesOnly').checked=!!changes.settings.newValue?.ytSubtitlesOnly;
+  });
   // One list holds what the popup shows and the order it shows it in: drag a row, or use its arrows.
   const ROWS = {
     colls: ['showColls', '搭配', 'Collocations'], words: ['showWords', '词组（没有搭配时显示）', 'Common words (when there are no collocations)'], phrase: ['showPhrase', '更长的词组（毫无悬念）', 'Longer phrase it belongs to (毫无悬念)'],

@@ -37,7 +37,7 @@ const fixture='<!doctype html><meta charset="utf-8"><title>ZIKU Test - YouTube</
    window.state=store;window.post=(m,s={url:location.href+'study.html'})=>handlers[0](m,s);
    window.trace=[];
    window.browser={runtime:{getURL:p=>new URL(p,location.href).href,onMessage:{addListener:f=>handlers.push(f),removeListener:f=>handlers.splice(handlers.indexOf(f),1)},
-     getManifest:()=>({version:'1.21.0'}),
+     getManifest:()=>({version:'1.21.1'}),
      sendMessage:async m=>{trace.push(m);return post(m,{tab,frameId:0,url:location.href})}},
     tabs:{get:async()=>tab,query:async()=>[tab],insertCSS:async(id,{code})=>{const el=document.createElement('style');el.textContent=code;document.head.append(el)},
       removeCSS:noop,sendMessage:async(id,msg)=>handlers.slice(1).forEach(h=>h(msg)),onUpdated:event,onRemoved:event},
@@ -71,7 +71,71 @@ const fixture='<!doctype html><meta charset="utf-8"><title>ZIKU Test - YouTube</
  await loc('.han .word').waitFor();
  assert.equal(await loc('.han').textContent(),'我还以为你不会来了。');
  assert.equal(await loc('.en').textContent(),'I thought you weren’t coming.');
- await page.locator('.han .word').filter({hasText:'以为'}).click();
+ // Exercise the actual extension controls in isolated documents against the
+ // same in-memory settings and word database as the simulated YouTube tab.
+ async function preferences(name) {
+   const ui=await browser.newPage();
+   ui.setDefaultTimeout(6000);
+   ui.on('pageerror',e=>{errors.push(e.message);console.error(e)});
+   await ui.route('**/*',route=>{
+     const p=new URL(route.request().url()).pathname.slice(1);
+     if(p==='favicon.ico')return route.fulfill({status:204});
+     if(!/^(?:lib\/)?[\w.-]+\.(?:js|css|html)$/.test(p))return route.abort();
+     return route.fulfill({path:path.join(root,p)});
+   });
+   await ui.exposeFunction('callZiku',m=>page.evaluate(m=>post(m),m));
+   await ui.exposeFunction('readZiku',()=>page.evaluate(()=>window.state));
+   await ui.exposeFunction('changeZiku',patch=>page.evaluate(patch=>browser.storage.local.set(patch),patch));
+   await ui.addInitScript(()=>{
+     window.browser={
+       tabs:{query:async()=>[{id:7,url:'https://www.youtube.com/watch?v=ABCDEFGHIJK'}]},
+       runtime:{getManifest:()=>({version:'1.21.1'}),sendMessage:m=>window.callZiku(m)},
+       storage:{onChanged:{addListener(){}},local:{get:()=>window.readZiku(),set:patch=>window.changeZiku(patch)}}
+     };
+   });
+   await ui.goto('https://ziku.test/'+name+'.html');
+   await ui.locator('#ytModeLabel').filter({hasText:'Subtitles only'}).waitFor();
+   return ui;
+ }
+ const word=page.locator('.han .word[data-key="以为"]');
+ const historyForWord=()=>page.evaluate(()=>trace.filter(x=>x.type==='setStatus'&&x.key==='以为').map(x=>x.status));
+ const status=()=>page.evaluate(async()=>(await post({type:'statuses',keys:['以为']}))['以为']);
+ const toggle=async(on,source)=>{
+   const ui=await preferences(source);
+   const setting=ui.locator('#ytSubtitlesOnly');
+   assert.equal(await setting.isChecked(),!on);
+   await setting.setChecked(on);
+   await page.waitForFunction(v=>state.settings.ytSubtitlesOnly===v,on);
+   await ui.close();
+   for(const name of ['controls','transcript']){
+     await page.locator('[data-zk="'+name+'"]').waitFor({state:on?'detached':'visible'});
+   }
+   await loc('.han .word').waitFor();
+ };
+ await toggle(true,'options');
+ await page.evaluate(()=>{
+   window.playerDoubleClicks=0;
+   document.getElementById('movie_player').addEventListener('dblclick',()=>window.playerDoubleClicks++);
+ });
+ await word.hover();await loc('.card .name').waitFor();
+ assert.deepEqual(await historyForWord(),[]);
+ await word.click();await delay(500);
+ assert.equal(await status(),1);
+ assert.deepEqual(await historyForWord(),[1]);
+ // A pair must be a single status write, with no temporary Learning state.
+ await word.dblclick();await delay(500);assert.equal(await status(),0);
+ await word.dblclick();await delay(500);assert.equal(await status(),2);
+ await word.dblclick();await delay(500);assert.equal(await status(),0);
+ assert.deepEqual(await historyForWord(),[1,0,2,0]);
+ assert.equal(await page.evaluate(()=>window.playerDoubleClicks),0);
+ await word.click();await delay(500);assert.equal(await status(),1);
+ await toggle(false,'popup');
+ assert.equal(await loc('.row.current .word[data-key="以为"]').getAttribute('data-status'),'1');
+ await page.locator('.row.current .word[data-key="以为"]').click();await delay(450);
+ assert.deepEqual(await historyForWord(),[1,0,2,0,1]);
+ await page.keyboard.press('Escape');
+ await word.hover();await loc('.card .name').waitFor();
+ console.log('Subtitles only, both settings controls, click, double-click, hover and transcript checks passed.');
  await loc('.card .name').waitFor();
  assert.equal(await loc('.card .name').textContent(),'以为');
  assert.equal(await loc('.card .py').textContent(),'yǐ wéi');
@@ -83,11 +147,16 @@ const fixture='<!doctype html><meta charset="utf-8"><title>ZIKU Test - YouTube</
  assert.match(saved[0].url,/\?v=ABCDEFGHIJK&t=3s/);assert.equal(saved[0].translation,'I thought you weren’t coming.');
  await page.keyboard.press('Escape');
  await button('Show pinyin').click();await loc('.han rt').waitFor();
+ await word.locator('rt').dblclick();await delay(500);assert.equal(await status(),0);
  await button('Next line').click();await delay(150);
  assert.equal(await page.evaluate(()=>document.querySelector('video').currentTime),6);
  await button('Save current sentence with timestamp').click();await delay(220);
  saved=await page.evaluate(()=>state.saved);assert.equal(saved[0].sentence,'明天见。');assert.equal(saved[0].key,'');
  await button('Reading mode').click();await loc('.reader .word').waitFor();
+ await toggle(true,'popup');
+ assert.equal(await page.locator('.reader:visible').count(),0);
+ await toggle(false,'options');
+ await button('Reading mode').click();
  await button('Back to video').click();
  await button('Vocabulary').click();await loc('.row [data-state]').waitFor();
  await button('Transcript').click();

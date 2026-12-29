@@ -37,7 +37,8 @@ self.ZkYoutubeReader = function(options){
   let selected=null,trail=[],oldCaption=null,oldStyle=null,lastAd=false,liveTag='',lastText='',lastCheck=0;
   const state=new Map(),rows=new Map(),fmt=ms=>{const n=Math.floor(ms/1000);return (n>=3600?Math.floor(n/3600)+':':'')+String(Math.floor(n/60)%60).padStart(2,'0')+':'+String(n%60).padStart(2,'0')};
   const enabled=()=>!!config&&!dead&&config.enabled!==false&&!config.disabledSites?.includes(location.hostname);
-  const active=()=>enabled()&&!prefs.off;
+  const compact=()=>!!config?.ytSubtitlesOnly;
+  const active=()=>enabled()&&(!prefs.off||compact());
   const ad=()=>host.classList.contains('ad-showing')||host.classList.contains('ad-interrupting');
   const gap=()=>node('span','gap');
   const title=()=>document.title.replace(/ - YouTube$/,'');
@@ -67,7 +68,16 @@ self.ZkYoutubeReader = function(options){
   function storage(changes,area){
     if(area!=='local'||dead)return;
     if(changes.settings){
-      config={...config,...changes.settings.newValue};
+      const wasCompact=compact(),wasActive=active();
+      config={...config,ytSubtitlesOnly:false,...changes.settings.newValue};
+      if(wasCompact!==compact()){
+        close();
+        if(compact()){
+          looping=autoPause=false;
+          if(reading)readMode(false);
+        }
+        if(!wasActive&&active()){lastText='';retry()}
+      }
       if(!enabled())unmount();else{if(!mounted&&raw.length)mount();refresh()}
     }
     if(changes.saved&&mounted)reloadSaved();
@@ -89,9 +99,13 @@ self.ZkYoutubeReader = function(options){
   }
   function place(){
     if(dead||!mounted)return;
+    if(player.el.parentNode!==host)host.append(player.el);
+    if(compact()){
+      // Remove the hosts too so YouTube gets all the space back in both layouts.
+      controls.el.remove();rail.el.remove();return;
+    }
     const {watch,below,side}=anchors();
     if(!below)return;
-    if(player.el.parentNode!==host)host.append(player.el);
     if(controls.el.parentNode!==below){
       if(below.id==='below')below.prepend(controls.el);
       else {const anchor=[...below.children].find(e=>e.contains(host));if(anchor)anchor.after(controls.el);else below.prepend(controls.el)}
@@ -112,6 +126,8 @@ self.ZkYoutubeReader = function(options){
   function dispose(){
     dead=true;unmount();abort.abort();browser.runtime.onMessage.removeListener(message);browser.storage.onChanged.removeListener(storage);
     clearTimeout(delay);clearTimeout(snap);renderId++;observer.disconnect();
+    for(const action of clicks.values())clearTimeout(action.timer);
+    clicks.clear();
   }
   function restore(){
     if(oldCaption){if(oldCaption.style.getPropertyValue('opacity')==='0'){
@@ -186,7 +202,7 @@ self.ZkYoutubeReader = function(options){
     await Promise.all(waiting);
   }
   function refresh(){
-    if(!mounted)return;toolbar();
+    if(!mounted)return;place();toolbar();
     if(!active()){close();box.hidden=true;restore();return}
     draw();display(current,true);
   }
@@ -200,6 +216,7 @@ self.ZkYoutubeReader = function(options){
   }
   function toolbar(){
     if(!mounted||dead)return;
+    if(compact()){rail.el.hidden=true;return}
     const logo=btn(' ZIKU',prefs.off?'Resume ZIKU subtitles':'Hide ZIKU subtitles',()=>toggle('off'),'logo');
     logo.prepend(node('b','','字'));bar.replaceChildren(logo);
     rail.el.hidden=!active()||!prefs.open&&!reading;
@@ -290,7 +307,7 @@ self.ZkYoutubeReader = function(options){
   }
   function draw(){
     const serial=++renderId;
-    if(!mounted||!active()||rail.el.hidden)return;
+    if(!mounted||!active()||compact()||rail.el.hidden)return;
     if(selected&&!selected.inPlayer)close();
     const prev=list.scrollTop;rows.clear();list.replaceChildren();
     const tabButton=(name,key)=>btn(name,name,()=>{close();tab=key;query.value='';list.scrollTop=0;draw()},'tab'+(tab===key?' active':''));
@@ -368,6 +385,31 @@ self.ZkYoutubeReader = function(options){
     }
     frag.append(l.text.slice(a));el.replaceChildren(frag);
   }
+  // The first click opens the card immediately. Wait for a second click before
+  // writing Learning so a double-click toggles the original status only once.
+  const clicks=new Map();
+  function cancelClick(key){
+    const prev=clicks.get(key);
+    if(prev){clearTimeout(prev.timer);clicks.delete(key)}
+  }
+  function captionClick(el,w,e){
+    const prev=clicks.get(w.key);
+    const now=performance.now();
+    const second=prev?.el===el&&(now-prev.time<350||e.detail===2||e.detail===4);
+    cancelClick(w.key);
+    if(second){
+      setStatus(w,prev.status===0?2:0);
+      return;
+    }
+    const action={el,time:now,status:state.get(w.key)??w.status};
+    clicks.set(w.key,action);
+    action.timer=setTimeout(()=>{
+      if(clicks.get(w.key)!==action)return;
+      // Keep the original state for slower, OS-recognized double-clicks.
+      action.timer=setTimeout(()=>cancelClick(w.key),900);
+      if(active()&&mounted)setStatus(w,1,true);
+    },350);
+  }
   function word(l,w,py,inPlayer){
     const el=node('span','word');el.tabIndex=0;el.setAttribute('role','button');el.lang='zh';
     el.dataset.key=w.key;el.dataset.status=state.get(w.key)??w.status;
@@ -386,7 +428,12 @@ self.ZkYoutubeReader = function(options){
         hover=setTimeout(()=>open(false),inPlayer?100:320);
     };
     el.onpointerleave=leave;
-    el.onclick=e=>{e.stopPropagation();open(true)};
+    el.onclick=e=>{
+      e.stopPropagation();open(true);
+      if(inPlayer&&e.isTrusted&&e.button===0&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!e.shiftKey)
+        captionClick(el,w,e);
+    };
+    if(inPlayer)el.ondblclick=e=>{e.preventDefault();e.stopPropagation()};
     el.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();open(true)}};
     return el;
   }
@@ -481,7 +528,8 @@ self.ZkYoutubeReader = function(options){
     try{if(!card.matches(':popover-open'))card.showPopover()}catch(_){}
     paint();position();
   }
-  async function setStatus(w,n){
+  async function setStatus(w,n,fromSingle=false){
+    if(!fromSingle)cancelClick(w.key);
     if(n==='ignore'){
       if(ignore.has(w.key))ignore.delete(w.key);else ignore.add(w.key);
     }else{
@@ -490,7 +538,7 @@ self.ZkYoutubeReader = function(options){
     }
     await api.set({ytReaderIgnored:[...ignore]});paint();
     if(selected?.data)drawCard();
-    tip(w.form+' · '+(ignore.has(w.key)?'Ignored':['Known','Tracking','Unknown'][state.get(w.key)??2]));
+    tip(w.form+' · '+(ignore.has(w.key)?'Ignored':['Known','Learning','Unknown'][state.get(w.key)??2]));
   }
   async function pronounce(o){
     const region=config.studyRegion==='CN'?'CN':'TW';
@@ -503,6 +551,7 @@ self.ZkYoutubeReader = function(options){
   }
   async function mineLine(l,w,anki=false){
     if(!l||pending||ad())return;
+    if(w)cancelClick(w.key);
     pending=true;video.pause();
     const msg={url:link(l),title:title()+' · '+fmt(l.start),sentence:l.text,caption:{id,ms:l.start,en:l.en||''}};
     if(w){

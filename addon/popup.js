@@ -91,6 +91,13 @@
     const cur = (await browser.storage.local.get('settings')).settings || {};
     await browser.storage.local.set({ settings: { ...cur, ...patch } });
   }
+  if(/(^|\.)youtube\.com$/i.test(host)){
+    $('ytQuick').hidden=false;
+    $('ytModeLabel').textContent=L('YouTube 只显示字幕','YouTube · Subtitles only');
+    $('clickHint').textContent=L('视频字幕：单击标为学习中，双击在认识和不认识之间切换。','In video subtitles, click for Learning. Double-click to switch between Known and Unknown.');
+    $('ytSubtitlesOnly').checked=!!s.ytSubtitlesOnly;
+    $('ytSubtitlesOnly').onchange=()=>save({ytSubtitlesOnly:$('ytSubtitlesOnly').checked});
+  }
   $('enabled').onchange = () => save({ enabled: $('enabled').checked });
   const G0 = { on: true, lv: { 5: false, 6: true, 7: true }, hidden: [] };
   $('gram').checked = { ...G0, ...(s.gram || {}) }.on;

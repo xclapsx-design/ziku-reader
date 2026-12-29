@@ -9,7 +9,7 @@ button:disabled{opacity:.52;cursor:default}svg{display:block;width:18px;height:1
 :host([data-zk=player]){position:absolute;inset:0;z-index:56;pointer-events:none;container-type:inline-size}
 .caption{display:flex;align-items:center;flex-direction:column;position:absolute;width:100%;text-align:center;bottom:max(12%,68px);text-shadow:0 1px 3px #000;margin:0;gap:5px;user-select:none}
 .han,.en{pointer-events:auto;background:#07080bce;color:#fff;max-width:95%;border-radius:6px;padding:.08em .34em .14em;overflow-wrap:anywhere}
-.han{font:700 clamp(18px,3.9cqw,63px)/1.46 var(--zh);letter-spacing:.035em}
+.han{touch-action:manipulation;font:700 clamp(18px,3.9cqw,63px)/1.46 var(--zh);letter-spacing:.035em}
 .han.long{font-size:clamp(16px,2.65cqw,41px);max-height:4.8em;overflow:auto}
 .en{font:450 clamp(13px,2cqw,31px)/1.4 "Segoe UI",sans-serif;padding:2px 8px;max-height:3.1em;overflow:auto}
 .word{cursor:pointer;white-space:nowrap;display:inline-block;border-radius:4px;pointer-events:auto}

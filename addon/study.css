@@ -1,0 +1,23 @@
+:root{color-scheme:light;--paper:#f7f8f5;--card:#fff;--text:#172f32;--muted:#536868;--line:#d8e2de;--accent:#006a61;--tint:#e3f3ed;--warn:#a43f28}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--paper:#111919;--card:#192526;--line:#364546;--text:#f4faf9;--muted:#afc6c4;--accent:#70dec2;--tint:#1e3c35;--warn:#ff998a}}
+:root[data-theme=dark]{color-scheme:dark;--paper:#111919;--card:#192526;--line:#364546;--text:#f4faf9;--muted:#afc6c4;--accent:#70dec2;--tint:#1e3c35;--warn:#ff998a}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--text);font:15px/1.5 system-ui,"Microsoft YaHei",sans-serif}
+header{border-bottom:1px solid var(--line);background:var(--card)}header>div,main{max-width:1120px;margin:auto;padding:0 26px}
+header>div,.heading,.line,.entry,.item,nav,#actions,.switch,.buttons,#period{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header>div,.heading,.line,.entry,.item{justify-content:space-between}header>div{height:70px}header strong{font-size:20px}
+i{display:inline-grid;place-items:center;border-radius:9px;width:35px;height:35px;background:var(--accent);color:var(--card);font:600 22px serif;margin-right:6px}
+main{padding-bottom:64px}h1{font-size:32px;letter-spacing:-.03em;margin:0}h2{font-size:17px;margin:14px 0 6px}.heading{padding:28px 0 20px}
+button,select,input{font:inherit;accent-color:var(--accent)}button,select{border:1px solid var(--line);background:var(--card);color:var(--text);cursor:pointer;padding:7px 13px;border-radius:8px;font-size:14px;font-weight:550}
+button:hover,button:focus-visible{border-color:var(--accent);color:var(--accent)}button[aria-pressed=true],.main{background:var(--accent);color:var(--card);border-color:var(--accent)}
+button.main:hover,button.main:focus-visible{color:var(--card);filter:brightness(.9)}button:disabled{opacity:.55;cursor:default}#period{gap:4px}
+#setup:not(:empty),#notice:not(:empty){border-radius:10px;padding:12px 16px;margin:0 0 16px;color:var(--accent);background:var(--tint)}
+.metrics,#list,details,.graph,.empty{background:var(--card);border:1px solid var(--line);border-radius:14px}
+.metrics{display:grid;grid-template-columns:repeat(5,1fr);overflow:hidden}.metric{padding:19px 16px}.metric+.metric{border-left:1px solid var(--line)}
+.metric strong{display:block;font-size:27px;line-height:1.3;font-variant-numeric:tabular-nums}
+.muted,small,#desc,.metric span,.note{font-size:13px;color:var(--muted)}
+.graphs{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}.graph{padding:14px 18px}.bars{display:flex;align-items:end;height:72px;gap:4px;margin:8px 0}.bar{flex:1;background:var(--accent);border-radius:4px 4px 0 0;opacity:.78;min-height:2px}.bar:last-child{opacity:1}.bar.none{background:var(--line)}
+nav{border-bottom:1px solid var(--line);margin-top:24px;gap:6px}nav button,nav button[aria-pressed=true]{padding:10px 12px;border-radius:0;border:none;border-bottom:3px solid transparent;background:transparent;color:var(--muted)}
+nav button[aria-pressed=true]{color:var(--accent);border-color:var(--accent)}.line{margin:12px 0}#desc{margin:0;max-width:680px}
+.entry{padding:16px 18px}.entry+.entry,.item+.item{border-top:1px solid var(--line)}.term{min-width:0;flex:1 1 290px}.entry b{font-size:22px;letter-spacing:.02em}.entry .py{font-weight:500;margin-left:10px;color:var(--muted)}.meaning{margin:3px 0;overflow-wrap:anywhere}.sentence{font-size:20px;line-height:1.7;margin:6px 0 3px}mark{background:var(--tint);color:var(--accent);border-radius:5px;padding:1px 4px;font-weight:650}.tag{font-size:12px;padding:3px 8px;border-radius:5px;background:var(--tint);color:var(--accent);font-weight:650}
+#more{margin:18px auto}#more:not([hidden]){display:block}.empty{padding:32px;text-align:center;border:none}details{padding:18px;margin-top:26px}summary{cursor:pointer;font-weight:650}.switch,.item{margin:10px 0;padding:6px 0}input[type=checkbox]{width:18px;height:18px;cursor:pointer}.danger{color:var(--warn)}a{color:var(--accent)}.note{max-width:760px}.buttons{gap:6px}.item{overflow-wrap:anywhere}
+@media(max-width:800px){.metrics{grid-template-columns:repeat(3,1fr)}.metric{padding:12px}.metric+.metric{border:0}.metric strong{font-size:23px}.graphs{grid-template-columns:1fr}.heading{padding-top:16px}main,header>div{padding-left:14px;padding-right:14px}h1{font-size:26px}.entry{padding:12px}nav button,nav button[aria-pressed=true]{padding:8px 4px;font-size:13px}.buttons{width:100%}.buttons button{font-size:13px;padding:6px 8px}.term{flex-basis:100%}}

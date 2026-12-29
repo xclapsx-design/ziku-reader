@@ -28,7 +28,7 @@ const DEFAULT_SETTINGS = {
   // what the popup shows, and how it looks (settings page, with a live preview)
   showTrad: true, showPinyin: true, showZhuyin: false, showEn: true, showZh: false, showColls: true, showWords: true,
   showPhrase: true, showOther: true, showCL: true, showTw: false, showNote: false, showStatus: true, showHints: true,
-  toneColors: true, colorHead: false, colorColls: true,
+  toneColors: true, colorHead: true, studyRegion: "TW", studyRecordings: false, colorColls: true,
   popOrder: ['colls', 'words', 'phrase', 'word', 'en', 'zh', 'note'], // top to bottom
   tone1: '', tone2: '', tone3: '', tone4: '', tone5: '', // '' = the Learn Tones colours
   popTheme: 'yellow', customBg: '#ffffbf', customFg: '#000000', customWord: '#7070e0', popSize: 18, senseCount: 5, collCount: 4,
@@ -119,6 +119,7 @@ async function init() {
   for (const k of Object.keys(overrides)) segmenter.addWord(k);
   applyCustom();
   recordHistory();
+  await ZkStudy.init();
   syncAuth = stored.syncAuth || null;
   if (stored.syncState) syncState = stored.syncState;
   if (stored.syncDoc) syncDoc = ZkSync.normalize(stored.syncDoc);
@@ -202,7 +203,8 @@ function setStatusLocal(key, status) {
   scheduleSave();
 }
 
-function setStatus(key, status) {
+function setStatus(key, status, countLearned=true) {
+  if(countLearned && status===KNOWN)ZkStudy.learned(key,statusOf(key),status);
   setStatusLocal(key, status);
   syncDoc.words[key] = [status, Date.now()];
   markSyncDirty();
@@ -380,6 +382,9 @@ ${P} .zk-colls { ${zl(fs, th.fg, 'margin-top: 3px !important;')} }
 ${P} .zk-c { ${zl(fs, th.word, 'display: inline-block !important; margin-right: 0.8em !important; white-space: nowrap !important;')} }
 ${P} .zk-c.zk-here { text-decoration: underline 2px ${th.mute} !important; text-underline-offset: 3px !important; }
 ${P} .zk-lb { ${zl(fs, th.label, inl + ' font-weight: bold !important; margin-right: 0.6em !important;')} }
+${P} .zk-section { ${zl(small, th.label, 'font-weight: bold !important; margin: 5px 0 2px !important;')} }
+${P} .zk-detail { ${zl(fs,th.fg,'padding: 5px 0 !important; border-top: 1px solid '+th.line+' !important;')} }
+${P} .zk-example { ${zl(Math.max(13,px-2)+'px',th.mute,'margin-top: 2px !important;')} }
 ${P} .zk-st { ${zl(small, th.mute, 'margin-top: 3px !important;')} }
 ${P} .zk-g { ${zl(fs, th.fg)} }
 ${P} .zk-gh { ${zl(fs, th.label, 'font-weight: bold !important; margin-top: 2px !important;')} }
@@ -437,13 +442,17 @@ function updateBadge(tabId) {
 function pageSummary(tabId) {
   const frames = tabStats.get(tabId);
   let known = 0, total = 0;
-  const unknownWords = new Set(), learningWords = new Set();
+  const freq = new Map(), unknownWords = new Set(), learningWords = new Set();
   if (frames) for (const f of frames.values()) {
     known += f.known; total += f.total;
+    for (const [k,n] of f.frequency||[]) freq.set(k,(freq.get(k)||0)+n);
     f.unknownWords.forEach(w => unknownWords.add(w));
     f.learningWords.forEach(w => learningWords.add(w));
   }
-  return { known, total, unknown: unknownWords.size, learning: learningWords.size };
+  const top=[...freq].sort((a,b)=>b[1]-a[1]).slice(0,10).map(([key,n])=>({key,n, ...ZkInsights.detailsBrief(key)}));
+  const pct=total?100*known/total:0;
+  return { known,total,unknown:unknownWords.size,learning:learningWords.size,top,
+    level:pct>=98?0:pct>=95?1:pct>=90?2:3, gain:total?top.reduce((a,w)=>a+w.n,0)*100/total:0 };
 }
 
 browser.tabs.onUpdated.addListener((tabId, info) => {
@@ -719,6 +728,7 @@ async function lookup(key, ctx) {
   return {
     expl: (await loadExpl())[key] || '', note: u ? u[1] : '',
     own: own ? { en: own[3], tip: own[4], ex: own[5], reg: own[6] } : null,
+    ...ZkInsights.enrich(key,ctx,entries,before,after),
     entries, parts, via, variants: c.variants, colls, chunk,
     combos: u ? u[0].filter(x => !x.includes('…')) : combos, compounds: combos.map(t => ({ t: isTrad ? toTrad(t) : t, tones: tonesOf(t) }))
   };
@@ -728,9 +738,9 @@ async function lookup(key, ctx) {
 async function saveWord(msg) {
   const info = await lookup(msg.key, { form: msg.form, before: msg.before, after: msg.after });
   const e = info.entries[0];
-  const sentence = msg.before + msg.form + msg.after;
+  const sentence = msg.before + (msg.surface||msg.form) + msg.after;
   if (saved.some(x => x.w === msg.form && x.sentence === sentence)) return { ok: true, dup: true, status: statusOf(msg.key) };
-  saved.unshift({ w: msg.form, key: msg.key, pinyin: e ? e.pinyin : '', zhuyin: e ? e.zhuyin : '', def: e ? e.senses.slice(0, 2).join('; ') : '',
+  saved.unshift({ w: msg.form, surface:msg.surface, key: msg.key, pinyin: e ? e.pinyin : '', zhuyin: e ? e.zhuyin : '', def: e ? e.senses.slice(0, 2).join('; ') : '',
     colls: (info.colls.length ? info.colls : info.compounds).map(c => c.t).slice(0, 5), note: info.note || info.expl,
     sentence, before: msg.before, after: msg.after, url: msg.url || '', title: msg.title || '', t: Date.now() });
   meta.dirty = true;
@@ -746,7 +756,7 @@ async function fetchMoe(word) {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), 6000);
   try {
-    const r = await fetch('https://www.moedict.tw/uni/' + encodeURIComponent(word), { signal: ctl.signal });
+    const r = await fetch('https://www.moedict.tw/uni/' + encodeURIComponent(word), { signal: ctl.signal, credentials: 'omit', referrerPolicy: 'no-referrer' });
     if (!r.ok) return null;
     const j = await r.json();
     return j && Array.isArray(j.heteronyms) ? j : null;
@@ -856,6 +866,14 @@ browser.runtime.onMessage.addListener((msg, sender) => {
   return (async () => {
     await ready;
     switch (msg.type) {
+      case 'studySet': case 'studyReport': case 'studyClear': case 'studyDismiss':
+      case 'studyOff': case 'studyExport': case 'reading': case 'readingConfig':
+        return ZkStudy.handle(msg,sender);
+      case 'pronounce': return ZkVoice.speak(msg,sender);
+      case 'wordDetail': {
+        await loadDict();
+        return ZkInsights.details(msg.key,msg.form,msg.syl,msg.mode);
+      }
       case 'init': {
         if (sender.tab) injectCss(sender.tab.id, sender.frameId);
         return { settings };
@@ -953,7 +971,7 @@ browser.runtime.onMessage.addListener((msg, sender) => {
         return { ok: true, key, status: statusOf(key) };
       }
       case 'lookup': {
-        return { key: msg.key, status: statusOf(msg.key), ...(await lookup(msg.key, msg.ctx)) };
+        return { key: msg.key, status: statusOf(msg.key), activity: ZkStudy.config(sender).stats ? ZkStudy.stats(msg.key) : null, ...(await lookup(msg.key, msg.ctx)) };
       }
       case 'pageStats': {
         if (!sender.tab) return;
@@ -985,7 +1003,7 @@ browser.runtime.onMessage.addListener((msg, sender) => {
         for (const file of ['/lib/patterns.js', '/lib/engine.js', '/lib/gram.js']) await browser.tabs.executeScript(sender.tab.id, { file, frameId: sender.frameId });
         return true;
       }
-      case 'pageSummary': return pageSummary(msg.tabId);
+      case 'pageSummary': await loadDict(); return pageSummary(msg.tabId);
       case 'markPageKnown': {
         // every unknown (red) word on the tab, in every frame -> known; remember them for undo
         const tabId = msg.tabId ?? (sender.tab && sender.tab.id);
@@ -1022,7 +1040,7 @@ browser.runtime.onMessage.addListener((msg, sender) => {
         const clean = {};
         for (const [k, v] of Object.entries(data.words)) if ([0, 1, 2].includes(v)) clean[k] = v;
         if (!msg.merge) overrides = {};
-        for (const [k, v] of Object.entries(clean)) setStatus(k, v);
+        for (const [k, v] of Object.entries(clean)) setStatus(k, v, false);
         for (const k of Object.keys(clean)) segmenter.addWord(k);
         if (data.custom) {
           custom.add = [...new Set([...custom.add, ...(data.custom.add || [])])];

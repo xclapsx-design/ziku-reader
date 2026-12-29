@@ -1,4 +1,22 @@
-# 字库 Zìkù 1.17
+# 字库 Zìkù 1.18
+
+## 1.18 使用说明
+
+悬停时按 V 对比近义词和例句，B 看单字含义，Esc 返回词典。未收录辨析的词会列出相关词。词义提示和离合词匹配依据本地词典和常见用法规则，可能有遗漏。遇到“帮了我一个大忙”等离合词时按 X 保存原词及原句。汉字和拼音默认按声调上色，可在设置中修改。
+
+按 P 播放发音，Shift+P 切换到另一个地区。默认使用台湾普通话，可在“阅读记录”中切换。真人录音默认关闭，开启后按键才会向相应服务请求词语录音。没有录音时尝试使用设备上的普通话语音。
+
+在扩展菜单中按网站单独开启词频统计和例句采集。只统计前台页面中停留可见的词语，次数为估算值。阅读记录保留最近 30 天，最多保存 300 条候选例句。请避免在敏感页面启用。可在阅读记录中关闭网站、清除数据、查看今日、7 天或 30 天的趋势，并选择例句导出到 Anki。
+
+## Reading and pronunciation
+
+Hover and press V for comparisons, B for character meanings, X to save a recognized separable verb, and Esc to return. P plays the preferred region and Shift+P plays the other region. Usage comparisons are curated for selected groups. Other words show related vocabulary. Context hints and the 24 separable verb patterns are rule-based.
+
+Reading counts and sentence collection are separate opt-ins for each hostname. The journal ignores private tabs and frames. Visible occurrences are estimates. It stores 30 days of local counts and up to 300 sentence candidates outside backups and sync. Marking vocabulary known contributes to growth when counting is enabled. Review selected sentences before exporting a TSV or sending them to your configured AnkiConnect deck. Avoid enabling collection on sensitive sites.
+
+Online audio is off by default. If enabled, playback requests send the word to [Moedict](https://www.moedict.tw/) for Taiwan recordings or [Yue Tan's audio-cmn collection](https://github.com/hugolpz/audio-cmn) via GitHub for Mainland recordings. Availability and regional voice support vary. Playback falls back to a local device voice.
+
+## 简介
 
 Firefox 扩展（需要 Firefox 140 或更新版本）。自动给网页上的中文分词，按你掌握的程度上色：认识的词没有颜色，学习中是黄色，不认识是红色（默认透明度 50%）。
 

@@ -54,7 +54,7 @@
     // one entry the way Zhongwen lays it out: 剑 劍 jiàn
     const head = (word, trads, syl, zy) => {
       const h = el('div', 'zk-hd');
-      const name = (cls, w) => (s.colorHead ? toned(cls, w, tonesFor(w, syl)) : el('span', cls, w));
+      const name = (cls, w) => (s.colorHead !== false ? toned(cls, w, tonesFor(w, syl)) : el('span', cls, w));
       h.appendChild(name('zk-word', word));
       if (on('showTrad')) for (const t of new Set(trads)) if (t && t !== word) h.appendChild(name('zk-alt', t));
       if (syl && on('showPinyin')) h.appendChild(reading(syl, 'zk-py'));
@@ -131,6 +131,29 @@
     });
     part('colls', () => { if (on('showColls')) words(info.colls.slice(0, nColl), L('搭配', 'Used with')); });
     part('words', () => { if (more || (s.showWords !== false && !(info.colls.length && on('showColls')))) words(info.compounds.slice(0, nColl), L('词组', 'Words')); });
+    if(info.split && on('showPhrase')){
+      const line=el('div','zk-hd');
+      line.append(el('span','zk-lb',L('离合词','Split verb')),
+        toned('zk-word',info.split.base,info.split.tones),on('showPinyin')?reading(info.split.syl,'zk-py'):'');
+      out.append(line,el('div','zk-example',info.split.original+(en?' · '+info.split.en:'')+(!o.panel && s.showHints!==false?' · '+K('keyVerb','x')+L(' 存离合词',' Save verb'):'')));
+    }
+    if(o.detail){
+      out.append(parts.word);
+      const d=o.detail;
+      out.append(el('div','zk-section', d.mode==='break'? L('逐字看','Character meanings'):
+        d.related?L('相关词（不一定是近义词）','Related words · not necessarily synonyms'):L('近义词辨析','Compare usage')));
+      for(const item of d.rows){
+        const line=el('div','zk-detail');
+        line.append(toned('zk-word',item.word,tonesFor(item.word,item.syl)));
+        if(item.syl?.length&&on('showPinyin'))line.append(reading(item.syl,'zk-py'));
+        if(item.meaning)line.append(document.createTextNode(item.meaning));
+        if(item.example)line.append(el('div','zk-example',item.example));
+        out.append(line);
+      }
+      if(!d.rows.length)out.append(el('div','zk-note',L('暂无相关词。','No related entries found.')));
+      if(!o.panel)out.append(el('div','zk-st',L('Esc 返回词典','Esc · Back to dictionary')));
+      return out;
+    }
     for (const name of order) out.appendChild(parts[name]);
 
     // a joined word: the words inside it, only after D (or when nothing else is known)
@@ -143,6 +166,15 @@
     }
     if (more && info.variants.length) f.appendChild(el('div', 'zk-def', L('异体字 ', 'Variants ') + info.variants.join('、')));
 
+    const activity=info.activity;
+    if(activity && (activity.seen||activity.lookups)) {
+      const when=L('共 '+activity.days+' 天',activity.days+(activity.days===1?' day':' days'));
+      const label=L('近 30 天 · 出现 '+activity.seen+' 次 · 查过 '+activity.lookups+' 次',
+        '30d · Seen '+activity.seen+' · Looked up '+activity.lookups);
+      out.append(el('div','zk-st',label+' · '+when));
+      if(o.status===0 && activity.lookups>=3)
+        out.append(el('div','zk-section',L('常查的熟词 · '+K('keyLearning','2')+' 改为学习中','Worth reviewing · '+K('keyLearning','2')+' to move to Learning')));
+    }
     const st = STATUS[zhUi ? 'zh' : 'en'][o.status] || '', bits = [];
     if (st && on('showStatus') && !o.panel) bits.push(st);
     if (!o.panel) {
@@ -150,6 +182,10 @@
         ['keyAnki', 'a', '加到 Anki', 'add to Anki'], ['keyCopy', 'c', '复制', 'copy'], ['keyNext', 'n', '下一个词', 'next word'], ['keyGram', 'g', '语法', 'grammar'], ['keyLang', 'q', '中/英释义', 'definition language'],
         ['keyMerge', 'm', '合并', 'join'], ['keySplit', 's', '拆开', 'split']].map(([k, d, z, e]) => `${K(k, d)} ${L(z, e)}`).join('  '));
       else if (s.showHints !== false) bits.push(`${K('keyMore', 'd')} ${L('更多', 'more')}` + (en ? '' : `  ${K('keyEnglish', 'e')} ${L('英文', 'English')}`));
+    }
+    if(!o.panel && (more || s.showHints!==false)){
+      bits.push(K('keyPlay','p')+L(' 发音',' Listen'),K('keyCompare','v')+L(' 辨析',' Compare'));
+      if([...o.form].length>1)bits.push(K('keyBreak','b')+L(' 拆字',' Characters'));
     }
     if (bits.length) f.appendChild(el('div', 'zk-st', bits.join(' · ')));
     return out;

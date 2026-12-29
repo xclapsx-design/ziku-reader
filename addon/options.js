@@ -10,9 +10,9 @@
   const DEFAULTS = {
     hskSet: 'both', splitKnown: true, learningColor: '#ffd400', learningOpacity: 0.5, unknownColor: '#ff6b6b', unknownOpacity: 0.5,
     keyKnown: '1', keyLearning: '2', keyUnknown: '3', keyCycle: '`', keyAnki: 'a', keyDefine: 'w', keySplit: 's', keyMerge: 'm', keyLang: 'q', touchPanel: true,
-    keyMore: 'd', keyEnglish: 'e', keySave: 'r', keyCopy: 'c', keyNext: 'n', keyGram: 'g', popMode: 'hover', toneColors: true,
+    keyPlay:'p',keyBreak:'b',keyCompare:'v',keyVerb:'x',keyMore: 'd', keyEnglish: 'e', keySave: 'r', keyCopy: 'c', keyNext: 'n', keyGram: 'g', popMode: 'hover', toneColors: true,
     showTrad: true, showPinyin: true, showZhuyin: false, showEn: true, showZh: false, showColls: true, showWords: true, showPhrase: true, showOther: true, showCL: true, showTw: false,
-    showNote: false, showStatus: true, showHints: true, colorHead: false, colorColls: true, tone1: '', tone2: '', tone3: '', tone4: '', tone5: '', popOrder: [...ZkRender.ORDER], popTheme: 'yellow', customBg: '#ffffbf', customFg: '#000000', customWord: '#7070e0', uiTheme: 'auto', popSize: 18, senseCount: 5, collCount: 4, uiLang: 'zh', ankiFieldSource: '',
+    showNote: false, showStatus: true, showHints: true, colorHead: true, colorColls: true, tone1: '', tone2: '', tone3: '', tone4: '', tone5: '', popOrder: [...ZkRender.ORDER], popTheme: 'yellow', customBg: '#ffffbf', customFg: '#000000', customWord: '#7070e0', uiTheme: 'auto', popSize: 18, senseCount: 5, collCount: 4, uiLang: 'zh', ankiFieldSource: '',
     hoverUnderline: true, showBadge: true, enabled: true, disabledSites: [], backup: 'weekly',
     ankiUrl: 'http://127.0.0.1:8765', ankiDeck: '', ankiModel: '', ankiFieldWord: '', ankiFieldPinyin: '', ankiFieldZhuyin: '',
     ankiFieldMeaning: '', ankiFieldSentence: '', ankiFieldCombos: '', ankiTags: 'ziku', ankiSetLearning: true
@@ -41,7 +41,7 @@
     $('uo').textContent = Math.round(s.unknownOpacity * 100) + '%';
   }
 
-  for (const id of ['hskSet', 'popMode', 'keyMore', 'keyEnglish', 'keySave', 'keyCopy', 'keyNext', 'keyGram', 'uiTheme', 'backup', 'learningColor', 'unknownColor', 'keyKnown', 'keyLearning', 'keyUnknown', 'keyCycle', 'keyAnki', 'keyDefine', 'keySplit', 'keyMerge', 'keyLang', 'ankiUrl', 'ankiTags']) {
+  for (const id of ['hskSet', 'popMode', 'keyPlay','keyCompare','keyBreak','keyVerb','keyMore', 'keyEnglish', 'keySave', 'keyCopy', 'keyNext', 'keyGram', 'uiTheme', 'backup', 'learningColor', 'unknownColor', 'keyKnown', 'keyLearning', 'keyUnknown', 'keyCycle', 'keyAnki', 'keyDefine', 'keySplit', 'keyMerge', 'keyLang', 'ankiUrl', 'ankiTags']) {
     $(id).value = s[id];
     $(id).addEventListener('input', () => {
       const v = $(id).value;
@@ -99,9 +99,14 @@
   }
   function saveOrder() { setPop({ popOrder: [...$('order').children].map(x => x.dataset.id) }); }
   $('orderReset').onclick = () => setPop({ popOrder: [...ZkRender.ORDER] });
+  for(const [id,zh,en] of [['keyPlay','朗读（Shift 切换地区）','Listen (Shift for other region)'],['keyBreak','逐字解释','Character meanings'],['keyCompare','近义词辨析','Compare usage'],['keyVerb','保存离合词','Save split verb']]){
+    document.querySelector('label[for="'+id+'"]').textContent=L(zh,en);
+  }
+  $('openStudy').textContent=L('阅读记录、例句和发音设置','Reading, sentences & pronunciation');
+  $('openStudy').onclick=()=>browser.tabs.create({url:browser.runtime.getURL('study.html')});
   const TICKS = ['showTrad', 'showPhrase', 'showOther', 'showStatus', 'showPinyin', 'showZhuyin', 'showTw', 'showEn', 'showZh', 'showNote', 'showCL', 'showColls', 'showWords', 'toneColors', 'colorColls', 'colorHead', 'showHints'];
   const RANGES = ['popSize', 'senseCount', 'collCount'];
-  const SAMPLES = [['剑', '他买了一把剑。'], ['控制', '他学会了控制情绪。'], ['悬念', '这场比赛毫无悬念。'], ['还', '我还没还你钱呢。'], ['垃圾', '这里不能丢垃圾。'], ['穩定', '他的情緒很穩定。']];
+  const SAMPLES = [['特殊', '这次情况特殊。'],['忙','你帮了我一个大忙。'],['剑', '他买了一把剑。'], ['控制', '他学会了控制情绪。'], ['悬念', '这场比赛毫无悬念。'], ['还', '我还没还你钱呢。'], ['垃圾', '这里不能丢垃圾。'], ['穩定', '他的情緒很穩定。']];
   const css = document.createElement('style');
   document.head.appendChild(css);
   let pv = { word: SAMPLES[0][0], sentence: SAMPLES[0][1], more: false }, pvInfo = null, pvRun = 0;
@@ -332,7 +337,7 @@
       const d = document.createElement('div'), w = document.createElement('b'), p = document.createElement('p'), rm = document.createElement('button');
       d.className = 'sv';
       w.textContent = `${x.w}  ${x.pinyin}`;
-      p.append(x.before, Object.assign(document.createElement('mark'), { textContent: x.w }), x.after);
+      p.append(x.before, Object.assign(document.createElement('mark'), { textContent: x.surface||x.w }), x.after);
       rm.className = 'sec'; rm.textContent = L('删除', 'Delete');
       rm.onclick = async () => renderSaved(await msg({ type: 'removeSaved', t: x.t }));
       d.append(w, p);
@@ -343,7 +348,7 @@
   }
   $('savedExport').onclick = () => {
     const h = (t) => String(t || '').replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])).replace(/[\t\n\r]+/g, ' ');
-    const rows = savedRows.map(x => [h(x.w), h(x.pinyin), h(x.zhuyin), h(x.def), `${h(x.before)}<b>${h(x.w)}</b>${h(x.after)}`, h(x.colls.join('、')), h(x.note), h(x.url)].join('\t'));
+    const rows = savedRows.map(x => [h(x.w), h(x.pinyin), h(x.zhuyin), h(x.def), `${h(x.before)}<b>${h(x.surface||x.w)}</b>${h(x.after)}`, h(x.colls.join('、')), h(x.note), h(x.url)].join('\t'));
     download(`ziku-saved-${day()}.txt`, '#separator:tab\n#html:true\n#columns:词\t拼音\t注音\t释义\t例句\t搭配\t说明\t链接\n' + rows.join('\n'), 'text/plain');
   };
   renderSaved(await msg({ type: 'savedList' }));

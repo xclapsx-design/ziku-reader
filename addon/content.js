@@ -38,6 +38,9 @@
 
   const send = (msg) => browser.runtime.sendMessage(msg);
 
+  const reading=ZkEncounters({send,near,blockNodes,getOccs:n=>nodeOccs.get(n),makeRange,
+    isUnknown:key=>statusOf.get(key)===UNKNOWN,active:()=>active});
+
   // ---------------- occurrences & highlights ----------------
   function makeRange(o) {
     const r = document.createRange();
@@ -64,6 +67,7 @@
   }
   function enterBlock(block) {
     near.add(block);
+    reading.schedule();
     const nodes = blockNodes.get(block);
     if (nodes) for (const n of nodes) for (const o of nodeOccs.get(n) || []) if (o.node === n) paint(o, statusOf.get(o.key));
     queueGram(block);
@@ -167,19 +171,20 @@
   function sendStats() {
     if (!active) return;
     let known = 0, total = 0;
-    const unknownWords = [], learningWords = [];
+    const unknownWords = [], learningWords = [], frequency = [];
     for (const [key, set] of keyOccs) {
       const n = set.size;
       total += n;
       const st = statusOf.get(key);
       if (st === KNOWN) known += n;
       else if (st === LEARNING) learningWords.push(key);
-      else unknownWords.push(key);
+      else { unknownWords.push(key); frequency.push([key,n]); }
     }
-    const sig = `${location.href}|${known}/${total}/${unknownWords.length}/${learningWords.length}`;
+    frequency.sort((a,b)=>b[1]-a[1]);
+    const sig = [location.href,known,total,unknownWords.length,learningWords.length,JSON.stringify(frequency.slice(0,10))].join('|');
     if (sig === lastStats) return;
     lastStats = sig;
-    send({ type: 'pageStats', stats: { known, total, unknownWords, learningWords } }).catch(() => {});
+    send({ type: 'pageStats', stats: { known, total, unknownWords, learningWords, frequency } }).catch(() => {});
   }
 
   // forget text that has left the page, a little at a time
@@ -402,6 +407,7 @@
           }
         }
         for (const b of touched) queueGram(b);
+        reading.schedule();
         if (mouseX >= 0 && !hovered) requestHover();
         scheduleStats();
       }
@@ -446,9 +452,67 @@
     return null;
   }
 
+  let detail=null,detailId=0,lookupTimer=0,lastOpened=null,voiceId=0;
+  function noteLookup(o,info,touch){
+    if(lastOpened===o)return;
+    clearTimeout(lookupTimer);
+    lastOpened=o;
+    lookupTimer=setTimeout(async()=>{
+      if(touch?panelOcc!==o:hovered!==o||!tooltipWanted())return;
+      const activity=await reading.lookup(o.key);
+      if(!activity)return;
+      info.activity=activity;
+      if(!touch && hovered===o && tooltipWanted() && !card)renderTooltip(o,info);
+    },600);
+  }
+  async function showDetail(o,mode,touch=false){
+    const id=++detailId;
+    const info=await getHoverInfo(o);
+    const toggle=detail?.mode===mode && detail.o===o;
+    const data=toggle?null:await send({type:'wordDetail',mode,key:o.key,form:o.form,syl:info.entries[0]?.syl});
+    if(id!==detailId || (touch?panelOcc!==o:hovered!==o))return;
+    detail=data?{...data,mode,o}:null;
+    if(touch)renderPanel(o,o.form,info,false);else updateTooltip();
+  }
+  async function saveVerb(o){
+    const split=(await getHoverInfo(o)).split;
+    if(!split)return;
+    const c=sentenceFor(o,o.form);
+    const at=c.before.length+split.offset;
+    if(c.sentence.slice(at,at+split.original.length)!==split.original)return;
+    const result=await send({type:'saveWord',key:split.base,form:split.base,surface:split.original,
+      before:c.sentence.slice(0,at),after:c.sentence.slice(at+split.original.length),url:location.href,title:document.title});
+    toast(result.dup?L('已经存过了','Already saved'):L('已存离合词 ','Saved split verb · ')+split.base);
+  }
+  async function pronounce(o,other=false){
+    const id=++voiceId;
+    const region=(settings.studyRegion==='CN')!==other?'CN':'TW';
+    const tag=region==='TW'?'zh-TW':'zh-CN';
+    const name=region==='TW'?L('台湾','Taiwan'):L('大陆','Mainland');
+    const result=await send({type:'pronounce',word:o.key,region}).catch(()=>'device');
+    if(id!==voiceId||result==='cancel')return;
+    if(result==='recording'){toast(name+L(' · 真人录音',' · Recording'));return}
+    const fallback=()=>toast(L('没有可用的中文语音。请在阅读记录中开启真人录音或安装中文语音。','No Mandarin voice. Enable recordings in Reading or install a Mandarin voice.'));
+    if(!window.speechSynthesis)return fallback();
+    const synth=window.speechSynthesis;
+    let voices=synth.getVoices();
+    if(!voices.length){await new Promise(r=>setTimeout(r,300));voices=synth.getVoices()}
+    if(id!==voiceId)return;
+    const local=voices.filter(v=>v.localService && /^(zh[-_](CN|TW|Hans|Hant)|cmn|zh$)/i.test(v.lang));
+    const voice=local.find(v=>v.lang.toLowerCase().replace('_','-').endsWith(region.toLowerCase()))||
+      local.find(v=>v.lang.toLowerCase().includes(region==='TW'?'hant':'hans'))||local[0];
+    if(!voice)return fallback();
+    const utt=new SpeechSynthesisUtterance(o.form);
+    utt.lang=voice.lang||tag;utt.voice=voice;utt.rate=0.9;
+    utt.onstart=()=>toast(L('设备语音 · ','Device voice · ')+voice.lang);
+    utt.onerror=()=>{if(id===voiceId)fallback()};
+    synth.speak(utt);
+  }
+
   function setHover(o) {
     if (o === hovered) return;
     hovered = o;
+    detail=null;detailId++;lastOpened=null;clearTimeout(lookupTimer);
     more = false; english = false; card = null;
     if (hoverRange) { hoverHl.delete(hoverRange); hoverRange = null; }
     if (o) {
@@ -558,11 +622,13 @@
     try { info = await getHoverInfo(o); } catch (e) { return; }
     if (hovered !== o || !tooltipWanted() || card) return;
     ensureTooltip();
+    o.hasVerb=!!info.split;
+    noteLookup(o,info,false);
     renderTooltip(o, info);
     showTooltip();
   }
 
-  const viewOf = (o, extra) => ({ word: o.key, form: o.form, settings, status: statusOf.get(o.key), getZh: () => getZh(o.key), ...extra });
+  const viewOf = (o, extra) => ({ word: o.key, form: o.form, detail:detail?.o===o?detail:null, settings, status: statusOf.get(o.key), getZh: () => getZh(o.key), ...extra });
   function renderTooltip(o, info) {
     tooltip.replaceChildren(ZkRender.build(info, viewOf(o, { more, english, onLate: () => { if (hovered === o) positionTooltip(); } })));
   }
@@ -684,6 +750,7 @@
   function closePanel() {
     if (panel) panel.classList.remove('zk-show');
     if (panelRange) { hoverHl.delete(panelRange); panelRange = null; }
+    if(panelOcc){detail=null;detailId++;lastOpened=null;clearTimeout(lookupTimer)}
     panelOcc = null;
   }
   function btn(cls, text, fn) {
@@ -709,6 +776,7 @@
     let info;
     try { info = await getHoverInfo(o); } catch (e) { return; }
     if (panelOcc !== o) return;
+    noteLookup(o,info,true);
     renderPanel(o, form, info, false);
   }
   // small bubble next to the word: pinyin, one short meaning, the three status buttons and 更多
@@ -750,6 +818,12 @@
         panel.appendChild(row3);
       }
     }
+    const tools=el('div','zk-row');
+    tools.append(btn('zk-sm',L('发音','Listen'),()=>pronounce(o)),
+      btn('zk-sm',L('辨析','Compare'),()=>showDetail(o,'compare',true)),
+      btn('zk-sm',L('拆字','Characters'),()=>showDetail(o,'break',true)));
+    if(info.split)tools.append(btn('zk-sm',L('存离合词','Save verb'),()=>saveVerb(o)));
+    panel.append(tools);
     const row = el('div', 'zk-row zk-main');
     row.append(btn('zk-k' + (st === KNOWN ? ' zk-on' : ''), L('认识', 'Known'), () => setSt(KNOWN)),
       btn('zk-l' + (st === LEARNING ? ' zk-on' : ''), L('学习中', 'Learning'), () => setSt(LEARNING)),
@@ -902,7 +976,12 @@
     const o0 = hovered;
     if (keyMatches(e, k.keyGram || 'g')) return own(() => (e.shiftKey ? toggleGramLines() : showGrammar(o0)));
     if (tooltipWanted()) {
-      if (keyMatches(e, k.keyMore || 'd')) return own(() => { more = !more; card = null; updateTooltip(); });
+      if(keyMatches(e,k.keyVerb||'x') && o0.hasVerb)return own(()=>{if(!e.repeat)saveVerb(o0)});
+      if(e.key==='Escape' && detail)return own(()=>{detail=null;detailId++;updateTooltip()});
+      if(keyMatches(e,k.keyPlay||'p'))return own(()=>{if(!e.repeat)pronounce(o0,e.shiftKey)});
+      if(keyMatches(e,k.keyCompare||'v'))return own(()=>showDetail(o0,'compare'));
+      if(keyMatches(e,k.keyBreak||'b'))return own(()=>showDetail(o0,'break'));
+      if (keyMatches(e, k.keyMore || 'd')) return own(() => { more = !more; card = null; detail=null; detailId++; updateTooltip(); });
       if (keyMatches(e, k.keyEnglish || 'e') && k.showEn === false) return own(() => { english = !english; updateTooltip(); });
       if (keyMatches(e, k.keyCopy || 'c')) return own(() => copyWord(o0));
       if (keyMatches(e, k.keyNext || 'n')) return own(() => { const n = nextOcc(o0); if (n) setHover(n); });
@@ -970,6 +1049,7 @@
   function start() {
     if (active) return;
     active = true;
+    reading.start();
     CSS.highlights.set('zk-learning', hl[LEARNING]);
     CSS.highlights.set('zk-unknown', hl[UNKNOWN]);
     CSS.highlights.set('zk-hover', hoverHl);
@@ -1001,6 +1081,7 @@
   function stop() {
     if (!active) return;
     active = false;
+    reading.stop();
     gen++;
     observer && observer.disconnect();
     clearInterval(pruneTimer);
@@ -1053,6 +1134,11 @@
   });
 
   browser.storage.onChanged.addListener((changes, area) => {
+    if(area==='local' && changes.studySites && active){
+      reading.configure();
+      for(const set of keyOccs.values())for(const o of set)o.info=null;
+      if(hovered){lastOpened=null;updateTooltip()}
+    }
     if (area !== 'local' || !changes.settings) return;
     settings = { ...settings, ...(changes.settings.newValue || {}) };
     const want = computeActive();

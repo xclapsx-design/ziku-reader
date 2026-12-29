@@ -24,11 +24,43 @@
   $('site').checked = !s.disabledSites.includes(host);
   $('site').disabled = !host;
   const page = await browser.runtime.sendMessage({ type: 'pageSummary', tabId: tab.id });
-  if (page.total >= 20 && s.enabled) {
+  if(s.uiLang==='en')$('ver').textContent='v'+browser.runtime.getManifest().version+' · Context, audio & reading';
+  $('shortcuts').textContent=L('快捷键','Keyboard shortcuts');
+  $('extraKeys').textContent=[[s.keyPlay||'p',L('发音','Listen')],[s.keyCompare||'v',L('辨析','Compare')],[s.keyBreak||'b',L('拆字','Characters')],[s.keyVerb||'x',L('保存离合词','Save split verb')]].map(([k,t])=>k.toUpperCase()+' '+t).join(' · ');
+  const openReading=()=>{browser.tabs.create({url:browser.runtime.getURL('study.html')});window.close()};
+  $('study').textContent=L('阅读记录和例句','Reading & sentences');
+  $('study').onclick=openReading;
+  $('localTitle').textContent=L('仅保存在本机 · 当前网站','On this site · stored locally');
+  $('statsLabel').textContent=L('记录阅读和查词次数','Count words and lookups');
+  $('mineLabel').textContent=L('自动收集生词例句','Collect sentences for unknown words');
+  const enabledHere=!!host && /^https?:/.test(tab.url) && !tab.incognito;
+  const savedSites=(await browser.storage.local.get('studySites')).studySites||{};
+  $('statsHere').checked=!!savedSites[host]?.stats;
+  $('mineHere').checked=!!savedSites[host]?.mine;
+  $('studyNote').textContent=enabledHere?L('仅当前域名，保留 30 天。请勿在敏感网站开启。','This hostname only · 30 days. Avoid sensitive sites.'):L('请在普通网页上开启。','Available on regular web pages only.');
+  for(const id of ['statsHere','mineHere']){
+    $(id).disabled=!enabledHere;
+    $(id).onchange=async()=>{
+      const ok=await browser.runtime.sendMessage({type:'studySet',tabId:tab.id,host,stats:$('statsHere').checked,mine:$('mineHere').checked});
+      if(!ok){$(id).checked=!$(id).checked;$('studyNote').textContent=L('请重新打开弹窗。','Reopen this menu and try again.')}
+    };
+  }
+  if (page.total > 0 && s.enabled) {
     $('page').hidden = false;
     const pct = Math.floor((page.known / page.total) * 100);
     $('pct').textContent = L(`本页认识 ${pct}%`, `You know ${pct}% of this page`);
-    $('pct').className = 'pct ' + (pct >= 95 ? 'g' : pct >= 85 ? 'y' : 'r');
+    const level=L(['轻松','适合泛读','有挑战','需精读'],['Comfortable','Productive','Challenging','Intensive'])[page.level];
+    $('pct').textContent=pct+'% · '+level;
+    $('pct').className = 'pct ' + (pct >= 95 ? 'g' : pct >= 90 ? 'y' : 'r');
+    if(page.top?.length){
+      $('impact').hidden=false;
+      $('impactTitle').textContent=L('学会这 '+page.top.length+' 个词','Learn '+page.top.length+(page.top.length===1?' word':' words'))+' · +'+page.gain.toFixed(1)+L(' 个百分点',' pts');
+      for(const {key,n,py,meaning} of page.top){
+        const row=document.createElement('div');row.style.margin='6px 0';
+        const label=document.createElement('b');label.textContent=key+'  ×'+n;
+        row.append(label,'  '+py+' · '+meaning);$('focusWords').append(row);
+      }
+    }
     $('pageInfo').textContent = L(`生词 ${page.unknown} 个，学习中 ${page.learning} 个（共 ${page.total} 个词次）`, `${page.unknown} unknown, ${page.learning} learning (${page.total} words in all)`);
     if (page.unknown) { $('markAll').hidden = false; $('markAll').textContent = L(`本页 ${page.unknown} 个生词全部标成认识`, `Mark all ${page.unknown} unknown words known`); }
   }

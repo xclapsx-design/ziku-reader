@@ -787,6 +787,7 @@ async function saveWord(msg) {
   if (saved.some(x => x.w === msg.form && x.sentence === sentence)) return { ok: true, dup: true, status: statusOf(msg.key) };
   saved.unshift({ w: msg.form, surface:msg.surface, key: msg.key, pinyin: e ? e.pinyin : '', zhuyin: e ? e.zhuyin : '', def: e ? e.senses.slice(0, 2).join('; ') : '',
     colls: (info.colls.length ? info.colls : info.compounds).map(c => c.t).slice(0, 5), note: info.note || info.expl,
+    ...(msg.caption ? { translation: String(msg.caption.en || '').slice(0,1000), videoId:msg.caption.id, ms:msg.caption.ms } : {}),
     sentence, before: msg.before, after: msg.after, url: msg.url || '', title: msg.title || '', t: Date.now() });
   meta.dirty = true;
   await browser.storage.local.set({ saved, meta });
@@ -924,6 +925,34 @@ browser.runtime.onMessage.addListener((msg, sender) => {
       case 'init': {
         if (sender.tab) injectCss(sender.tab.id, sender.frameId);
         return { settings };
+      }
+      case 'captionSettings': return {settings};
+      case 'captionWords': {
+        await loadDict();
+        return msg.texts.slice(0,80).map(text => {
+          const s=simplify(text), segments=joinSingles(segmenter.segment(text));
+          return segments.map(([a,b,form,key])=>{
+            const want=ZkDict.reading(key,s.slice(0,a),s.slice(b));
+            const rows=dict.get(key)||[];
+            const row=(want&&rows.find(x=>x[1].toLowerCase()===want))||
+              rows.find(x=>!/^[A-Z]/.test(x[1])&&!/variant of/.test(x[2]))||rows[0];
+            const py=row?.[1]||syllablesOf(key).join(' ');
+            return {a,b,form,key,status:statusOf(key),py:pinyinMarks(py)};
+          });
+        });
+      }
+      case 'captionSaved': return saved.filter(x=>x.videoId===msg.id).map(x=>({key:x.key,w:x.w,ms:x.ms,sentence:x.sentence,t:x.t}));
+      case 'captionSentence': {
+        const {sentence,caption,url,title}=msg;
+        if(!sentence||sentence.length>800||!caption||!Number.isFinite(caption.ms))return {ok:false};
+        if(saved.some(x=>x.videoId===caption.id&&x.ms===caption.ms&&x.sentence===sentence&&!x.key))
+          return {ok:true,dup:true};
+        saved.unshift({w:sentence,key:'',surface:sentence,sentence,before:'',after:'',colls:[],note:'',
+          pinyin:'',zhuyin:'',def:caption.en||'',translation:caption.en||'',videoId:caption.id,ms:caption.ms,
+          url,title,t:Date.now()});
+        meta.dirty=true;
+        await browser.storage.local.set({saved,meta});
+        return {ok:true};
       }
       case 'segment': {
         return msg.texts.map(t => {

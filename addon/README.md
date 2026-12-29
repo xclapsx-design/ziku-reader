@@ -1,4 +1,18 @@
-# 字库 Zìkù 1.20.0
+# 字库 Zìkù 1.21.0
+
+## YouTube 字幕阅读
+
+在 YouTube 视频页上，有中文字幕时，播放器下方会出现字库工具栏。可按句回放、循环、自动暂停或显示拼音。悬停查词，点击固定词卡。点 Mine 保存词语、例句和时间链接，点 Mine sentence 单独收藏整句。词卡里的省略号可以展开释义和 Anki 按钮。点击书本图标打开阅读模式，按 Esc 返回。点击工具栏上的 ZIKU 可以关闭或重新开启字幕。
+
+## YouTube subtitle reader
+
+Open a video on youtube.com/watch. On videos with a Chinese track, the reader adds clickable captions to the existing player, study controls below it, and a transcript beside it or underneath. Click the ZIKU wordmark to hide or restore the reader. Your global and per-site switches also apply.
+
+- Hover to pause and look up a word, or tap to keep its card open. Explore collocations and use Escape to step back. Known and Track update your existing vocabulary. Ignore suppresses automatic lookups in the YouTube reader.
+- Mine or R saves a word and the sentence with its YouTube timestamp. Mine sentence or the bookmark saves the entire line without adding a vocabulary entry. Mined lists the saved lines for this video. The full list and TSV export are in ZIKU settings. The word card’s details menu includes Add to Anki for a configured AnkiConnect deck.
+- Use the arrow and replay buttons to revisit a line. Loop and Auto-pause use the timings supplied by YouTube. The book button expands the transcript for reading on the same page. English is available when an English track can be loaded and matched to the Chinese lines.
+- When full timings are unavailable, turn on the Chinese CC track in YouTube or press Use Chinese CC. The reader can collect visible lines during playback. In this mode, the transcript covers encountered captions only and timing is approximate. Text burned into the picture is unavailable.
+- The reader uses the current video’s YouTube caption tracks. It does not send subtitles to a translation service. Existing watching and reading preferences remain in effect.
 
 ## 逐层查词
 

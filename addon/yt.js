@@ -95,12 +95,12 @@
     return out;
   }
 
-  async function viaPlayer(id, track) {
+  async function viaPlayer(id, track, read=tryUrl) {
     const p = findPlayer(id);
     if (!p) return [];
-    const matches = (u) => { try { const q = new URL(u).searchParams; return q.get('v') === id && /^(zh|cmn)/i.test(q.get('lang') || '') && !q.get('tlang'); } catch (e) { return false; } };
+    const matches = (u) => { try { const q = new URL(u).searchParams; return q.get('v') === id && q.get('lang') === track.languageCode && !q.get('tlang'); } catch (e) { return false; } };
     const already = timedtextUrls().filter(matches);
-    if (already.length) { const lines = await tryUrl(already[already.length - 1]); if (lines.length) return lines; }
+    if (already.length) { const lines = await read(already[already.length - 1]); if (lines.length) return lines; }
 
     let prev = null;
     try { prev = JSON.parse(page.JSON.stringify(p.getOption('captions', 'track') || {})); } catch (e) {}
@@ -114,19 +114,94 @@
       const arg = { languageCode: track.languageCode };
       if (track.kind === 'asr') arg.kind = 'asr';
       p.setOption('captions', 'track', typeof cloneInto === 'function' ? cloneInto(arg, page) : arg);
-      for (let t = 0; t < 30; t++) {
+      for (let t = 0; t < 18 && ZkVids.videoIdFrom(location.href)===id; t++) {
         await new Promise(r => setTimeout(r, 300));
         const fresh = timedtextUrls().filter(u => !seen.has(u) && matches(u));
-        if (fresh.length) { const lines = await tryUrl(fresh[fresh.length - 1]); if (lines.length) return lines; }
+        if (fresh.length) { const lines = await read(fresh[fresh.length - 1]); if (lines.length) return lines; }
       }
       return [];
     } finally {
       try {
-        if (wasOn) p.setOption('captions', 'track', typeof cloneInto === 'function' ? cloneInto(prev, page) : prev);
+        if (ZkVids.videoIdFrom(location.href)!==id) { /* a new player owns the controls */ }
+        else if (wasOn) p.setOption('captions', 'track', typeof cloneInto === 'function' ? cloneInto(prev, page) : prev);
         else p.unloadModule('captions');
       } catch (e) {}
       setTimeout(() => hide.remove(), 800);
     }
+  }
+
+  // Per-watch-page reader. Don't wait for the logging threshold or change which
+  // videos count toward i+1. Even a non-Mandarin video can have a Chinese track.
+  let reader=null, liveId=null, feed=null, inFlight=null, nextAttempt=0;
+  const current = id => id && id===liveId && ZkVids.videoIdFrom(location.href)===id;
+  function selected(p) {
+    try {return JSON.parse(page.JSON.stringify(p.getOption('captions','track')||{}))}catch(_){return {}}
+  }
+  async function timed(url,english=false) {
+    try {
+      const u=new URL(url,location.origin);
+      if(u.protocol!=='https:'||!/(^|\.)youtube\.com$/i.test(u.hostname)||u.pathname!=='/api/timedtext')return [];
+      const r=await pageFetch(withFmt(u.href));
+      if(r.ok)return ZkYtCues.parse(await r.text(),english);
+    }catch(_){}
+    return [];
+  }
+  async function readTrack(id,tracks,preferred,owner) {
+    const {chinese,english}=ZkYtCues.select(tracks,preferred);
+    if(!chinese)return null;
+    const lang=chinese.languageCode;
+    let lines=await timed(chinese.baseUrl);
+    if(!lines.length&&current(id)&&reader===owner&&reader?.enabled()&&(!preferred||ZkYtCues.zh(preferred))){
+      lines=await viaPlayer(id,chinese,timed);
+    }
+    if(!current(id)||reader!==owner||!reader?.enabled())return null;
+    if(lines.length){
+      reader.install(lines,lang);
+      if(english)timed(english.baseUrl,true).then(en=>{
+        if(en.length&&current(id))reader?.translate(lines,en);
+      });
+    }else reader.available(lang,()=>{
+      const p=findPlayer(id);if(!p||!current(id))return;
+      try{
+        const arg={languageCode:lang};if(chinese.kind==='asr')arg.kind='asr';
+        p.loadModule('captions');
+        p.setOption('captions','track',typeof cloneInto==='function'?cloneInto(arg,page):arg);
+      }catch(_){}
+      nextAttempt=0;
+    });
+    return {id,lang,lines};
+  }
+  function updateReader(id) {
+    if(liveId!==id){
+      reader?.dispose();reader=feed=inFlight=null;liveId=id;nextAttempt=0;
+    }
+    if(!id||!/^\/(?:watch|live)(?:\/|$)/.test(location.pathname))return;
+    const host=document.getElementById('movie_player')||document.querySelector('.html5-video-player');
+    const video=host?.querySelector('video.html5-main-video, video');
+    if(!video)return;
+    if(reader&&!reader.attached(host,video)){
+      reader.dispose();reader=feed=inFlight=null;nextAttempt=0;
+    }
+    const p=findPlayer(id);
+    if(!reader)reader=ZkYoutubeReader({id,host,video,send,retry:()=>{feed=null;nextAttempt=0}});
+    const active=selected(p),lang=active.languageCode||'';
+    reader.check(active);
+    if(!reader.enabled()&&reader.canShow()&&Date.now()>=nextAttempt){
+      reader.check(active,!!ZkYtCues.select(info(playerResponse(id),id).tracks,lang).chinese);
+      nextAttempt=Date.now()+6000;
+    }
+    if(!reader.enabled()||host.classList.contains('ad-showing')||inFlight)return;
+    if(feed?.lines.length&&(!ZkYtCues.zh(lang)||lang===feed.lang))return;
+    if(Date.now()<nextAttempt)return;
+    const tracks=info(playerResponse(id),id).tracks;
+    if(!tracks.length){nextAttempt=Date.now()+2200;return}
+    const selectedTrack=ZkYtCues.select(tracks,lang).chinese;
+    if(!selectedTrack){nextAttempt=Date.now()+8000;return}
+    nextAttempt=Date.now()+60000;
+    const job=inFlight=readTrack(id,tracks,lang,reader);
+    job.then(result=>{
+      if(inFlight===job&&current(id)){feed=result;nextAttempt=result?.lines.length?0:Infinity}
+    }).catch(()=>{}).finally(()=>{if(inFlight===job)inFlight=null});
   }
 
   async function grabSubs(id) {
@@ -141,8 +216,15 @@
       await send({ type: 'ytSubs', id, lines: [], kind: vi.tracks.length ? 'notzh' : 'none' });
       return;
     }
-    let lines = track.baseUrl ? await tryUrl(track.baseUrl) : [];
-    if (!lines.length && id === curId) lines = await viaPlayer(id, track);
+    if(current(id)&&reader?.enabled()&&!feed&&!inFlight&&vi.tracks.length){
+      const owner=reader;
+      const job=inFlight=readTrack(id,vi.tracks,selected(findPlayer(id)).languageCode||'',owner);
+      try{const result=await job;if(inFlight===job)feed=result}catch(_){}finally{if(inFlight===job)inFlight=null}
+    }
+    if (inFlight && current(id)) await inFlight.catch(()=>null);
+    let lines = feed?.id===id && feed.lang===track.languageCode ? feed.lines.map(c=>[c.start,c.text]) : [];
+    if (!lines.length && track.baseUrl) lines=await tryUrl(track.baseUrl);
+    if (!lines.length && id === curId && feed?.id!==id && !reader) lines = await viaPlayer(id, track);
     await send({ type: 'ytSubs', id, lines: ZkVids.joinCues(lines), lang: track.languageCode, kind: lines.length ? track.kind : 'failed' });
   }
 
@@ -171,6 +253,11 @@
     if (unsent >= 15) flush();
   }
 
+  const watch=()=>updateReader(ZkVids.videoIdFrom(location.href));
+  setInterval(watch,750);
+  document.addEventListener('yt-navigate-finish',watch);
+  window.addEventListener('pagehide',()=>updateReader(null));
+  watch();
   setInterval(tick, TICK);
   window.addEventListener('pagehide', flush);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); });

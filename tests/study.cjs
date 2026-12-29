@@ -26,7 +26,7 @@ const fixture='<!doctype html><meta charset=utf-8><style>body{font:26px/1.55 san
    window.state=store;window.post=(m,s={url:location.href+'study.html'})=>handlers[0](m,s);
    window.trace=[];
    window.browser={runtime:{getURL:p=>new URL(p,location.href).href,onMessage:{addListener:f=>handlers.push(f)},
-     getManifest:()=>({version:'1.19.0'}),
+     getManifest:()=>({version:'1.19.1'}),
      sendMessage:async m=>{trace.push(m);return post(m,{tab,frameId:0,url:location.href})}},
     tabs:{get:async()=>tab,query:async()=>[tab],insertCSS:async(id,{code})=>{const el=document.createElement('style');el.textContent=code;document.head.append(el)},
       removeCSS:noop,sendMessage:async(id,msg)=>handlers[1](msg),onUpdated:event,onRemoved:event},
@@ -149,7 +149,7 @@ const fixture='<!doctype html><meta charset=utf-8><style>body{font:26px/1.55 san
      return r.fulfill({path:path.join(root,name)});
    });
    await p.addInitScript(()=>{
-     window.browser={runtime:{sendMessage:m=>requestStudy(m),getManifest:()=>({version:'1.19.0'})},
+     window.browser={runtime:{sendMessage:m=>requestStudy(m),getManifest:()=>({version:'1.19.1'})},
        storage:{local:{get:async()=>({settings:{uiLang:'en'}})}},tabs:{query:async()=>[{url:'http://ziku.test',id:7}]}};
    });
    await p.goto('http://journal.test/'+name+'.html');return p;
@@ -166,6 +166,7 @@ const fixture='<!doctype html><meta charset=utf-8><style>body{font:26px/1.55 san
  assert.equal(await journal.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
  const menu=await render('popup',330);await menu.waitForSelector('#impactTitle',{timeout:5000});
  if(process.env.ZK_SHOTS)await menu.screenshot({path:'work/menu.png',fullPage:true});
+ assert.ok(await menu.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  assert.match(await menu.locator('#impactTitle').innerText(),/^Learn 2 words · \+13\.0 pts$/);
  await post({type:'setStatus',key:'妥协',status:0});snap=await report();
  assert.ok(snap.learned>=1);assert.ok(!snap.cards.some(c=>c.key==='妥协'));

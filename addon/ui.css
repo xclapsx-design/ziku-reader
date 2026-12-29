@@ -1,7 +1,6 @@
 :root { color-scheme: light; --bg:#fff; --fg:#1d1d1f; --mut:#6e6e73; --line:#d9d9de; --acc:#3a6df0; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme=light]) { color-scheme: dark; --bg:#1e1f22; --fg:#ececf0; --mut:#9a9aa3; --line:#3a3b40; --acc:#6f95ff; } }
 body { background:var(--bg); color:var(--fg); font:14px/1.5 system-ui, "PingFang SC", "Noto Sans CJK SC", sans-serif; margin:0; }
-body.popup { width:290px; padding:14px 16px; }
 h1 { font-size:20px; margin:0 0 2px; }
 .ver { color:var(--mut); font-size:12px; margin:0 0 10px; }
 h2 { font-size:16px; margin:28px 0 8px; padding-top:18px; border-top:1px solid var(--line); }
@@ -78,3 +77,51 @@ h3 { font-size:13px; margin:16px 0 4px; color:var(--mut); font-weight:600; }
 .arrow { background:transparent; color:var(--fg); border:1px solid var(--line); padding:2px 9px; }
 .arrow:disabled { opacity:.3; cursor:default; }
 button.small { padding:4px 10px; font-size:13px; }
+
+/* Firefox measures body to size the toolbar panel. Give it a stable preferred
+   width even during the initial narrow layout. No viewport-based width cap. */
+body.popup {
+  box-sizing:border-box; width:352px; min-width:320px; max-width:100%;
+  padding:10px 14px; font-size:13px; line-height:1.4; overflow-wrap:anywhere;
+  font-variant-numeric:tabular-nums;
+}
+@media (pointer:coarse) { body.popup { min-width:0; } }
+.popup *, .popup *::before, .popup *::after { box-sizing:border-box; min-width:0; }
+.popup header, .popup h1 { display:flex; align-items:baseline; gap:7px; }
+.popup header { justify-content:space-between; margin-bottom:8px; }
+.popup h1 { margin:0; font-size:19px; }
+.popup h1 span { font-size:14px; font-weight:500; }
+.popup #ver, .popup h1 span, .popup .hint, .popup .stats span {
+  color:color-mix(in srgb,var(--fg) 28%,var(--mut));
+}
+.popup #ver { font-size:12px; }
+.popup .page { margin:0 0 8px; padding:8px 10px; border-radius:10px; }
+.popup #page { background:color-mix(in srgb,var(--fg) 3%,var(--bg)); }
+.popup .pct { font-size:18px; font-weight:650; }
+.popup .pct.g { color:light-dark(#13723f,#65d39a); }
+.popup .pct.y { color:light-dark(#8e6400,#ffca58); }
+.popup .pct.r { color:light-dark(#b83333,#ff8a8a); }
+.popup #pageInfo { margin-top:2px; }
+.popup summary { cursor:pointer; }
+.popup #impact { margin-top:5px; }
+.popup #impactTitle { color:light-dark(#2456c5,#98b9ff); font-weight:500; }
+.popup #focusWords { max-height:128px; overflow:auto; }
+.popup #focusWords div { margin:6px 0; }
+.popup .stats { gap:8px; margin-bottom:8px; }
+.popup .stats div { padding:6px; }
+.popup .stats b { font-size:19px; line-height:1.25; }
+.popup .stats b.y { color:light-dark(#906600,#ffca58); }
+.popup button { width:100%; padding:7px 6px; font-weight:550; }
+.popup button.sec:hover { background:color-mix(in srgb,var(--fg) 6%,var(--bg)); }
+.popup #page button { margin-top:8px; }
+.popup #study { margin-bottom:6px; background:light-dark(#305ed4,#97b7ff); color:light-dark(#fff,#121b30); }
+.popup #study:hover { filter:brightness(1.08); }
+.popup .row { margin:0; padding:4px 0; cursor:pointer; gap:8px; }
+.popup .row input { width:15px; height:15px; flex:none; margin:0; accent-color:var(--acc); }
+.popup .row .hint { margin-left:auto; }
+.popup #host { font-weight:550; word-break:break-all; }
+.popup .keys { margin:4px 0 10px; }
+.popup .keys p { margin:6px 0; }
+.popup #localTitle { display:block; margin-bottom:3px; }
+.popup #studyNote { margin-top:3px; }
+.popup footer { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.2fr); gap:8px; }

@@ -1,24 +1,23 @@
 <!DOCTYPE html>
-<html lang="zh-CN"><head><meta charset="utf-8"><link rel="stylesheet" href="ui.css"></head>
-<body class="popup" style="width:325px;max-width:92vw;box-sizing:border-box">
-  <h1>字库</h1>
-  <div class="ver" id="ver" data-raw></div>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="ui.css"></head>
+<body class="popup">
+  <header><h1>字库 <span>Zìkù</span></h1><span id="ver" data-raw></span></header>
   <div class="page" id="page" hidden>
     <div class="pct" id="pct"></div>
     <div class="hint" id="pageInfo"></div>
-    <details id="impact" hidden style="margin:5px 0"><summary id="impactTitle" style="cursor:pointer"></summary><div id="focusWords" style="max-height:126px;overflow:auto"></div></details>
-    <button id="markAll" style="margin-top:8px;width:100%" hidden></button>
-    <button class="sec" id="undoAll" style="margin-top:6px;width:100%" hidden></button>
+    <details id="impact" hidden><summary id="impactTitle"></summary><div id="focusWords"></div></details>
+    <button class="sec" id="markAll" hidden></button>
+    <button class="sec" id="undoAll" hidden></button>
   </div>
-  <button id="study" style="width:100%;margin-bottom:9px" data-raw></button>
   <div class="stats">
     <div><b id="known">–</b><span>认识的词</span></div>
     <div><b id="learning" class="y">–</b><span>学习中</span></div>
   </div>
-  <label class="row"><input type="checkbox" id="enabled"> 全局开启 <span class="hint">（Alt+Shift+Z）</span></label>
-  <label class="row"><input type="checkbox" id="site"> 在 <span id="host" data-raw>本网站</span> 开启</label>
-  <label class="row"><input type="checkbox" id="gram"> 语法下划线 <span class="hint">（<span id="kg">G</span> 看解释）</span></label>
-  <details style="margin:7px 0"><summary id="shortcuts" style="cursor:pointer" data-raw>快捷键</summary>
+  <button id="study" data-raw></button>
+  <label class="row"><input type="checkbox" id="enabled"><span>全局开启</span><span class="hint">Alt+Shift+Z</span></label>
+  <label class="row"><input type="checkbox" id="site"><span>在 <bdi id="host" data-raw>本网站</bdi> 开启</span></label>
+  <label class="row"><input type="checkbox" id="gram"><span>语法下划线</span><span class="hint">（<span id="kg">G</span> 看解释）</span></label>
+  <details class="keys"><summary id="shortcuts" data-raw>快捷键</summary>
   <p class="hint">鼠标放在词上：<kbd id="kd">D</kbd> 更多 <kbd id="kr">R</kbd> 存词和句子 <kbd id="k1">1</kbd> 认识 <kbd id="k2">2</kbd> 学习中 <kbd id="k3">3</kbd> 不认识 <kbd id="kc">`</kbd> 循环 <kbd id="ka">A</kbd> 加到Anki <kbd id="ks">S</kbd> 拆开。选中几个字按 <kbd id="kw">W</kbd> 合成一个词。<kbd>Shift</kbd>+<kbd>4</kbd> 把本页所有生词标成认识。</p>
   <p class="hint">双击一个词，在“认识”和“不认识”之间切换。学习中的词保持不变。</p>
   <p id="extraKeys" class="hint" data-raw></p></details>
@@ -28,8 +27,10 @@
     <label class="row"><input id="mineHere" type="checkbox"><span id="mineLabel"></span></label>
     <div class="hint" id="studyNote"></div>
   </div>
-  <button id="videos" style="margin-bottom:6px">YouTube 视频 · i+1 句子</button>
-  <button id="options">设置 / 词库管理</button>
+  <footer>
+    <button id="videos" class="sec" data-raw>YouTube · i+1</button>
+    <button id="options" class="sec" data-raw>设置 / 词库管理</button>
+  </footer>
   <script src="release.js"></script>
   <script src="lib/i18n.js"></script>
   <script src="popup.js"></script>

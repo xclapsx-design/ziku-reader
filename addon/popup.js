@@ -1,9 +1,6 @@
 (async () => {
   const $ = (id) => document.getElementById(id);
-  {
-    const r = self.ZK_RELEASE || {}, v = browser.runtime.getManifest().version;
-    $('ver').textContent = `v${v}${r.title ? ' · ' + r.title : ''}${r.date ? ' · ' + r.date : ''}`;
-  }
+  $('ver').textContent='v'+browser.runtime.getManifest().version;
   const stats = await browser.runtime.sendMessage({ type: 'stats' });
   $('known').textContent = stats.known.toLocaleString();
   $('learning').textContent = stats.learning.toLocaleString();
@@ -24,7 +21,8 @@
   $('site').checked = !s.disabledSites.includes(host);
   $('site').disabled = !host;
   const page = await browser.runtime.sendMessage({ type: 'pageSummary', tabId: tab.id });
-  if(s.uiLang==='en')$('ver').textContent='v'+browser.runtime.getManifest().version+' · Common collocations';
+  $('options').textContent=L('设置 / 词库管理','Settings / word list');
+  $('videos').title=L('YouTube 视频 · i+1 句子','YouTube videos · i+1 sentences');
   $('shortcuts').textContent=L('快捷键','Keyboard shortcuts');
   $('extraKeys').textContent=[[s.keyPlay||'p',L('发音','Listen')],[s.keyCompare||'v',L('辨析','Compare')],[s.keyBreak||'b',L('拆字','Characters')],[s.keyVerb||'x',L('保存离合词','Save split verb')]].map(([k,t])=>k.toUpperCase()+' '+t).join(' · ');
   const openReading=()=>{browser.tabs.create({url:browser.runtime.getURL('study.html')});window.close()};
@@ -37,7 +35,7 @@
   const savedSites=(await browser.storage.local.get('studySites')).studySites||{};
   $('statsHere').checked=!!savedSites[host]?.stats;
   $('mineHere').checked=!!savedSites[host]?.mine;
-  $('studyNote').textContent=enabledHere?L('仅当前域名，保留 30 天。请勿在敏感网站开启。','This hostname only · 30 days. Avoid sensitive sites.'):L('请在普通网页上开启。','Available on regular web pages only.');
+  $('studyNote').textContent=enabledHere?L('仅当前域名，保留 30 天。请勿在敏感网站开启。','This site only · 30 days. Avoid sensitive sites.'):L('请在普通网页上开启。','Available on regular web pages only.');
   for(const id of ['statsHere','mineHere']){
     $(id).disabled=!enabledHere;
     $(id).onchange=async()=>{
@@ -45,10 +43,13 @@
       if(!ok){$(id).checked=!$(id).checked;$('studyNote').textContent=L('请重新打开弹窗。','Reopen this menu and try again.')}
     };
   }
+  function showMarkAll(n) {
+    $('markAll').hidden = !n || !s.enabled;
+    if(n) $('markAll').textContent = L(`本页 ${n} 个生词全部标成认识`, `Mark ${n} unknown ${n===1?'word':'words'} as known`);
+  }
   if (page.total > 0 && s.enabled) {
     $('page').hidden = false;
     const pct = Math.floor((page.known / page.total) * 100);
-    $('pct').textContent = L(`本页认识 ${pct}%`, `You know ${pct}% of this page`);
     const level=L(['轻松','适合泛读','有挑战','需精读'],['Comfortable','Productive','Challenging','Intensive'])[page.level];
     $('pct').textContent=pct+'% · '+level;
     $('pct').className = 'pct ' + (pct >= 95 ? 'g' : pct >= 90 ? 'y' : 'r');
@@ -56,18 +57,18 @@
       $('impact').hidden=false;
       $('impactTitle').textContent=L('学会这 '+page.top.length+' 个词','Learn '+page.top.length+(page.top.length===1?' word':' words'))+' · +'+page.gain.toFixed(1)+L(' 个百分点',' pts');
       for(const {key,n,py,meaning} of page.top){
-        const row=document.createElement('div');row.style.margin='6px 0';
+        const row=document.createElement('div');
         const label=document.createElement('b');label.textContent=key+'  ×'+n;
         row.append(label,'  '+py+' · '+meaning);$('focusWords').append(row);
       }
     }
-    $('pageInfo').textContent = L(`生词 ${page.unknown} 个，学习中 ${page.learning} 个（共 ${page.total} 个词次）`, `${page.unknown} unknown, ${page.learning} learning (${page.total} words in all)`);
-    if (page.unknown) { $('markAll').hidden = false; $('markAll').textContent = L(`本页 ${page.unknown} 个生词全部标成认识`, `Mark all ${page.unknown} unknown words known`); }
+    $('pageInfo').textContent = L(`生词 ${page.unknown} 个，学习中 ${page.learning} 个（共 ${page.total} 个词次）`, `${page.unknown} unknown · ${page.learning} learning · ${page.total.toLocaleString()} total`);
+    showMarkAll(page.unknown);
   }
   async function showUndo() {
     const n = await browser.runtime.sendMessage({ type: 'canUndoPageKnown', tabId: tab.id });
     $('undoAll').hidden = !n;
-    if (n) { $('page').hidden = false; $('undoAll').textContent = L(`撤销（把刚才的 ${n} 个词改回生词）`, `Undo (make those ${n} words unknown again)`); }
+    if (n) { $('page').hidden = false; $('undoAll').textContent = L(`撤销（把刚才的 ${n} 个词改回生词）`, `Undo · Restore ${n} unknown ${n===1?'word':'words'}`); }
   }
   $('markAll').onclick = async () => {
     const r = await browser.runtime.sendMessage({ type: 'markPageKnown', tabId: tab.id });
@@ -80,6 +81,7 @@
   $('undoAll').onclick = async () => {
     const r = await browser.runtime.sendMessage({ type: 'undoPageKnown', tabId: tab.id });
     $('undoAll').hidden = true;
+    if (r.n) showMarkAll(page.unknown || r.n);
     $('pageInfo').textContent = L(`已撤销，${r.n} 个词改回生词`, `Undone, ${r.n} words are unknown again`);
     const st = await browser.runtime.sendMessage({ type: 'stats' });
     $('known').textContent = st.known.toLocaleString();

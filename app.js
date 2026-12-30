@@ -668,6 +668,16 @@
     renderWordTable();
   };
   document.addEventListener('click', (e) => { if (!$('wlPop').hidden && !e.target.closest('#wlPop') && !e.target.closest('#wlGrid')) { $('wlPop').hidden = true; wlSel = null; } });
+  const browserList = ZkWordList.mount($('wordDomains'), {
+    lang: 'zh',
+    get: includeWords => call('wordCatalog', {includeWords}),
+    async set(key, status) {
+      await setWordStatus(key, status, false);
+      refreshStats();
+    },
+    onClose() { if (!$('words').hidden) openWordTable(); }
+  });
+  $('wlDomains').onclick = browserList.open;
   $('openWords').onclick = () => showView('words');
   $('closeWords').onclick = () => history.back();
 
@@ -1435,7 +1445,10 @@
       if (changed.custom.length) await rerenderKeepingPlace();
       else for (const k of changed.words) updateSpans(k, doc.words[k][0]);
     }
-    if (changed.words.length || changed.custom.length) refreshStats();
+    if (changed.words.length || changed.custom.length) {
+      refreshStats();
+      browserList.refresh();
+    }
   }
 
   setInterval(() => { if (document.visibilityState === 'visible') syncNow(false); }, 60000);

@@ -9,6 +9,7 @@
   <link rel="icon" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
   <link rel="stylesheet" href="app.css">
+  <link rel="stylesheet" href="addon/word-list.css">
 </head>
 <body>
   <!-- loading -->
@@ -83,6 +84,7 @@
       <button class="icon" id="closeWords" aria-label="返回">‹</button>
       <h1>词表<small class="ver" id="wlTotal"></small></h1>
     </header>
+    <div class="zw-shortcut"><button type="button" id="wlDomains" class="sec">按领域浏览词表 ›</button></div>
     <nav class="wlTabs" id="wlTabs"></nav>
     <main class="lib">
       <div id="wlHead" class="wlHead"></div>
@@ -116,6 +118,7 @@
       <h1>设置<small class="ver" id="ver2"></small></h1>
     </header>
     <main class="form">
+      <button type="button" class="zw-open" id="wordDomains">领域词表</button>
       <h2>同步（和 Firefox 字库共用词库）</h2>
       <p class="hint">在 github.com/settings/tokens 生成一个 classic 令牌，只勾选 gist 权限。电脑上 Firefox 字库设置页和这里粘贴同一个令牌。</p>
       <input type="password" id="token" placeholder="ghp_…">
@@ -214,6 +217,7 @@
   <script src="fflate.min.js"></script>
   <script src="sync.js"></script>
   <script src="books.js"></script>
+  <script src="addon/word-list.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

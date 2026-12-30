@@ -209,6 +209,26 @@
   $('hskSet').addEventListener('change', () => setTimeout(() => { loadList(); loadStats(); }, 600));
   demo();
 
+  // The complete catalog is separate from the manually edited lists below.
+  const browserList = ZkWordList.mount($('wordDomains'), {
+    lang: s.uiLang,
+    get: includeWords => msg({type: 'wordCatalog', includeWords}),
+    async set(key, status) {
+      await msg({type: 'setStatus', key, status});
+      loadStats(); loadList();
+    }
+  });
+  let refreshListTimer;
+  browser.storage.onChanged.addListener((changes, area) => {
+    if (area !== 'local' || !browserList.isOpen()) return;
+    const settings = changes.settings;
+    if (changes.words || changes.custom || changes.saved || changes.syncDoc ||
+        (settings && ['splitKnown','hskSet'].some(k=>settings.oldValue?.[k]!==settings.newValue?.[k]))) {
+      clearTimeout(refreshListTimer);
+      refreshListTimer = setTimeout(browserList.refresh, 150);
+    }
+  });
+
   // ---------- progress ----------
   async function loadStats() {
     const st = await msg({ type: 'stats' });

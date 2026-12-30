@@ -1,5 +1,5 @@
 'use strict';
-/* global ZkSegmenter, ZkZhuyin, ZkSync */
+/* global ZkSegmenter, ZkZhuyin, ZkSync, ZkCatalog */
 
 // Status codes
 const KNOWN = 0, LEARNING = 1, UNKNOWN = 2;
@@ -86,13 +86,14 @@ async function fetchText(path) {
 }
 
 async function init() {
-  const [segTsv, hskJson, stored, usageJson, chunksJson, extraJson, pairs] = await Promise.all([
+  const [segTsv, hskJson, stored, usageJson, chunksJson, extraJson, supplementJson, pairs] = await Promise.all([
     fetchText('data/seg.tsv'),
     fetchText('data/hsk.json'),
     browser.storage.local.get(['settings', 'words', 'custom', 'history', 'meta', 'syncDoc', 'syncAuth', 'syncState', 'saved']),
     fetchText('usage.json'),
     fetchText('chunks.json'),
     fetchText('extra.json'),
+    fetchText('word-supplement.json'),
     fetchText('collocations.tsv').catch(() => '')
   ]);
   usage = JSON.parse(usageJson);
@@ -108,6 +109,8 @@ async function init() {
   extra = JSON.parse(extraJson);
   saved = stored.saved || [];
   segmenter = new ZkSegmenter(segTsv);
+  ZkCatalog.loadSupplement(supplementJson);
+  ZkCatalog.extendSegmenter(segmenter);
   hsk = JSON.parse(hskJson);
   // re-read settings: they may have changed while the dictionary was loading
   const fresh = await browser.storage.local.get('settings');
@@ -239,6 +242,7 @@ async function setSyncState(ok, msg) {
 
 async function reloadSegmenter() {
   segmenter = new ZkSegmenter(await fetchText('data/seg.tsv'));
+  ZkCatalog.extendSegmenter(segmenter);
   for (const k of Object.keys(overrides)) segmenter.addWord(k);
   applyCustom();
 }
@@ -491,6 +495,7 @@ async function loadDict() {
     if (!arr) d.set(s, arr = []);
     arr.push([t, p, defs]);
   }
+  ZkCatalog.extendDictionary(d);
   dict = d;
   return dict;
 }
@@ -1101,6 +1106,12 @@ browser.runtime.onMessage.addListener((msg, sender) => {
         return { n: m.keys.length };
       }
       case 'canUndoPageKnown': return !!(lastPageMark && lastPageMark.tabId === msg.tabId && lastPageMark.keys.length && Date.now() - lastPageMark.time < 30 * 60000) ? lastPageMark.keys.length : 0;
+      case 'wordCatalog':
+        return ZkCatalog.view(() => fetchText('word-catalog.json'), loadDict, () => ({
+          statusOf, baseKnown, segmenter, explicit: {...syncDoc.words, ...overrides},
+          personal: [...Object.keys(syncDoc.words), ...Object.keys(overrides), ...custom.add,
+            ...saved.map(entry => entry.key || entry.w)]
+        }), msg.includeWords);
       case 'stats': return computeStats();
       case 'history': return history;
       case 'list': {

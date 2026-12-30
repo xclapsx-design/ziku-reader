@@ -1,0 +1,179 @@
+# Whole-word decisions override topic hints. Use comma-separated codes for cross-listings.
+adv 当然 很 非常 实在 其实 便 全都 真正 仍 仍然 甚至 一直 还 更 都 多 太
+adv,link 也
+agree 不予 抱怨
+anatomy 屁股 头部 睾丸 喉咙 腹部 汗 血管
+anatomy,items 皮肤
+anatomy,register 蛋蛋
+appearance 表面 表情 形 绿
+arms 弹匣 弹夹
+beauty 妆 剃 理发师 脱毛 化妆师 香波 眼线 梳妆
+belief 牧师 天使 女神
+broadcast 播 传播 演播室 播音 听众
+budget,money 还款
+building,rooms 楼梯
+business 业务
+business,jobs 经纪人
+calc 平面
+calendar 季度 寒假 周
+calendar,ages 年龄
+calendar,duration 天 早
+calendar,units 年
+cause 不利于
+certainty 很难说
+change 起 组成 加入 形成 建成 释放
+choose 定为 希望
+city 城里 街上 街区 地点
+climate 自然界
+clothes 衣 服 穿着 袍 衫 袖 衣衫 长袍 衣裳 衣袖 套装 装束 龙袍 便衣 着装 袄 褶 女装 穿衣 运动衫 裤裆 衣领 童装 衣冠 棉袄 棉衣 朝服 男装 领子 衣架 皮衣 燕尾服 长裙 汗衫 更衣 恤衫 西装革履 游泳衣 羊毛衫
+community 公益性 群体 全体 协会
+compare 型
+conflict 武装 军马 骑士 战斗机 骑兵
+count,units 一群
+crime 可卡因 海洛因 从犯 帮凶 死刑 牢房
+data 对比 频率 比重 比率
+dining,routine 吃饭
+direction 里 旁边 东 西 南 北 外 中 上面 下面 附近 所在地
+direction,pron 这里
+direction,travelmove 上 下 上来 坐下
+do 掩护 建立 搞 设立 召 反映 藏 面对 限制 引导 培育
+do,exchange 拿
+do,travelmove 找 寻找
+doctor 产房
+drink,terrain 水
+duration 不一会儿 多久 期 世 长期
+duration,adv 现在
+duration,link 直到
+duration,sequence 过去 以前
+editor 报上 刊 杂志社 创刊 月刊 小报 总编辑 画报 报业 总编 剪报
+elections 表决权 间接选举 差额选举 推举 被选举权 投票权 推选 反对票 应选 等额选举 票 选派
+elections,gov 当选
+elections,verify 民调 民意调查
+era 皇帝 陛下 历史
+era,belief 神话
+exchange 提供 取得
+exchange,particles 给
+fabric 纱 纺织品 纺 织物 绸 棉纱 牛皮 纺织厂 织布 帛 绸缎 丝线 缝制 针线
+factory 工具 工业 制造 机器
+film,media 字幕
+flight 飞往 引擎 航运 船舶 甲板 海运 船运
+forecast 天色 天象
+friends 伙伴
+friends,agree 支持
+friends,identity 朋友
+gameops,security 账号
+genres,play 游戏
+gov 政体 官 人民政府 府 全国人民代表大会 大臣 全国人大 尚书 政 州长 衙门 官方 参议员 官吏 议事 政治部 镇长 丞相 乡长 政委 公务 官府 刺史 官职 公使 宰相 党派 政事 吏 幕僚 衙署 党政 席位 全国代表大会 政治委员 太守 官署 政局 公文 总统府 联合政府 厅长 君臣 地方官 美国国会 宪政 高官 做官 权贵 贪官 官位 入党 国政 文臣 臣子 官邸 政见 国大党 主政 大总统 议院 政治犯 全国人大常委会 全国人民代表大会常务委员会 中共 中国共产党 中共中央 中国共产党中央委员会 议长 委员长 内政 外长 国民政府 人大 参议院 主席团 常委 常委会
+gov,diplomacy 外交部长 美国国务院
+gov,era 国王
+gov,identity 主席
+gov,office 机关
+grammar,text 词典
+grammar,thought 意思
+green 海藻
+greet 你好
+greet,happy 谢谢
+happy 好运
+hardware,web 电话 手机
+housing 租
+idea 资格 对方 机构 品种 事儿 事情 玩意 群 栏 点儿 一切 部分 关键 特色 事物 性质 规律 背景 机制 玩具 样子 类型 指标 性能 内容 形势 意义
+idea,grammar 领域
+idea,quality 程度
+identity 人物 众人 同志 阁下 前辈 死者 好人 贵族 奴隶 老爷 业主 主人 孤儿 妓女 幸存者 私人 当事人 家伙 小子
+identity,gov 国民
+identity,jobs 秘书长 领袖 老板 总监 管家 保姆
+identity,kin 家人 父母
+ideology 联邦 帝国主义 马克思主义 反动 法西斯 专政 共产党员 民主集中制 国共 民主主义 右倾 爱国者 新民主主义 新民主主义革命 意识形态 民主革命 北伐 马克思列宁主义 帝制 社会党 十月革命 新文化运动 马列主义 民盟 修正主义 君主制 暴政 保守派 专权 守旧 社会民主党 自民党 保守党 军国主义 三民主义 唯心主义 唯物主义 官僚主义 封建主义 恐怖主义 殖民主义 爱国主义 种族主义 辩证唯物主义
+ideology,traits 保守
+idioms 说实话
+illness 体温 皮疹 发热 天花
+interject 喝彩 欢呼
+items,doctor 治疗
+jobs 专家 顾问 评委 会长 社长
+jobs,do 工作
+jobs,gov 领导
+kin 祖先 生父 亲生
+kin,ages 孩子
+kitchen 锅
+languages,grammar 中文
+link 不如说
+love 亲爱的
+manipulate 指
+material 棍子 桶 罐
+material,shoes 玉 玉石
+media 设定 多媒体
+memory 难以想象
+method,choose 决定
+method,organize 解决
+modal,agree 是 不 没有
+modal,choose 要
+modal,request 可以
+money 偿还 报酬
+nations 韩国 日本 中国 美国 台湾 朝鲜 国旗 全国 国内 本国 全省
+numbers 第一 第二 第三 半
+numbers,units 一个 两个
+office 档案 主导
+office,organize 业绩
+outdoor 露营 帐篷
+particles,adv 就
+particles,link 和
+people 贫困
+people,kin 家族
+physics 射线 力学
+play 刷
+police 结案
+policy 方针 治理 两院制 变法 公共政策 公共事业
+prices,budget 小费
+prices,money 付款
+pron 自己
+pron,asking 什么
+pron,identity 个人 大家
+quality 正式 著名 积极 敏感 常见 明显 实际 无辜 稳定 坚定 坚决 出色 重要 主要 先进 大大 美好 真实 有趣
+quality,size 严重
+rain 白雪 虹 云雾 冰雪 积雪 晴朗 迷雾 雾气 雨量 小雪 阴霾 瑞雪
+register 婊子 混蛋 杂种 王八 白痴 他妈的
+report 新华网 访谈 讯息 通讯员 新闻网 外电 受众 音讯 法新社
+report,identity 发言人
+report,verify 消息来源
+request,agree 答应
+roads 车上 后备箱
+rooms 柜子 柜 床头柜 壁橱 橱 镜子 座位
+security,web 密码
+senses 见过 抚摸 盯 跟踪 监视 注视
+sequence 趁着
+shoes 系领带 钱包 帽 冠 宝石 配件 袜 靴 明珠 皮包 提包 项圈 履 荷包 饰物 腰包 礼帽
+size 有劲儿 低 高 极 重大
+size,adv 快
+size,quality 大 小
+song,senses 声音
+speaking 说起来
+speaking,verify 确认
+stars 剧
+state,modal 有
+statutes,rights 权利
+storm 东风 气流 旱 风雨 旋风 狂风 顺风 风浪 雷声 洪涝 雷鸣 风沙 雷击 气旋 迎风 劲风
+stream,broadcast 直播间 主播 直播
+stream,media,broadcast 频道 播放
+study 培养 百科 培训
+study,thought 知识
+style 气派 风靡 名模 摩登 新潮
+style,beauty 造型
+style,clothes 衣着
+tables 打赌 谜 筹码 棋子 谜团 赌钱 棋手 赌局 字谜 牌局 麻雀
+tales 恶魔 吸血鬼
+temp 季 温 时节 严寒 水温 越冬 风寒 春光 常温
+thought 怀着 着眼于 致力于 指出 表明 了解 认为 觉得 想
+thought,asking 知道
+thought,certainty 可能 相信
+thought,method 经验 理
+traits 谨慎 慎重 忠诚 认真 疯狂
+traits,do 努力
+travelmove 上马 下马 经过 追赶
+travelmove,particles 来
+treaties,ideology 人道主义
+trip 一路 路上
+troops 长官
+units 一番 副 克 米 丸 颗
+verify 风声 流言 谣传 造谣 小道消息
+web,gameops 登录
+writing,research 论文

@@ -1,7 +1,7 @@
 'use strict';
 /* global ZkSegmenter, ZkZhuyin */
 // Background thread: segmentation, statuses and dictionary, so the reader stays smooth on the phone.
-importScripts('segmenter.js', 'zhuyin.js');
+importScripts('segmenter.js', 'zhuyin.js', 'addon/lib/dict.js', 'addon/lib/word-catalog.js');
 
 const KNOWN = 0, UNKNOWN = 2;
 let segTsv = null, segmenter = null, hsk = null, dict = null, hsk9 = null;
@@ -20,6 +20,7 @@ function rebuildBase() {
 
 function buildSegmenter() {
   segmenter = new ZkSegmenter(segTsv);
+  ZkCatalog.extendSegmenter(segmenter);
   for (const k of Object.keys(words)) segmenter.addWord(k);
   for (const w of custom.block) segmenter.remove(w);
   for (const w of custom.add) {
@@ -75,6 +76,7 @@ async function loadDict() {
     if (!arr) d.set(s, arr = []);
     arr.push([t, p, defs]);
   }
+  ZkCatalog.extendDictionary(d);
   dict = d;
   return d;
 }
@@ -140,7 +142,8 @@ function stats() {
 // ---------- RPC ----------
 const handlers = {
   async init(p) {
-    [segTsv, hsk] = await Promise.all([text('seg.tsv'), text('hsk.json').then(JSON.parse)]);
+    [segTsv, hsk] = await Promise.all([text('seg.tsv'), text('hsk.json').then(JSON.parse),
+      text('addon/word-supplement.json').then(ZkCatalog.loadSupplement)]);
     words = p.words || {};
     custom = p.custom || custom;
     settings = { ...settings, ...(p.settings || {}) };
@@ -168,6 +171,12 @@ const handlers = {
   keyFor(p) { const w = p.text; return segmenter.has(w) ? segmenter.keyOf(w) : segmenter.keyForNewWord(w); },
   stats() { return stats(); },
   // 词表: every HSK 3.0 word by level with your status, and every other word you know or marked, sorted into groups
+  wordCatalog({includeWords}) {
+    return ZkCatalog.view(() => text('addon/word-catalog.json'), loadDict, () => ({
+      statusOf, baseKnown, segmenter, explicit: words,
+      personal: [...Object.keys(words), ...custom.add]
+    }), includeWords);
+  },
   async wordTable() {
     if (!hsk9) hsk9 = JSON.parse(await text('hsk9.json'));
     const d = await loadDict();

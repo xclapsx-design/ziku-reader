@@ -1,0 +1,98 @@
+ZIKU vocabulary catalog, version 1.22.0
+
+The word list and adapted lexical data in word-catalog.json and word-supplement.json
+are available under CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/.
+The classifications and supplemental entries were created for ZIKU. The rank is
+an estimate based on a blend of two Chinese word frequency sources, not a single
+official standard. Topics are editorial and algorithmic suggestions. Headwords
+are deduplicated across topics, senses and traditional spellings.
+
+Dictionary and study lists
+
+CC-CEDICT, MDBG and CC-CEDICT contributors, https://www.mdbg.net/chinese/dictionary?page=cedict
+CC BY-SA 4.0. Adaptations include selecting entries, normalizing forms, ordering
+pronunciations, shortening glosses, deriving topic associations, and adding
+entries. HSK levels from the existing ZIKU lists based on complete-hsk-vocabulary
+(https://github.com/drkameleon/complete-hsk-vocabulary, MIT).
+
+Frequency and word-class inputs
+
+Qing Cai and Marc Brysbaert (2010). SUBTLEX-CH: Chinese Word and Character
+Frequencies Based on Film Subtitles. PLOS ONE 5(6), e10729. CC BY.
+https://doi.org/10.1371/journal.pone.0010729
+Freely available data, https://doi.org/10.1371/journal.pone.0010729.s002
+Only the word counts are used. The character table is excluded.
+Jieba by Sun Junyi, https://github.com/fxsjy/jieba (MIT). See jieba-LICENSE.txt.
+Frequency counts are blended into ranks and part-of-speech cues help assign topics.
+
+Semantic classification references
+
+Chinese Open Wordnet by Francis Bond and Shan Wang, via Open Multilingual
+Wordnet, https://github.com/omwn/omw-data/tree/main/wns/cow
+Princeton WordNet 3.0, https://wordnet.princeton.edu/
+Related concepts and semantic categories informed the topic assignments.
+The original WordNet notices follow.
+
+Copyright: 2013, 2014 Francis Bond, Shan Wang
+
+Chinese Open WordNet
+
+This software and database is being provided to you, the LICENSEE
+under the following license.  By obtaining, using and/or copying this
+software and database, you agree that you have read, understood, and
+will comply with these terms and conditions:
+
+  Permission to use, copy, modify and distribute this software and
+  database and its documentation for any purpose and without fee or
+  royalty is hereby granted, provided that you agree to comply with
+  the following copyright notice and statements, including the
+  disclaimer, and that the same appear on ALL copies of the software,
+  database and documentation, including modifications that you make
+  for internal use or for distribution.
+
+Chinese Open Wordnet Copyright 2013,2014 by Francis Bond and Shan
+Wang.  All rights reserved.
+
+THIS SOFTWARE AND DATABASE IS PROVIDED "AS IS" AND WE MAKE NO
+REPRESENTATIONS OR WARRANTIES, EXPRESS OR IMPLIED.  BY WAY OF EXAMPLE,
+BUT NOT LIMITATION, WE MAKE NO REPRESENTATIONS OR WARRANTIES OF
+MERCHANTABILITY OR FITNESS FOR ANY PARTICULAR PURPOSE OR THAT THE USE
+OF THE LICENSED SOFTWARE, DATABASE OR DOCUMENTATION WILL NOT INFRINGE
+ANY THIRD PARTY PATENTS, COPYRIGHTS, TRADEMARKS OR OTHER RIGHTS.
+
+Title to copyright in this software, database and any associated
+documentation shall at all times remain with the copyright holders and
+LICENSEE agrees to preserve same.
+
+
+WordNet Release 3.0
+
+This software and database is being provided to you, the LICENSEE, by
+Princeton University under the following license.  By obtaining, using
+and/or copying this software and database, you agree that you have
+read, understood, and will comply with these terms and conditions.:
+
+Permission to use, copy, modify and distribute this software and
+database and its documentation for any purpose and without fee or
+royalty is hereby granted, provided that you agree to comply with
+the following copyright notice and statements, including the disclaimer,
+and that the same appear on ALL copies of the software, database and
+documentation, including modifications that you make for internal
+use or for distribution.
+
+WordNet 3.0 Copyright 2006 by Princeton University.  All rights reserved.
+
+THIS SOFTWARE AND DATABASE IS PROVIDED "AS IS" AND PRINCETON
+UNIVERSITY MAKES NO REPRESENTATIONS OR WARRANTIES, EXPRESS OR
+IMPLIED.  BY WAY OF EXAMPLE, BUT NOT LIMITATION, PRINCETON
+UNIVERSITY MAKES NO REPRESENTATIONS OR WARRANTIES OF MERCHANT-
+ABILITY OR FITNESS FOR ANY PARTICULAR PURPOSE OR THAT THE USE
+OF THE LICENSED SOFTWARE, DATABASE OR DOCUMENTATION WILL NOT
+INFRINGE ANY THIRD PARTY PATENTS, COPYRIGHTS, TRADEMARKS OR
+OTHER RIGHTS.
+
+The name of Princeton University or Princeton may not be used in
+advertising or publicity pertaining to distribution of the software
+and/or database.  Title to copyright in this software, database and
+any associated documentation shall at all times remain with
+Princeton University and LICENSEE agrees to preserve same.

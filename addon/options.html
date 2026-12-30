@@ -1,11 +1,12 @@
 <!DOCTYPE html>
-<html lang="zh-CN"><head><meta charset="utf-8"><title>字库 设置</title><link rel="stylesheet" href="ui.css"></head>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>字库 设置</title><link rel="stylesheet" href="ui.css"><link rel="stylesheet" href="word-list.css"></head>
 <body><div class="wrap">
   <div class="langsw" role="group" aria-label="Language" data-raw><button id="langZh">中文</button><button id="langEn">English</button></div>
   <h1>字库 设置</h1>
   <div class="ver" id="ver" data-raw></div>
   <p class="hint">改动会自动保存，所有打开的网页马上生效。</p>
 
+  <button type="button" class="zw-open" id="wordDomains" data-raw>领域词表</button>
   <button id="openStudy" data-raw></button>
   <h2>弹窗</h2>
   <p class="hint">勾选你想看到的内容，右边马上能看到效果。按 D 可以临时看全部。</p>
@@ -225,5 +226,6 @@
 <script src="lib/themes.js"></script>
 <script src="lib/render.js"></script>
 <script src="lib/i18n.js"></script>
+<script src="word-list.js"></script>
 <script src="options.js"></script>
 </body></html>

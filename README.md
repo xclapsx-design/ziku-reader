@@ -5,3 +5,9 @@ An installable web app (PWA) for reading Chinese EPUB / TXT books with the same 
 Host it with GitHub Pages: put these files at the root of a repository, then Settings → Pages → Deploy from branch → main / root. Open the Pages address in Chrome on the phone and choose "Install app" (or menu → Add to Home screen).
 
 Dictionary data: CC-CEDICT (CC BY-SA 4.0), jieba word frequencies (MIT), complete-hsk-vocabulary (MIT). EPUB unzipping: fflate (MIT).
+
+## Words by domain
+
+Open 设置 → 领域词表 or tap 词 → 按领域浏览词表. Choose a domain, then a subdomain. Look up simplified or traditional Chinese, pinyin (with or without tones), or an English gloss. The list includes 27,913 headwords across 47 domains and 172 subdomains, plus your personal words. Each word has one status across its topics. The reader may infer that a word is familiar from its parts. Those words have a separate count. Choosing a status saves it through the regular ZIKU word tracker.
+
+CSV includes all matches across pages. Ranks blend spoken and written word frequencies. The HSK 7–9 list is combined. Additional curated terms have no rank. See [method and checks](tools/wordlist/README.md) and [data credits](addon/WORDS-LICENSE.txt).

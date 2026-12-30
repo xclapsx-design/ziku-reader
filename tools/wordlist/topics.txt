@@ -1,0 +1,231 @@
+.世界与社会|World & society
+#politics 政治|Politics
+gov 政府与公职|Government & public office|政治 政府 行政 总统 总理 国家元首 元首 首相 官员 干部 国家 领导人 领导 国务院 内阁 中央 中央政府 地方政府 国会 议会 议员 国王 女王 统治 权力 部长 部门 当局 政权 政界 执政 当政 公务员 市长 省长 政客 执政党 反对党 副总统 主席 政府部门 共产党 总书记 首长 民进党 国民党 党 政党 总督 政治家 政治人物 立法院 立法委员 议长 县长 当选 上任 就职 下台 辞职|government minister president politician congress parliament parliamentary mayor governor senator presidential cabinet legislator political official
+elections 选举与投票|Elections & voting|选举 选民 竞选 候选人 候选 投票 选票 选区 当选 选出 票数 得票 连任 参选 支持率 民调 民意调查 民意 大选 总统选举 公投 公民投票 罢免 补选 贿选 选战 选举权 选情 议席 落选 选举人 在野党 初选 选举制度 拉票 表决 票箱 投票率 开票 胜选 败选|election electoral vote ballot voter elect reelection referendum constituency
+policy 公共政策与立法|Policy & legislation|政策 法案 立法 修法 法规 决议 议案 提案 规定 措施 审议 推行 改革 政策制定 制度 预算 国家预算 税收 施政 条例 法令 行政命令 行政院 否决 通过 审批 国策 国防政策 政策性 公共政策 社会福利 福利 政务|legislation legislative policy policies governance governmental ordinance legislature
+ideology 思想与政治运动|Ideologies & movements|民主 主义 资本主义 社会主义 共产主义 自由主义 保守主义 民族主义 左派 右派 自由 平等 人权 示威 抗议 独裁 专制 极权 革命 反革命 政治运动 游行 集会 运动 政变 政治制度 政治学 无产阶级 无政府主义 资产阶级 民主党 共和党|communism socialism communist democracy democratic monarchy ideology dictatorship protest revolution nationalist fascist conservative capitalism socialist
+#news 新闻|News
+report 采访与报道|Reporting & interviews|新闻 新闻报道 记者 采访 报道 报导 消息 媒体 新闻媒体 采访者 记者会 发布会 新闻发布会 记者招待会 新闻记者 报告 通讯社 现场 现场报道 目击者 现场直播 独家 独家新闻 特派员 采访报道 据悉 据报道 透露 新闻社 外媒 新华社 跟踪报道 新闻界 新闻稿 时事 新闻工作者 特写 专访|journalist journalism reporter press_conference news interview reporting
+editor 编辑与出版|Editing & publishing|编辑 主编 编辑部 报纸 报社 杂志 期刊 出版 刊登 刊物 头条 标题 头版 版面 报刊 专栏 社论 短讯 简讯 日报 周报 晚报 晨报 时事评论 评论员 特稿 撰稿人 排版 发表 发行 读者 通稿 截稿 出版社|editorial journalist editor newspaper magazine periodical publisher publishing headline columnist
+broadcast 广播与快讯|Broadcast & breaking news|广播 电台 新闻台 电视台 频道 主播 直播 播报 播出 报时 快讯 最新消息 突发新闻 突发事件 突发 新闻联播 转播 实况 实况转播 现场直播 播音员 广播电台 广播电视 新闻节目 主持人 电视新闻 晚间新闻|newscaster broadcast broadcasting telecast newscast radio_station
+verify 消息来源与核实|Sources & verification|来源 消息来源 知情人士 消息人士 可靠 证实 确认 核实 查证 求证 辟谣 澄清 传闻 传言 谣言 爆料 假新闻 事实核查 调查 真相 事实 舆论 公开 披露 曝光 公告 声明 据说 据称 据了解 报称 不实 言论 误报 引述|rumor rumour misinformation sources rumor_mill hearsay
+#world 国际关系|International relations
+diplomacy 外交与谈判|Diplomacy & talks|外交 外交官 大使 领事 使馆 大使馆 领事馆 外交部 外长 会谈 谈判 峰会 访问 会晤 双边 多边 关系 外交关系 建交 断交 元首 代表团 声明 出访 国事访问 大使级|diplomacy diplomat diplomatic ambassador embassy consulate envoy summit
+treaties 国际组织与协议|Organizations & treaties|联合国 安理会 北约 欧盟 世界卫生组织 国际组织 东盟 协议 条约 国际 国际社会 国际法 合作 盟友 联盟 同盟 公约 成员国 制裁 外援 援助 人道主义 维和 和平 伙伴关系|treaty international united_nations alliance sanctions
+borders 边境与主权|Borders & sovereignty|边境 边界 国界 领土 主权 边疆 独立 统一 分裂 自治 国籍 移民 难民 庇护 遣返 两岸 海峡 大陆 海外 当地人 外国 外国人 外交政策 领海 争端|border sovereignty territory immigrant immigration refugee territorial
+#civic 社会与社区|Society & community
+community 社区与公益|Community & charity|社会 人民 大众 公共 社区 居民 市民 民众 民间 群众 社团 团体 公众 社会团体 组织 共同体 邻居 志愿者 志工 公益 慈善 捐款 捐赠 义工 募捐 义务 捐献 非营利 伙伴|community charity volunteer charitable donation public_welfare association society
+rights 权利与平等|Rights & equality|权利 义务 责任 人权 社会正义 平等 公平 歧视 尊重 保障 性别 性别平等 种族 民主 自由 正义 不平等 压迫 特权 身份 个人隐私 权益 公民 自由权|discrimination equality rights civil_rights racism justice
+people 人口与民生|Population & welfare|人口 城乡 民族 少数民族 族群 种族 人口老龄化 老龄化 贫困 穷人 富人 贫穷 富裕 收入 福利 失业 救济 生活水平 保障 民生 社保 阶级 地位|population socioeconomic demography ethnic poverty nationality welfare
+#law 法律|Law
+courts 司法与诉讼|Courts & litigation|法律 法 法律规定 法院 法官 律师 法庭 法律顾问 法学 审判 司法 检察官 检察院 原告 被告 诉讼 起诉 上诉 作证 证人 证据 判决 裁定 判刑 陪审团 庭审 定罪 无罪 辩护 审理 传票 控告|lawyer judicial legal lawsuit judge tribunal courtroom jury attorney prosecution litigation court_of_law magistrate verdict testimony prosecutor defendant plaintiff
+statutes 法律条文与合规|Statutes & compliance|法条 法律法规 法规 宪法 刑法 民法 立法 条款 侵权 权利 违法 违章 合法 犯法 合规 许可 专利 版权 著作权 规则 条例 规定 违反 遵守 禁止 处罚|law statute legislation constitution illegal copyright patent unlawful regulation
+contracts 合同与财产|Contracts & property|契约 合同 签约 签字 签署 协议 财产 继承 遗产 所有权 所有者 债务 担保 赔偿 违约 产权 遗嘱 权属|contract inheritance ownership contractual agreement
+#safety 公共安全|Public safety
+crime 犯罪与刑罚|Crime & punishment|犯罪 罪犯 监狱 杀人 谋杀 凶手 杀手 受害者 绑架 抢劫 小偷 偷窃 偷 贪污 腐败 欺诈 诈骗 盗窃 毒品 犯人 罪 罪名 监禁 暴力 强奸 恐怖分子 案件 丑闻 洗钱|criminal crime murder steal thief prison convict kidnapping robbery fraud rape violence theft gang assassin felony bribery corruption terrorism
+police 警务与调查|Police & investigation|警察 警方 侦探 警官 公安 警局 警察局 逮捕 搜查 报警 调查 调查员 案子 线索 嫌疑人 审讯 证据 破案 法医 执法 保安 通缉 追踪 指纹|police policeman cop detective arrest investigation investigate evidence suspect sheriff
+rescue 紧急事件与救援|Emergencies & rescue|救援 紧急 紧急情况 救命 急救 危险 救护车 消防 消防员 意外 事故 伤亡 逃生 灾害 避难 火灾 安全 警告 警报 灾难 求救 失踪 保护|emergency rescue danger dangerous disaster accident safety firefighter alarm
+#defense 军事与战争|Military & war
+troops 军队与军衔|Forces & ranks|军队 军人 作战 士兵 战士 军事 海军 陆军 空军 将军 军官 部队 中尉 上校 少校 队长 司令 指挥官 国防 军团 军营 军方 军舰|military soldier army naval navy battalion infantry regiment troop commander colonel general_officer lieutenant admiral
+conflict 冲突与战略|Conflict & strategy|战争 战争罪 战斗 战场 战略 进攻 撤退 侵略 占领 防守 胜利 失败 攻击 敌人 打仗 和平 和谈 内战 停火 冲突 反击 战役 投降 战术 保卫 牺牲|war warfare battle enemy combat fight attack invade surrender invasion ceasefire strategy
+arms 武器与装备|Arms & equipment|装备 武器 枪 枪声 子弹 炮 坦克 炸弹 导弹 火箭 核武器 步枪 手枪 开枪 爆炸 盾牌 弓箭 刀 剑|weapon firearm gun bomb ammunition missile bullet rifle armor sword pistol cannon artillery torpedo
+.生活与休闲|Life & leisure
+#fashion 时尚|Fashion
+clothes 服装与款式|Clothing & cuts|时尚 服装 衣服 衣物 外套 西装 西服 大衣 上衣 裙子 裙 短裙 连衣裙 裤子 牛仔裤 衬衫 衬衣 T恤 毛衣 夹克 卫衣 风衣 内衣 内裤 短裤 长裤 羽绒服 泳衣 睡衣 制服 礼服 服饰 洋装 连帽衫 背心 马甲 旗袍 和服 正装 裤 长袖 短袖 领口 袖子 口袋|clothing clothes garment shirt trousers pants skirt jacket underwear coat dress sleeve sweater robe costume clothing uniform collar blouse
+shoes 鞋履与配饰|Footwear & accessories|鞋 鞋子 皮鞋 运动鞋 球鞋 靴子 高跟鞋 凉鞋 拖鞋 袜子 鞋带 帽子 手套 皮带 腰带 领带 领结 围巾 丝巾 手表 项链 手镯 戒指 耳环 眼镜 墨镜 珠宝 首饰 饰品 背包 包包 手提包 配饰|shoe boot sandal footwear sneaker sock necklace jewelry jewellery earring bracelet handbag scarf hat glove jewel accessory
+fabric 面料与裁剪|Fabrics & tailoring|布料 布 面料 丝绸 棉 棉花 棉布 羊毛 毛线 皮革 皮 毛皮 纽扣 纽扣儿 拉链 编织 针织 缝 缝纫 裁缝 裁剪 尺码 尺寸 合身 花纹 款式 图案 棉质 材质 纺织 麻 丝|fabric textile cotton cloth silk wool sewing sew stitch leather thread tailor knitting linen
+style 穿搭与潮流|Styling & trends|穿 穿戴 穿搭 搭配 戴 打扮 服饰 装扮 时装 潮流 潮牌 流行 过时 时髦 新潮 造型 设计师 模特 模特儿 秀场 走秀 时装秀 品牌 复古 休闲 风格 流行趋势 时尚|fashion fashionable stylish trendy haute_couture hairstyle dressing
+beauty 美妆与护理|Beauty & grooming|化妆 化妆品 护肤 护肤品 美容 口红 眼影 粉底 睫毛 眉毛 香水 美甲 卸妆 唇膏 洗发水 发型 理发 理发店 发型师 染发 卷发 直发 假发 刮胡子 面膜|cosmetic makeup make-up hairdresser barber lipstick shave perfume shampoo haircut
+#gaming 游戏|Gaming
+genres 游戏类型与平台|Genres & platforms|游戏 电子游戏 网络游戏 网游 手游 手机游戏 电脑游戏 游戏机 主机 桌游 单机游戏 角色扮演 射击游戏 动作游戏 策略游戏 冒险游戏 开放世界 街机 网吧 手柄 模拟器 棋牌游戏 电竞 电子竞技|video_game computer_game videogame arcade_game
+play 玩法与操作|Gameplay & controls|玩法 操作 按键 快捷键 键盘 鼠标 瞄准 射击 移动 跳跃 闪避 连招 攻击 防御 伤害 击杀 复活 复活点 重生 通关 打怪 任务 关卡 副本 存档 读档 地图 难度 教程 攻略 模式 暂停 回合 开局 对战 路线 战斗 掉血 补血 操控 升级|gameplay game_controller
+items 角色与装备|Characters & gear|角色 主角 英雄 反派 怪物 魔王 首领 职业 技能 法术 魔法 武器 装备 道具 物品 宝箱 背包 皮肤 金币 经验值 等级 生命值 血量 法力值 奖励 抽卡 解锁 宝物 天赋 护甲 近战 远程 坦克 输出 治疗|role-playing_game
+esports 组队与电竞|Multiplayer & esports|电竞 电子竞技 玩家 队友 对手 敌人 组队 开黑 战队 排位 排位赛 排名 匹配 战绩 段位 积分 连胜 胜率 胜利 失败 战术 选手 联赛 决赛 赛事 比赛 竞技 单挑 配合 团战 语音聊天 公会 加好友 好友 淘汰赛 冠军 开团|esports gamer
+gameops 账号与更新|Accounts & updates|账号 账户 登录 注册 服务器 版本 更新 补丁 延迟 掉线 卡顿 断线 充值 付费 免费 虚拟货币 作弊 外挂 封号 维护 测试 内测 公测 下载 安装 排队 客户端 在线 离线 设置|game_server
+tables 棋牌与益智|Cards & puzzles|下棋 象棋 围棋 国际象棋 扑克 扑克牌 麻将 打麻将 纸牌 骰子 拼图 谜语 解谜 游戏 斗地主 棋 手气 赌 赌注 赌场 赌博|chess gambling poker mahjong mah-jong puzzle dice casino gamble playing_cards riddle
+#weather 天气|Weather
+forecast 预报与观测|Forecasts & observations|天气 天气预报 气象 气象局 气象台 预报 预测 气象站 卫星 雷达 观测 天气情况 能见度 湿度 气压 降雨量 降水量 降雨概率 空气质量 温度计 气象预报 气象学|weather meteorology meteorological barometer thermometer atmospheric_pressure humidity
+temp 气温与季节|Temperature & seasons|气温 温度 温暖 暖和 炎热 干燥 湿润 冷 热 凉 凉快 凉爽 寒冷 闷热 潮湿 酷热 高温 低温 降温 升温 零下 摄氏度 华氏度 结冰 冰冻 寒潮 热浪 冬天 夏天 秋天 春天 季节 换季 四季 春季 夏季 秋季 冬季 冬 夏 春 秋|temperature season winter summer autumn springtime frosty humid hot_weather cold_weather
+rain 雨雪与云雾|Rain, snow & clouds|雨 下雨 雨天 小雨 大雨 暴雨 阵雨 雷雨 降雨 降水 毛毛雨 雨水 雨季 雪 下雪 大雪 暴雪 雪花 冰雹 霜 露水 雾 雾霾 阴天 晴天 多云 晴 阴 云 云层 乌云 阳光 太阳 彩虹 放晴 天空 雨伞|rain rainy rainfall rainstorm snow snowfall cloudy sunny thunderstorm hail fog mist frost drizzle rainbow
+storm 风暴与预警|Storms & warnings|风 大风 刮风 微风 风力 风速 风向 强风 台风 飓风 龙卷风 暴风 暴风雨 暴风雪 风暴 季风 沙尘暴 天灾 闪电 打雷 雷 雷电 洪水 洪灾 水灾 预警 台风警报 警报 干旱 旱灾|wind typhoon gale storm hurricane whirlwind tornado lightning thunder drought blizzard cyclone monsoon flooding
+
+#food 饮食|Food & drink
+produce 蔬果与谷物|Produce & grains|水果 蔬菜 菜 大米 米 米饭 面粉 小麦 香蕉 苹果 橘子 橙子 葡萄 西瓜 梨 桃子 洋葱 白菜 番茄 土豆 辣椒 玉米 豆 绿茶|fruit vegetable rice grain wheat corn bean bread potato orange apple tomato flour mushroom banana
+meat 肉蛋与海鲜|Meat, eggs & seafood|牛肉 羊肉 猪肉 鸡肉 蛋 鸡蛋 海鲜 鱼 虾 肉 火腿|meat beef steak pork egg seafood bacon chicken_meat ham sausage mutton
+drink 饮料与甜点|Drinks & desserts|喝 水 茶 牛奶 酒 饮料 果汁 咖啡 奶茶 蛋糕 啤酒 奶 甜点 冰淇淋 甜 酒吧 白酒 葡萄酒|drink beverage wine cocktail alcohol beer tea coffee dessert candy cake milk chocolate whiskey juice soda sugar
+kitchen 烹饪与调味|Cooking & flavor|烹饪 煮 炒 香 味道 好吃 难吃 鲜 味 调味 盐 油 酱油 辣 咸 酸 筷子 碗 厨房 菜谱 厨师 做饭 烤|cook cooking flavor flavour taste spicy delicious fried soup sauce seasoning salt chopsticks chef oven kitchen recipe tasty roast boil bake
+dining 用餐与点菜|Meals & restaurants|吃 饭 早餐 午餐 晚餐 午饭 晚饭 吃饭 饿 饱 餐厅 餐馆 饭店 点菜 服务员 菜单 结账 请客 饮食 食品 食物 面条 饺子 快餐 小吃 餐 外卖 火锅|meal eat food restaurant lunch dining dinner breakfast dish hungry snack noodle pizza
+#home 居家生活|Home & routines
+housing 住所与租房|Housing & renting|家庭 家 房子 住 居住 家里 房间 房屋 房产 房价 租金 租房 房东 房租 住房 搬家 住宅 公寓 宿舍 别墅 住处 一家 回家|house housing home household apartment landlord rent residence residential tenant dwelling
+rooms 家具与空间|Rooms & furniture|客厅 卧室 浴室 厕所 卫生间 窗户 门 床 沙发 桌子 椅子 灯 房门 阳台 钥匙 桌 墙 地板 屋 楼上 楼下|room furniture floor door window curtain chair table bathroom toilet bed bedroom sofa desk stairs kitchen
+chores 家务与日用品|Chores & household goods|洗 清洁 干净 脏 垃圾 扫地 打扫 洗衣机 冰箱 洗澡 毛巾 牙刷 纸巾 空调 塑料袋 杯子 盒子 包 箱子 瓶子 厨具 梳子|clean cleaning household appliance soap wash brush towel rubbish garbage laundry refrigerator container box bottle
+routine 起居与习惯|Daily routines|生活 日常 日常生活 起床 起来 早饭 睡觉 睡 醒 休息 睡眠 熬夜 习惯 一天 每天 洗脸 刷牙 吃饭 洗澡 散步 上班 下班 忙 累 无聊 闲|sleep wake routine habit bedtime nap asleep bathe awake daily
+#shopping 购物与服务|Shopping & services
+stores 商店与商品|Stores & products|买 卖 买东西 购物 东西 商店 超市 市场 店 商场 商品 产品 顾客 客人 售货员 店员 便利店 商家 服务 货物 货 牌子 逛街|shop store customer shopping purchase goods buy sell merchandise retail boutique mall supermarket brand
+prices 价格与付款|Prices & payment|钱 价格 价钱 贵 便宜 多少钱 折扣 打折 付 付款 支付 现金 刷卡 花钱 买单 收费 费用 免费 账单 发票 收据 找钱 划算|pay payment fee cost price cheap expensive discount cash bill bargain refund receipt
+orders 网购与售后|Orders & delivery|订单 订购 下单 网上购物 网购 购物车 快递 送货 寄 退货 换货 运费 送到 包裹 配送 服务 客服 售后 投诉 预订 外卖|parcel order_delivery delivery package shipping postage warranty refund courier
+#sport 运动与健身|Sports & fitness
+ball 球类运动|Ball sports|运动 体育 球 球队 足球 篮球 羽毛球 乒乓球 棒球 网球 排球 踢足球 打篮球 投篮 球员 球场 进球 球迷|baseball football basketball tennis soccer ball rugby golf badminton volleyball hockey
+gym 训练与健身|Training & fitness|跑 跑步 训练 锻炼 健身 健身房 力量 教练 运动 减肥 肌肉 引体向上 体能 热身 体育馆 练习 举重|exercise running gymnastics athletic athlete fitness workout training gym coach
+outdoor 户外与水上运动|Outdoor & water sports|游泳 冲浪 滑雪 爬山 登山 露营 野营 骑 自行车 徒步 跳水 赛跑 滑冰 骑马 拳击 钓鱼 高尔夫 武术|swim ski surf diving hiking fishing camping climbing skating cycling boxing wrestling martial_arts
+match 比赛与得分|Matches & scoring|比赛 冠军 亚军 运动员 选手 决赛 体育 赛事 奥运会 赛季 裁判 得分 比分 赛场 输 赢 记录 纪录 金牌 队 竞争 俱乐部|competition match tournament champion team league stadium medal olympic sport game referee scoring victory
+#screen 影视与娱乐|Film & TV
+film 电影与剧集|Films & series|电影 视频 照片 电视 电视剧 电视机 电影院 动画 动漫 影片 剧本 故事 剧情 节目 片子 纪录片 情节 角色 镜头 演 观看 观众|film movie cinema television cinematic tv series episode cartoon documentary script screenwriter
+stars 演员与表演|Cast & performance|演员 演出 表演 导演 拍 拍摄 主角 明星 观众 演员 主持人 偶像 艺人 粉丝 喜剧 娱乐 舞台 剧场 剧院 戏 戏剧 表现|actress actor performer acting theater theatre stage drama celebrity performance comedy director_of_a_film
+media 制作与字幕|Production & subtitles|字幕 中文 配音 翻译 录音 音效 播放 播出 剪辑 摄影 制作 编剧 摄像机 录像 录像带 广告 节目 频道 片段 预告片|subtitle recording video movie_camera cinematography footage screenplay
+#music 音乐与舞蹈|Music & dance
+song 歌曲与歌手|Songs & singing|音乐 歌曲 歌 唱 唱歌 歌手 歌词 专辑 演唱会 声音 唱片 流行音乐 录音 乐队|music musical song sing singer album choir vocal melody lyric concert opera
+instrument 乐器与节奏|Instruments & rhythm|钢琴 吉他 小提琴 鼓 乐器 音符 乐曲 节奏 音调 乐团 曲 旋律 乐手 弹|piano guitar instrument_or_music musical_instrument orchestra drum rhythm flute violin musician jazz band_music
+dance 舞蹈与演出|Dance & concerts|舞蹈 跳舞 舞 舞会 舞台 舞者 表演 演出 芭蕾 演唱会 音乐会 演奏|dance ballet dancer performance_art
+#art 艺术与文学|Arts & literature
+visual 视觉艺术与设计|Art & design|艺术 艺术家 画 画家 画面 作品 颜色 设计 风格 绘画 画画 图 图片 图像 照片 摄影 雕塑 创作 美术 色彩 博物馆 展览 相机|art painting drawing paint artistic artist photograph sculpture portrait picture design gallery museum photography cartoon
+writing 写作与阅读|Writing & books|书 书籍 读 阅读 作品 作家 文章 作者 文学 小说 诗 诗人 写 写作 故事 文本 文字 散文 漫画 书店 文 读者 杂志 图书 书法 日记 笔|book poem poetry writer read literary literature novel author essay chapter reading fiction manuscript write comic
+tales 叙事与想象|Stories & fantasy|童话 神话 传说 想象 梦 梦想 幻想 魔法 魔鬼 鬼 怪物 仙女 神秘 英雄 魔术 传奇 魔力 命运 神奇 童年|story tale fantasy legend fairy myth mythical dragon fiction ghost magic monster narrative supernatural
+.人际与身心|People & wellbeing
+#family 家庭与人际|Family & relationships
+kin 家庭成员|Family members|妈妈 爸爸 爸 妈 父亲 母亲 孩子 儿子 女儿 家 家人 父母 家庭 儿 亲人 姐姐 妹妹 兄弟 亲戚 哥哥 弟弟 爷爷 奶奶 阿姨 叔叔 姨妈 女孩 男孩 老爸 老妈 宝宝 姐 哥 老婆 老公 丈夫 妻子|family father mother daughter son husband wife sister brother relative uncle grandmother grandfather cousin nephew aunt sibling parent kinship mom dad grandchild
+love 恋爱与婚姻|Dating & marriage|爱 爱情 喜欢 想念 爱人 亲爱的 亲爱 亲 亲吻 吻 宝贝 恋爱 结婚 婚姻 离婚 婚礼 男朋友 女朋友 约会 情侣 对象 分手 关系 拥抱 浪漫 情人 吸引 感情|love marry marriage lover kiss wedding divorce bride boyfriend girlfriend romantic spouse dating couple romance sexual
+friends 朋友与交往|Friends & social life|朋友 友谊 友情 认识 交往 同伴 陪 陪伴 互相 一起 见面 合作 客人 伙伴 同事 老师 同学 派对 聚会 邀请 参加 帮 帮助 关心 照顾 联系 信任 支持 分享 保护|friend friendship acquaintance companion guest colleague neighbor neighbour company_of invite girlfriend
+ages 成长与人生|Life stages|生 出生 孩子 儿童 宝宝 婴儿 小孩 小孩子 年轻 青年 少年 老 年纪 年龄 岁 大人 成年 成长 成年人 年轻人 老人 生活 生命 人生 活 活着 死 死亡 去世 未来 长大|child baby birth born infant childhood adult youth teenager elderly age young_people life death die
+identity 人物与称呼|People & forms of address|人 人们 人家 男人 女人 男 女 男孩 女孩 小姐 先生 女士 夫人 小子 家伙 小伙子 姑娘 个人 别人 大家 任何人 有人 名字 姓 姓名 身份 自己 双方 一个人 每个人 老板 大哥 兄弟 小朋友 小家伙 傻瓜|person man woman guy gentleman lady sir madam name nickname boy girl male female human_being somebody fellow
+#emotion 情绪与性格|Emotions & character
+happy 快乐与喜爱|Joy & affection|高兴 开心 快 乐 快乐 爱 喜欢 感谢 谢谢 笑 微笑 兴奋 幸福 满意 自豪 惊喜 激动 好玩 有趣 舒服 愉快 可爱 好奇 享受 期待 爱好 兴趣|happy happiness smile laugh laughter enjoy pleasure pleasant joy love like_something fond affection delight glad enthusiasm fun cheerful merry
+sad 悲伤与愤怒|Sadness & anger|伤心 难过 哭 痛苦 悲伤 讨厌 恨 生气 愤怒 烦 失望 抱歉 后悔 糟糕 可惜 可怜 坏 难受 痛 遗憾 烦恼 孤独 生气 眼泪 尴尬 羞耻|sad sorrow anger angry upset grief depressed hate regret sorry disappoint cry rage shame annoy miserable lonely pity disgust
+worry 担心与惊讶|Worry & surprise|怕 害怕 担心 放心 害羞 恐怕 恐怖 吓 紧张 惊讶 惊人 惊喜 害怕 压力 安心 急 着急 慌 冷静 奇怪 疯 疯狂 震惊 危险|afraid fear worried worry anxious anxiety nervous surprise shock scared horror panic frightened astonish stress
+traits 性格与态度|Traits & attitudes|性格 善良 可爱 勇敢 坚强 诚实 严肃 懒 勤奋 傻 笨 聪明 态度 认真 友好 自信 耐心 冷静 自私 幽默 温柔 疯子 笨蛋 坏蛋 呆 礼貌 热情 坚持 努力|brave kindhearted honest stupid clever intelligent personality attitude lazy stubborn cruel wisdom behavior behaviour polite patient_with arrogant character_trait
+#body 身体与感官|Body & senses
+anatomy 身体部位|Anatomy|身体 人体 手 脚 腿 头 头发 脸 身 眼睛 眼 鼻子 耳朵 肚子 牙齿 肩膀 手指 背 嘴 心 心脏 血 口 脑 脖子 皮肤 骨头|body arm foot eye hand finger organ anatomical heart bone neck leg hair skin mouth face tooth ear stomach skull muscle liver head_anatomy brain tongue
+senses 感觉与知觉|Senses & perception|感到 感觉 听 听到 听见 看 看见 看过 看到 发现 见 见到 闻 摸 观察 注意 声音 响 好像 像 看来 听起来 看起来 显得 视线 气味 味道 体验|see watch feel hear look smell sight listen touch perceive sound vision taste sensation sensory
+motions 身体动作|Bodily functions|呼吸 睡觉 笑 哭 喝 流血 吃 咳嗽 吐 出汗 流泪 醒来 睁开 拥抱 眨眼 亲吻 拍手 大笑|breathe yawn cough blink swallow sneeze snore vomit sweat breathe_in
+#health 健康与医疗|Health & medicine
+illness 疾病与症状|Illness & symptoms|疾病 病 感冒 发烧 头痛 痛 疼 受伤 伤 伤口 生病 症状 癌症 病毒 传染 感染 不舒服 发炎 病情 生病 中毒 昏迷 健康|disease illness pain disorder fever sick cancer wound injury symptom virus infection tumor tumour swelling inflammation syndrome medical_condition
+doctor 就诊与治疗|Doctors & treatment|医生 医院 病人 护士 看病 医疗 大夫 诊所 急救 手术 医生 救命 救 救护车 患者 治疗 检查 医学 医师 诊断 牙医 体检 抢救 怀孕|doctor hospital clinic surgery medical nurse patient treatment diagnosis cure surgeon physician therapy dentist pregnant childbirth
+medicine 药品与保健|Medicine & prevention|药 药品 药物 吃药 药店 药房 疫苗 处方 接种 打针 卫生 健康 营养 保健 预防 康复 锻炼 饮食 体重|medicine health vitamin drug pharmaceutical medication antibiotic vaccine pill hygiene nutrition healthy diet remedy
+mind 心理健康|Mental health|心理 心情 情绪 精神 抑郁 焦虑 失眠 压力 放松 害怕 心理学 记忆 创伤 安慰 心态 思维 意识 情感 自杀|mental psychological depression psychiatric psychology anxiety stress emotion emotional suicide
+#social 网络与社交|Social media
+posts 帖子与互动|Posts & interactions|社交媒体 用户 关注 粉丝 消息 朋友 好友 帖子 发帖 微博 微信 评论 转发 分享 赞 点赞 回复 留言 聊天 论坛 动态 发布 视频 短视频 照片 头像 网络 话题 热门 搜索 账号|social_media online_forum blog microblog social_network instant_messaging
+stream 直播与创作|Streaming & creators|直播 主播 观众 视频 内容 直播间 粉丝 弹幕 打赏 平台 频道 流量 订阅 上传 拍摄 剪辑 播放量 视频剪辑 网红 博主 创作者 直播平台 推流 开播 直播主|livestream live_streaming streamer vlogger streaming_video
+slang 网络用语|Internet slang|网民 网友 网络用语 网络语言 表情包 搞笑 吐槽 吃瓜 黑粉 大佬 牛逼 哈哈 无语 热搜 八卦 刷屏 拉黑 颜值 粉丝|internet_slang online_slang netizen meme
+
+.出行与自然|Travel & nature
+#travel 旅行与住宿|Travel
+trip 行程与景点|Trips & sightseeing|旅行 旅游 旅客 游客 出国 游玩 参观 景点 风景 观光 度假 假期 导游 行李 行程 安排 旅途 地图 离开 到达 出发 回来 旅程|travel tour trip journey tourist tourism vacation sightseeing destination luggage
+hotel 住宿与预订|Hotels & reservations|酒店 饭店 宾馆 旅馆 住宿 预订 预定 房间 服务台 前台 登记 住宿 入住 房卡 双人房 单人房 退房 青年旅舍 旅店|hotel motel guesthouse hostel lodging accommodation reservation inn
+passport 证件与通关|Documents & customs|护照 签证 海关 通关 入境 出境 身份证 证件 居留 申请 边检 安检 移民 手续 国籍|passport customs visa immigration identification_card
+#transport 交通|Transport
+roads 道路与驾驶|Roads & driving|开车 车 汽车 司机 停车 停车场 驾驶 打车 出租车 出租汽车 计程车 路 路口 街道 马路 红绿灯 交通 堵车 高速公路 方向盘 加油站 车辆 自行车 摩托车 卡车|car drive driving truck automobile bus taxi bicycle highway road traffic motorcycle vehicle parking driver wheel
+rail 公交与铁路|Public transit & rail|地铁 捷运 高铁 火车 火车站 公交车 公共汽车 公交 站 车站 车票 站台 票 乘客 换乘 转车 上车 下车 列车 铁路 地铁站 巴士 轨道|train railway railroad subway passenger tram metro bus_station ticket
+flight 航空与航海|Air & sea|飞机 机场 飞行 飞 航班 机票 起飞 降落 登机 机长 航空 飞行员 船 港口 海上 码头 船长 航行 船员 航线 航空公司|airplane airport aircraft flight pilot fly airline ship boat sail vessel aviation harbor port_of watercraft helicopter
+#places 城市与地理|Places & geography
+city 城镇与地标|Cities & landmarks|地方 城市 城 市 村 庄 村庄 农村 城镇 地区 地点 公园 广场 大街 附近 办公室 街 市中心 首都 商店 北京 上海 台北 香港 台中 高雄 南京 武汉 深圳 广州 纽约 伦敦 巴黎 东京 洛杉矶|city town village county district street capital_of province prefecture municipality suburb borough township
+nations 国家与区域|Countries & regions|国家 国 世界 中国 大陆 中华人民共和国 台湾 美国 英国 德国 日本 韩国 加拿大 法国 俄罗斯 印度 澳大利亚 墨西哥 意大利 西班牙 欧洲 非洲 亚洲 北美 南美 中国人 美国人 外国 国际 地区 地理 全球|country region europe asia africa america australia nation continent kingdom republic capital_of archipelago chinese_province
+terrain 山川与海洋|Land & water|地球 山 水 山脉 河 大海 海 海洋 河流 土地 湖 森林 岛 岛屿 海岸 山谷 河边 沙滩 石头 海滩 天空 沙漠 地面 地图 宇宙|mountain hill valley desert forest river ocean sea lake island peak geography geographical coast bay plain_terrain gulf cliff beach stream_of_water
+#environment 环境与能源|Environment & energy
+climate 气候与生态|Climate & ecology|自然 环境 环保 生态 气候 天气 气候变化 地球 全球变暖 保护 空气 自然资源 生物 自然界 生态系统 可持续发展|climate environmental ecology environment ecological conservation habitat natural_environment
+pollution 污染与回收|Pollution & recycling|污染 垃圾 废物 塑料 空气污染 废水 处理 排放 回收 资源 节约 环境保护 碳 二氧化碳 清洁 节能 减排|pollution pollutant recycle waste sewage carbon_dioxide smog
+energy 能源与资源|Energy & resources|能源 资源 能量 电 电力 发电 煤 石油 天然气 风能 太阳能 核能 电池 汽油 燃料 开采 矿产 水力|energy electricity fuel oil coal petroleum gas power_station mining resource gasoline
+earth 地质与灾害|Geology & disasters|地质 地震 火山 海啸 洪水 灾害 灾难 救援 自然灾害 泥石流 震级 岩石 地下 土壤 洪灾|earthquake geology geological volcano volcanic tsunami rock_formation geothermal landslide
+#animals 动植物|Animals & plants
+pets 宠物与家畜|Pets & livestock|猫 狗 小狗 小猫 宠物 猫咪 狗狗 马 牛 羊 猪 鸡 鸭 兔子 狗粮 宠物店 兽医 饲养|dog cat horse pig cow sheep pet puppy kitten cattle domestic_animal goat livestock donkey rabbit breed
+wild 野生动物|Wildlife|动物 野生动物 老虎 狮子 大象 熊 熊猫 猴子 狼 鼠 老鼠 蛇 鹿 恐龙 动物园 野生|animal mammal tiger bear wild_animal monkey lion snake elephant wild_boar dinosaur rodent reptile fox wolf deer
+birds 鸟类与水生动物|Birds & aquatic life|鸟 飞鸟 鸭 鱼 鲨鱼 海豚 鲸鱼 企鹅 鸽子 鹰 乌龟 青蛙 龙虾 虾 螃蟹|bird fish duck eagle pigeon shark whale turtle frog parrot marine_animal goose
+green 植物与昆虫|Plants & insects|花 草 树 树叶 叶子 树木 林 树林 草地 根 植物 森林 蝴蝶 蜜蜂 昆虫 蚂蚁 虫子 蚊子 花园 花瓣 竹子 种子|tree flower leaf grass plant insect bamboo forest bush spider fly_insect butterfly bee ant mosquito shrub
+#farm 农业与渔业|Agriculture
+crops 种植与作物|Crops & farming|农业 农民 农场 种 种植 收获 粮食 作物 庄稼 水稻 农产品 小麦 稻 米 土地 田 农田 农业生产 农村 耕地 农药|agriculture agricultural crop farm farmer field_of_rice harvest grain cultivation seed planting
+fishery 畜牧与渔业|Livestock & fisheries|畜牧业 养殖 养 饲料 饲养 畜牧 农场 牧场 养鱼 渔民 渔业 捕鱼 捕捞 海鲜 水产|livestock ranch fishery fishing dairy_farm breeding herd shepherd
+.工作与经济|Work & money
+#work 工作与职业|Work & careers
+jobs 招聘与职业|Jobs & hiring|工作 职业 职位 找工作 面试 招聘 简历 工作人员 雇员 职员 同事 员工 工人 雇主 老板 经理 主任 失业 工资 薪水 工时 职务 行业 辞职 离职 退休 经验 能力|job career work profession worker occupation employee employer labor labour hire salary wage employment staff retirement professional
+office 办公与会议|Office & meetings|办公室 办公 会议 开会 同事 部门 领导 团队 文件 报告 电话 邮件 电子邮件 计划 项目 合作 任务 主管 沟通 安排 讨论 准备 业务 秘书 上班 下班 加班|office meeting conference workplace manager secretary paperwork employee colleague appointment coworker
+organize 项目与管理|Planning & management|管理 负责人 负责 计划 方案 安排 组织 任务 目标 效率 执行 完成 进度 进展 进行 分配 质量 处理 决定 解决 问题 实施 改进 实现 要求 控制 监督|management planning project organize organize_management supervision assignment responsible administration plan goal organize coordinate
+#business 商业与贸易|Business & trade
+business 企业与创业|Companies & startups|公司 企业 老板 商业 生意 商人 经营 业务 集团 品牌 创业 合伙人 竞争 发展 总裁 董事长 董事会 工厂 客户 合作 运营 行业 产业|business company firm corporation enterprise corporate commercial merchant entrepreneur trade_industry manager
+sales 销售与营销|Marketing & sales|销售 市场 营销 产品 服务 广告 客户 顾客 推广 商品 需求 价格 营业 利润 品牌 宣传 消费者 交易 出售 合同 订单 商标|marketing sales advertising retail customer market brand product transaction trade_mark
+trade 贸易与物流|Trade & logistics|贸易 进出口 出口 进口 关税 外贸 国际贸易 物流 运输 货物 供应 供应商 供应链 交易 海关 运送 生产 商品|trade export import commerce commodity goods logistics freight supplier cargo shipment
+#finance 金融与经济|Finance & economics
+money 货币与银行|Money & banking|钱 金钱 美元 美金 元 块 人民币 台币 现金 银行 账户 账号 信用卡 支票 储蓄 存款 贷款 欠 借 还钱 债 利息 货币 汇率 现金 支付 资金|money dollar currency bank loan debt credit coin yuan pound_sterling euro cash mortgage banking
+invest 投资与证券|Investing & markets|股票 股市 市场 投资 风险 基金 利润 回报 收益 股票市场 上涨 下跌 交易 证券 债券 股份 股东 金融 资本 资产 本金 黄金|investment stock financial securities equity investor bond_market finance capital_market dividend
+economy 宏观经济|Economics|经济 发展 经济学 增长 下降 生产 通货膨胀 物价 失业 就业 政策 市场 消费 收入 需求 供给 资本 增加 经济增长 利率 产业 经济发展|economy economic gdp inflation unemployment macroeconomics economist growth_rate
+budget 财务与税务|Budgets & accounting|收入 支出 预算 财务 税 税收 税务 保险 账单 费用 成本 价格 报酬 账 现金 财富 赚 赚钱 花钱 付钱 付款 会计 支票 损失 财政 财产 购买|income expense budget tax insurance accounting profit wealth accountant cost payroll payment deposit fiscal revenue
+#industry 工程与制造|Engineering & industry
+factory 生产与机械|Manufacturing & machinery|工业 生产 工厂 产品 制造 机械 机器 设备 发动机 工具 使用 质量 维修 修理 技术 工业化 制造业 系统 功能 零件|machine engine manufacture machinery factory industrial production device mechanical apparatus equipment manufacturing motor tool
+building 建筑与工程|Construction & engineering|建筑 工程 建造 建设 大楼 大厦 工程师 设计 建筑物 盖 建 修建 结构 材料 墙 桥 水泥 钢铁 楼 道路 设施|building construction architecture architect engineering bridge engineer concrete infrastructure tower palace structure
+material 材料与工具|Materials & tools|材料 工具 物品 东西 铁 金 金属 铜 钢 木头 玻璃 纸 木 布 石 塑料 橡胶 线 针 铅笔 绳子 锤子 刀子 零件|material metal wooden wood glass steel iron copper tool plastic rubber metalwork hammer rope wire screw blade
+.知识与科技|Knowledge & technology
+#tech 科技与互联网|Technology
+hardware 硬件与设备|Hardware & devices|设备 电脑 手机 电话 计算机 电视 打印机 显示器 屏幕 键盘 鼠标 硬件 芯片 电池 电子 电子产品 机器 服务器 相机 电源 耳机|computer device phone telephone hardware digital smartphone screen keyboard camera semiconductor electronic computer_chip printer
+code 软件与编程|Software & coding|软件 程序 系统 程序员 编程 代码 数据库 文件 数据 应用 设置 功能 操作 应用程序 程序设计 测试 安装 更新 版本 平台 操作系统 计算 开发 游戏 下载 算法|software program programming code database software_application operating_system computing file_computing algorithm
+web 网络与通信|Networks & web|互联网 网络 网站 网页 上网 在线 网址 连接 链接 邮件 登录 账号 浏览器 密码 下载 上传 信息 通信 手机 电话 电子邮件 消息 电话号码 短信 打电话 耳机 无线 电话线 视频|internet web website network communication online telephone email e-mail telecommunications browser mobile_phone link_to
+ai 人工智能与数据|AI & data|人工智能 智能 模型 机器学习 数据 数据库 信息 自动化 统计 分析 预测 算法 机器人 识别 输入 输出 系统 语言模型 神经网络 大数据|artificial_intelligence algorithm data robot automation automated
+security 账号与隐私|Accounts & privacy|隐私 密码 账号 账户 登录 注册 验证 身份 个人信息 安全 信息安全 黑客 加密 用户 系统 网络安全|password privacy encryption hacker cybersecurity user_account
+#science 科学与研究|Science & research
+research 研究与实验|Research & experiments|研究 实验 科学 科学家 科技 研究员 理论 实验室 结果 观察 证据 原因 方法 数据 证明 调查 结论 分析 学术 发现 假设 知识|research science scientific experiment scientist theory laboratory hypothesis discovery analysis
+physics 物理与化学|Physics & chemistry|物理 化学 物质 原子 电子 分子 元素 反应 能量 电 速度 光 力 物体 重力 热 温度 质量 运动 空间 气体 液体 物理学 压力|chemical chemistry physics physical_law atom molecule element acid electron gravity radiation chemical_compound fluid particle quantum magnetic substance oxygen
+bio 生命科学|Life sciences|生命 生物 细胞 基因 生物学 进化 人类 遗传 病毒 细菌 物种 动物 植物 自然 蛋白质|biological biology cell gene genetic organism evolution protein species bacterium bacteria microbial
+space 太空与天文|Space & astronomy|地球 太阳 星星 星球 月亮 月球 宇宙 空间 太空 天空 星 火星 卫星 火箭 飞船 航天 外星人 行星 银河 天文学|spacecraft planet space astronaut astronomy astronomical satellite moon sun star_system galaxy universe
+#math 数学与数据|Math & data
+calc 运算与几何|Arithmetic & geometry|数学 算 计算 加 减 乘 除 等于 数字 分数 几何 公式 面积 角度 直线 函数 加上 乘以 方程|mathematics mathematical arithmetic geometry algebra calculate equation triangle circle diameter theorem plus minus
+data 统计与比较|Statistics & comparisons|数据 统计 结果 数量 平均 比例 数字 百分之 分析 比较 总数 增加 减少 增长 程度 可能性 概率 大约 最多 至少 比|statistical statistics percent ratio average data proportion probability
+#school 教育|Education
+campus 学校与校园|Schools & campus|学校 大学 学院 老师 学生 教师 教授 校园 高中 初中 中学 小学 小学生 校长 教室 班 班级 同学 图书馆 课 大学生 幼儿园 宿舍 教育|school teacher student classmate university education library college classroom professor kindergarten campus
+study 学习与课程|Learning & classes|学习 学 读书 教 课程 课 上课 下课 知识 教学 教育 练习 作业 功课 复习 研究 教材 笔记 问题 专业 数学 历史 英语 书 课本 培训|learn lesson study teach education course training textbook homework academic curriculum
+exam 考试与学历|Tests & degrees|考试 成绩 分数 毕业 学位 博士 硕士 大专 研究生 专业 高考 试题 答案 及格 试卷 得分 通过 奖学金 报名 留学|exam examination graduation graduate degree_school scholarship diploma
+#history 历史与文化|History & culture
+era 历史与朝代|History & dynasties|历史 时代 古代 现代 世纪 年代 朝代 皇帝 王朝 国王 王子 宫廷 传统 文明 遗址 文化 历史上 古老 政权|history ancient historical dynasty emperor empress royal prince medieval kingdom archaeological civilization
+belief 宗教与信仰|Religion & belief|宗教 信仰 上帝 天主 神 神父 耶稣 圣经 教堂 天堂 地狱 佛教 伊斯兰教 基督教 寺庙 祈祷 灵魂 神圣 奇迹 祝福 佛 和尚|religion religious god christian church priest bible buddhist buddhism islam muslim temple holy heaven hell soul christianity worship sacred monk prayer
+custom 节日与习俗|Holidays & customs|文化 传统 习惯 习俗 春节 新年 圣诞节 婚礼 生日 纪念 庆祝 过年 节日 文化遗产 礼物 葬礼 仪式 假期 典礼 中秋节|holiday culture cultural anniversary tradition custom ceremony festival birthday christmas wedding ritual celebrate celebration
+
+.表达与思维|Language & thought
+#talk 交流与对话|Conversation
+greet 问候与礼貌|Greetings & courtesy|你好 你们好 早安 早上好 晚安 再见 谢 谢谢 谢啦 不客气 请 欢迎 对不起 抱歉 没关系 不好意思 幸会 喂 嗨 嘿 祝 祝贺 祝福 恭喜 干杯 拜拜 麻烦 您好 再会 请问 拜托 打扰 原谅|hello greet goodbye farewell thank thanks apologize welcome please sorry congratulations greeting apology polite
+speaking 说话与讲述|Speaking & telling|说 说话 谈 谈话 讲话 话 告诉 说过 说说 说法 讲 告知 讨论 聊天 聊 解释 通知 报告 表示 交谈 交流 介绍 提到 表达 说出 谈谈 叫 喊 声音 大声 听说 讲述 开玩笑 听我说 谈论|speak say tell talk chat conversation explain speech mention discuss express inform shout scream whisper utter call_out describe remark announce
+asking 提问与回答|Questions & replies|问 回答 答 问题 请问 什么 怎么 为什么 怎样 怎么样 怎么办 谁 哪 哪个 哪里 哪儿 几 多少 什么时候 有没有 是不是 难道 吗 呢 答案 问问 回应 明白 真的 到底 是否 知道|ask answer question reply respond inquiry interrogative
+request 请求与建议|Requests & advice|请 帮忙 拜托 请求 要求 需要 建议 希望 想要 让 求 命令 劝 帮 提醒 允许 给 可以 别 不要 应该 不如 一下 最好 必须 试试 小心 听着 麻烦 劝告 通知|request demand suggest recommend advice advise warn beg order_someone command permission allow invite encourage persuade
+agree 同意与争论|Agreement & disagreement|是 是的 好 好的 行 对 没错 没有 不对 不是 错 当然 确实 真 真的 不 不行 同意 答应 可以 没问题 没事 好吧 没什么 反对 否认 坚持 争论 反驳 承认 争吵 算了 保证 支持 拒绝 证明 没错|agree disagree argue promise debate deny accept refuse confirm admit oppose complaint criticize quarrel approval dispute protest
+interject 语气与感叹|Reactions & exclamations|啊 哦 嗯 嘿 喂 呀 哈 哈哈 哇 呃 哎 哼 哎呀 天哪 老天 天啊 妈的 该死 噢 啦 嘛 哩 喔 呸 哎哟 唉 呵呵 真的 见鬼 混蛋 靠 不错 太好了 好吧 算了 行了 加油 赶快|exclamation interjection expression_of_surprise sigh laugh wow oh ah hey oops
+#language 语言与文字|Language & writing
+languages 语言与翻译|Languages & translation|语言 中文 汉语 普通话 中国话 英文 英语 日语 日文 法语 德语 西班牙语 外语 翻译 口音 口语 方言 本地话 国语 台语 韩语|language dialect mandarin english chinese_language japanese_language translate translation pronunciation accent cantonese
+grammar 词语与语法|Words & grammar|词 字 汉字 词语 语法 句子 名词 动词 拼音 意思 意义 词典 字典 单词 发音 声调 读音 短语 文字 书面语 口语 表达 音节 词汇|word character_grammar chinese_character dictionary phrase grammar pronunciation phonetic sentence noun pinyin verb vocabulary idiom syllable abbreviation
+text 阅读与书写|Reading & writing|写 读 阅读 文字 笔 字母 符号 标点 笔画 名字 纸 文章 内容 写作 句 图案 书面 词义 文本 信息 说明|writing write written read text symbol punctuation letter_of_the_alphabet quotation paragraph spelling handwriting annotation
+idioms 成语与俗语|Idioms & sayings|一模一样 莫名其妙 乱七八糟 不可思议 理所当然 自言自语 万一 心甘情愿 说实话 不管怎样 总而言之 不好意思 俗话 成语|idiom proverb saying
+register 口语与俚语|Colloquial & slang|老兄 老天 混蛋 搞定 疯子 傻瓜 白痴 王八蛋 家伙 干吗 干嘛 屁 他妈的 哥们 伙计 玩意儿 糟糕 该死 傻子 搞 瞎 扯淡 一会儿 反正|slang vulgar colloquial
+#mind 思考与判断|Thought & judgment
+thought 思考与理解|Thinking & understanding|想 觉得 以为 认为 思考 想法 想到 考虑 相信 知道 知 了解 明白 懂 懂得 清楚 认识 理解 意识 意思 发现 意见 看法 观念 感觉 思想 确定 确认 意识到 承认 估计 观点 理论 心里 知识 心思 评价 眼里|think know understand consider believe thought idea opinion realize judgement judgment cognition guess comprehend recognize knowledge awareness philosophy
+memory 记忆与想象|Memory & imagination|记住 忘记 忘 记得 印象 记忆 回忆 梦 想象 想起 记 提醒 期待 希望 梦想 计划 忘了 怀念|remember forget memory imagine dream recall remind expectation
+choose 选择与意愿|Choices & intentions|想要 想 希望 要 需要 选择 决定 愿意 打算 宁愿 肯 不想 欲望 目的 决心 机会 喜欢 答应 拒绝 假如 选 只想 敢 试图 试试 试 尝试 可能 计划 目标 有意|choose choice wish want intend willing hope decide decision prefer intention try attempt desire purpose will_to
+certainty 可能与判断|Possibility & certainty|可能 可能性 也许 或许 当然 一定 肯定 应该 真的 真假 确实 确定 相信 怀疑 估计 似乎 好像 绝对 显然 必须 难道 大概 恐怕 说不定 估计 没准 事实 真实 奇怪 正确 错误 对 错 不错|possible impossible sure certain certainly maybe probably perhaps doubt likely truth false correct wrong fact probability confidence
+#logic 逻辑与概念|Reasoning & concepts
+cause 原因与结果|Causes & effects|原因 理由 因为 由于 所以 因此 结果 影响 作用 联系 效果 后果 关系 条件 情况 要求 目的 问题 导致 使 引起 成功 失败 意味着 造成 证明 事实 根据 结论 发生 有关|cause reason result effect influence consequence relation condition purpose conclusion evidence logical connection relationship impact
+method 方法与过程|Methods & processes|方法 方式 办法 办 计划 形式 过程 解决 问题 变化 发展 进行 方面 方面 情况 内容 经历 经过 基础 规则 重要 意义 道理 经验 表现 手段 系统 工作 能力 行为 原则 程序 步骤 功能|method means_of way_of process problem solution example principle procedure system experience function technique practice principle mode
+idea 事物与概念|Things & concepts|事 事情 东西 什么 事件 问题 情况 地方 样子 物品 一切 任何 所有 一些 一种 例子 事实 部分 关系 对象 中心 世界 方面 价值 机会 任务 办法 方面 领域 名称 种类 特点 基本 性质 需要 道理 现实 状态 力量 条件 改变 行动 消息 工作 作用 要求 种 特征|thing matter fact situation object concept aspect point quality character feature category entity value characteristic phenomenon concept_kind state_of
+#function 语法与连接|Grammar & connectors
+pron 人称与指代|Pronouns & reference|我 你 他 她 它 我们 你们 他们 她们 它们 自己 大家 别人 人家 自 身 其 您 你自己 咱们 咱 此 这 那 这些 那些 这个 那个 这里 那里 这样 那样 这么 那么 这种 这儿 那儿 其他 其中 任何人 各自 某人 本人 每个人 谁 什么 此事 彼此 一切 任何 所有|pronoun myself yourself himself herself oneself ourselves someone pronoun_form they our their he she we you it_this
+particles 助词与结构|Particles & structure|的 得 地 了 过 着 在 吗 呢 吧 把 被 啊 嘛 啦 的话 所 之 们 者 于 给 让 从 为 对 比 将 来 以 向 跟 和 在于 按照 为了 关于 对于 除了 通过 根据 连 由 有关 按 就 叫 给 让 作为 随着 这 才 已 却 呀 啊 而已 罢了 么|particle preposition grammatical prefix suffix aspect_marker passive_marker
+link 连接与转折|Linking ideas|和 或 或者 还是 跟 但 但是 可是 如果 因为 所以 而 而且 也 还有 不过 然后 就是 只是 其实 虽然 然而 既然 只要 比如 例如 尽管 于是 无论 不管 要是 也许 除非 否则 不然 那么 而是 即使 因此 与 及 以及 而已 那 甚至 另外 总之 总而言之 还是 同时 由于 再说 最后 不仅 不但 并且 并 因 则 如 即 可 不如|conjunction but however because although if therefore instead otherwise despite unless thus either
+modal 能愿与否定|Modals & negation|是 有 在 没 没有 没什么 不 不用 不再 不要 不会 不能 不可以 不是 可能 不可能 必须 要 想 能 能够 可以 应该 会 得 该 能不能 让 愿意 敢 可 只好 需要 应当 无法 无 必 能力 不必 不得不 不行 别 有点 不得 没法 没事 不够 不想 应 是否 没错 非 不肯 不难 不太|modal negation negative_auxiliary auxiliary_verb must cannot able_to have_to
+adv 范围与程度|Scope & emphasis|就 很 还 都 也 真 才 太 多 更 最 只 只有 再 又 还是 已经 一定 可能 非常 真的 这么 那么 都是 一直 好像 特别 当然 总是 现在 一起 马上 甚至 一点 一下 一样 其实 正在 简直 大概 很多 已 到底 从来 其他 刚 比较 只要 再次 仍然 有点 完全 正 不过 而已 仅仅 仅 任何 各 所有 更加 越 几乎 至少 正好 一般 根本 尤其 永远 一共 大家 从 也许 非 几 一旦 常 有时 很少 快 多么 反而 确实 这样|adverb very really extremely quite only somewhat almost hardly mostly completely certainly especially rather usually always often simply exactly
+.时间与行动|Time & actions
+#time 时间与日期|Time & dates
+calendar 日期与日历|Calendar & dates|年 月 日 天 今天 明天 昨天 晚上 早上 上午 下午 中午 夜 早晨 晚 明年 去年 今年 星期 星期一 星期二 星期三 星期四 星期五 星期六 星期天 周末 号 生日 每天 上周 一年 一天 年代 世纪 日期 新年 半夜 后天 下周 前天 白天 今晚 本月 当天|year day date calendar month monday tuesday wednesday thursday friday saturday sunday week today tomorrow yesterday morning evening night afternoon noon weekend annual
+duration 时长与时刻|Duration & clock time|时间 时候 现在 小时 分钟 秒 分 点 岁 刚才 早 晚 以后 以前 之前 之后 过去 未来 半天 一会儿 一下 暂时 有时 马上 当时 随时 现在 目前 近日 最近 当年 刚 刚刚 刚好 一辈子 今天 回头 片刻 期间 阶段 时代 久 很久 终于 立刻 从前 永远 一会 瞬间 时候 这时候 时候 半个小时|time duration second_of_time minute hour moment period future past clock daytime interval during recently soon immediate
+sequence 顺序与频率|Order & frequency|再 又 还 先 后 然后 接着 最后 终于 已经 从来 总是 一直 永远 经常 常常 总 常 又一次 再次 还是 仍然 仍 有时候 每次 一次 每天 突然 立即 马上 正在 立刻 刚刚 曾经 曾 开始 一开始 当 同时 终于 一边 正 经过 以来 不断 继续 结束 直接 经常 从此 及时 有时 早就 第一次 迟|always often before after already sometimes frequently never finally first_time once_again repeatedly again temporary suddenly later early then immediately beforehand
+#number 数量与度量|Numbers & measures
+numbers 数字与次序|Numbers & order|一 二 三 四 五 六 七 八 九 十 百 千 万 亿 零 两 一个 一半 第一 第二 第三 两个 半 几 双 一点 儿 十分 第 数字 四十 三十 二十 十一 千万 百万 一个个|number one_two numeral digit thousand hundred million billion zero two three four five six seven eight nine ten eleven dozen ordinal
+units 量词与单位|Classifiers & units|个 只 次 件 张 条 本 份 位 点 种 辆 块 杯 把 口 公斤 公里 米 英里 元 钱 分 天 年 号 岁 双 台 场 部 组 套 头 家 所 些 段 支 角 边 对 间 处 片 颗 级 瓶 顿 倍 句 座 回 遍 辆 斤 里 千克 厘米 码|classifier measure_word unit_of kilogram kilometer metre kilometer kilometer mile ton unit_of_length liter gram
+count 多少与范围|Amounts & limits|多 少 有些 一些 多少 大约 全部 都 所有 很多 太多 所有的 许多 大部分 少数 大量 一点 一点儿 更多 几个 足够 够 每 每个 几 数 大多 一堆 数量 任何 很少 所有 共 一切 半 一起 部分 其他 其余 最多 至少 多么 各 一定 每个人 差不多 一群 一种 唯一 每天|many some several few all whole amount much enough quantity multiple numerous portion total range maximum minimum handful
+#position 方位与空间|Space & direction
+direction 方向与位置|Directions & position|上 下 左 右 里 在 这里 那里 那边 这边 这儿 那儿 外 中 前 后 旁边 中间 里面 外面 上面 下面 后面 前面 附近 地方 东 西 南 北 哪里 哪儿 位置 方向 右边 左边 向 对面 边 周围 路 任何地方 背后 中心 之间 里头 底 尽头 内 内部 外部 旁 周边|direction place position east south west north left_side right_side above below inside outside between front rear middle nearby underneath
+distance 距离与空间|Distance & space|空间 距离 远 近 高 深 宽 离 长 短 低 周围 区域 范围 靠近 附近 远处 远离 旁边 穿过 角落 高度 大小 面积 长度 边界 路线|distance space far near close_to height width length depth deep area wide narrow boundary
+#quality 描述与特征|Description & qualities
+appearance 外观与颜色|Appearance & color|白 黑 红 蓝 黄 绿 紫 粉红 灰 棕色 红色 颜色 黑色 白色 蓝色 黄色 绿色 彩色 形状 形象 外表 外观 样子 模样 漂亮 好看 美丽 美 可爱 丑 帅 帅哥 明亮 光 暗 黑暗 圆 方 正方形 直 亮|appearance color colour white black red blue green yellow gray brown beautiful pretty ugly handsome bright round shape dark pink beauty
+size 大小与强度|Size & intensity|大 小 长 短 高 低 重 轻 强 弱 矮 值 快 慢 远 近 多 少 厚 深 大小 一点 巨大 比较 速度 丰富 太 更 最大 大型 严重 重要 简单 困难 难 容易 满 轻松|big great little small large high low strong weak long short heavy hard fast slow difficult easy huge thick thin deep powerful size speed
+compare 相似与差别|Similarity & comparison|像 一样 同样 相同 不同 差不多 比较 比 更 最 更好 另一个 其他 另外 特别 差别 区别 正常 普通 特殊 完全 相反 类似 相似 相互 一般 差 一致 分别 同 概念 不一样|similar same different compare comparison equal difference special normal common ordinary unusual identical alike opposite
+quality 评价与性质|Evaluation & qualities|好 坏 棒 太棒了 糟糕 真 真的 假 对 错 有趣 好玩 很好 不错 正确 错误 快乐 美好 可怕 疯狂 好的 重要 特别 正常 可能 完美 奇怪 危险 成功 一样 严重 幸福 可爱 强大 不好 幸运 荣幸 清楚 清晰 合适 难以 有用 简单 新 旧 干净 容易 难 漂亮 无聊 确实 惊人 厉害 充满 伟大 安全 不幸 方便|good bad better best nice quality happy poor excellent true false interesting important strange perfect excellent terrible wonderful new old beautiful clear suitable lucky appropriate useful
+#action 行动与过程|Actions & change
+travelmove 来去与移动|Movement & travel|来 去 走 过去 到达 跑 回家 回 出去 上来 出来 过来 回来 离开 进来 带 进入 开 起来 走吧 跟 追 赶 送 走开 前进 经过 退 飞 过去 去过 走路 找 去哪儿 过 进 回去 跳 动 逃走 逃跑 逃 搬 搬家 出发 到 出 走了 下去 进去 出门 带走 赶快 坐 站 转 到了 方向 朝 着 回到|go come return walk move run jump enter leave travel pass move_away arrive depart climb fall cross fly escape advance ride motion
+manipulate 动手与操作|Handling objects|用 使用 拿 拿到 拿走 找 找到 带 把 打 打开 关 关上 放 放在 拉 推 抓 掉 丢 按 拍 扔 拿起 戴 穿 脱 碰 摸 接 抱 送给 拿来 砍 切 杀 踢 放下 抓住 交 带来 拍 打破 弄 碰到 放到 指着|hold carry put take throw pull cut touch press push handle open close hit grab catch bring lift hang pick_up turn_on
+exchange 得失与给予|Giving & receiving|给 送 帮助 留下 拿走 交 拿 得 得到 收到 拥有 接受 买 卖 失去 借 还 换 需要 花 损失 付 出 提供 交给 获得 偷 交换 取得 丢失 收 要|give receive send obtain provide keep acquire transfer lose gain borrow exchange lend possess own buy sell bring pay
+change 变化与阶段|Change & stages|改变 变化 开始 结束 停 停止 成为 发生 变成 成 发展 提高 增加 降低 减少 出现 完成 继续 剩下 保持 消失 变 变得 影响 改 解决 改善 成长 造成 产生 进入 过去 得到 进行 结果 进展 恢复 形成 遇到|change become grow begin increase start end finish continue stop improve develop reduce happen complete cause turn_into remain occur develop decrease
+do 行为与活动|Actions & activities|做 干 去 做到 发生 帮 忙 活动 行动 玩 试 想办法 等 等等 等待 留 待 坐 住 站 躺 在 做什么 成功 处理 搞 弄 解决 工作 行 办 做事 保护 救 参加 合作 需要 安排 负责 让 使 用 戴 试试 努力 表现 坚持 检查 准备 好了 应该 试图 开始 做好 进行 帮忙 想要 面对 达到 想办法 看看|act action perform do make work use try wait play help practice activity deal_with act_as treat prepare create
+state 状态与存在|States & existence|是 在 有 存在 没有 没 成为 不是 需要 处于 表示 当作 算 意味着 关于 属于 看来 好像 活着 活 死 叫 保持 一样 着 似乎 适合 相信 情况 包括 只有 知道 当 拥有 独自 状态 认为 根本 无关 站住 睡|exist have belong stay be_located remain consist state condition situation seem appear include represent
+

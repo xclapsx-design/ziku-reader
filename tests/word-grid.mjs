@@ -26,8 +26,26 @@ async function test(addon) {
   HTMLElement.prototype.close=function(){this.open=false;};
   function Option(s,v){const e=document.createElement('option');e.textContent=s;e.value=String(v);return e;}
   const prefs=new Map();
-  const ctx=vm.createContext({self:{},document,console,Option,matchMedia:()=>({matches:false}),
-    setTimeout,clearTimeout,Blob,localStorage:{setItem:(k,v)=>prefs.set(k,v),getItem:k=>prefs.get(k)}});
+  // Control time between gestures, while storage and the worker still run asynchronously.
+  let now=0, timerId=0;
+  const timers=new Map();
+  function schedule(run,ms) {
+    timers.set(++timerId,{run,at:now+ms});
+    return timerId;
+  }
+  async function advance(ms) {
+    const end=now+ms;
+    while(timers.size) {
+      const [id,task]=[...timers].sort((a,b)=>a[1].at-b[1].at)[0];
+      if (task.at>end) break;
+      timers.delete(id);
+      now=task.at;
+      await task.run();
+    }
+    now=end;
+  }
+  const ctx=vm.createContext({self:{},document,console,Option,matchMedia:q=>({matches:!addon && q==='(pointer:coarse)'}),
+    setTimeout:schedule,clearTimeout:id=>timers.delete(id),Blob,localStorage:{setItem:(k,v)=>prefs.set(k,v),getItem:k=>prefs.get(k)}});
   const $=s=>document.querySelector('.zw-'+s);
   const all=s=>Array.from(document.querySelectorAll('.zw-'+s));
   const pick=(s,x)=>{const el=all(s).find(b=>b.textContent.startsWith(x));assert.ok(el,x);return el.onclick();};
@@ -35,7 +53,9 @@ async function test(addon) {
   const count=()=>all('range-count').reduce((n,el)=>n+Number(el.textContent.replaceAll(',','')),0);
   const tile=k=>$('tile[data-key="'+k+'"]');
   const single=el=>el.onclick({detail:1});
-  const twice=el=>{single(el);return el.onclick({detail:2});};
+  const pair=el=>{single(el);el.onclick({detail:addon?2:1});};
+  const twice=async el=>{pair(el);await advance(350);};
+  const triple=el=>{pair(el);return el.onclick({detail:addon?3:1});};
   for (const module of ['word-grid','word-list']) {
     vm.runInContext(fs.readFileSync('addon/'+module+'.js','utf8'),ctx,{filename:module+'.js'});
   }
@@ -54,6 +74,7 @@ async function test(addon) {
   browser.open({view:'grid',rank:0,lang:'en',dark:true});
   await until(()=>$('range'));
   assert.equal(prefs.size,0);
+  assert.match($('gesture-hint').textContent,addon?/Triple-click/:/Triple-tap/);
   assert.equal($('count').textContent,'27,914 words');
   assert.equal(count(),27914);
   assert.equal(all('range').length,29);
@@ -88,7 +109,21 @@ async function test(addon) {
   assert.ok($('detail').open);
   $('detail').close();
   assert.equal(edits.length,0);
+  $('filter[data-st="3"]').onclick();
+  assert.ok(all('notice').some(el=>!el.hidden && el.textContent.includes('whole word')));
+  $('filter[data-st="3"]').onclick();
+  const beforeSingle=tile(word).dataset.st;
   single(tile(word));
+  await advance(800);
+  assert.equal(edits.length,0);
+  assert.equal(tile(word).dataset.st,beforeSingle);
+  // No write during the first two taps, even across a sync notification.
+  pair(tile(word));
+  await browser.refresh();
+  await advance(220);
+  assert.equal(edits.length,0);
+  single(tile(word));
+  await advance(600);
   await until(()=>tile(word).dataset.st==='1');
   assert.deepEqual(edits,[[word,1]]);
   await twice(tile(word));
@@ -96,23 +131,32 @@ async function test(addon) {
   await twice(tile(word));
   assert.equal(tile(word).dataset.st,'2');
   assert.deepEqual(edits,[[word,1],[word,0],[word,2]]);
-  // Alternate quick edits while a write is in flight. No intermediate "learning" write.
+  // Two completed pairs still toggle twice if a write is in flight.
   const first=twice(tile(word)), second=twice(tile(word));
   await Promise.all([first,second]);
   assert.equal(tile(word).dataset.st,'2');
   assert.deepEqual(edits.slice(-2),[[word,0],[word,2]]);
   const other=all('tile').find(el=>el.dataset.key!==word).dataset.key;
-  single(tile(word));single(tile(other));
+  single(tile(word));single(tile(other));single(tile(word));
+  await advance(400);
+  assert.equal(edits.length,5,'separate words must not form a gesture');
+  await Promise.all([triple(tile(word)),triple(tile(other))]);
   await until(()=>edits.length===7 && tile(word).dataset.st==='1' && tile(other).dataset.st==='1');
   assert.deepEqual(edits.slice(-2),[[word,1],[other,1]]);
   $('search').value='排位賽';$('search').oninput();
+  await advance(150);
   await until(()=>all('tile').length===1);
   $('as-list').onclick();
   assert.equal($('han').textContent,word);
   assert.equal($('status').value,'1');
   await twice($('terms'));assert.equal($('status').value,'0');
   await twice($('terms'));assert.equal($('status').value,'2');
-  single($('terms'));await until(()=>$('status').value==='1');
+  single($('terms'));await advance(600);
+  assert.equal($('status').value,'2');
+  assert.equal(edits.length,9);
+  await triple($('terms'));
+  await advance(500);
+  assert.equal($('status').value,'1');
   $('as-grid').onclick();
   assert.equal(tile(word).dataset.st,'1');
   $('filter[data-st="1"]').onclick();
@@ -121,6 +165,7 @@ async function test(addon) {
   assert.ok($('empty'));
   $('plain').onclick();
   $('minor').onclick();
+  assert.match($('gesture-hint').textContent,/三击/);
   assert.equal($('count').textContent,'27,914 词');
   assert.equal($('bounds').textContent,'1–1,000');
   assert.equal(prefs.get('ziku.words.view'),'grid');

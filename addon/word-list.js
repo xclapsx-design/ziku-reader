@@ -97,9 +97,13 @@
     const scope = node('select','scope'), size = node('select','size');
     const exportBtn = button('export','CSV ↓',exportRows);
     const notice = node('div','notice'); notice.role='status';
+    const inferredHelp = node('div','notice');
+    inferredHelp.hidden=true;
+    const explainInferred=()=>L('这个词的各部分你都认识，所以字库推测你可能认识整个词。这些词单独统计，不计入“认识”。',
+      'When all parts of a word are Known, ZIKU guesses you may know the whole word. Inferred words are counted separately.');
     fields.append(search,scope,size,exportBtn);
     pickerBar.append(picker,clearMobile);
-    tools.append(pickerBar,heading,topics,bar,legend,fields,notice);
+    tools.append(pickerBar,heading,topics,bar,legend,fields,notice,inferredHelp);
     const list = node('div','list'); list.setAttribute('role','list'); list.tabIndex=0;
     const footer = node('div','footer'), summary = node('span','summary');
     const gestureHint=node('span','gesture-hint');
@@ -152,8 +156,8 @@
     function translate() {
       labels=en?['Known','Learning','Unknown','Inferred']:['认识','学习中','不认识','推断认识'];
       gestureHint.textContent=matchMedia('(pointer:coarse)').matches
-        ? L('单击学习 · 双击切换认识与不认识','Tap to learn · Double-tap for Known ↔ Unknown')
-        : L('单击学习 · 双击切换认识与不认识','Click to learn · Double-click for Known ↔ Unknown');
+        ? L('双击 认识 ↔ 不认识 · 三击 学习中','Double-tap Known ↔ Unknown · Triple-tap Learning')
+        : L('双击 认识 ↔ 不认识 · 三击 学习中','Double-click Known ↔ Unknown · Triple-click Learning');
       dialog.lang=en?'en':'zh-CN';
       name.textContent=L('领域词表','Words by domain');
       if (records) desc.textContent=fmt(records.length)+L(' 词',' words');
@@ -275,7 +279,7 @@
           legend.children[i].focus({preventScroll:true});
         });
         b.setAttribute('aria-pressed',String(filter===j)); b.dataset.st=j;
-        if (j===3) b.title=L('阅读时根据已知部分推断为认识，未计入认识的词。','The reader infers these from familiar parts. They are counted separately.');
+        if (j===3) b.title=explainInferred();
         b.append(node('span','key',i?labels[j]:L('全部','All')),node('b','amount',fmt(n)));
         legend.append(b);
         if (i) {
@@ -283,6 +287,8 @@
           seg.style.width=(n/Math.max(1,count)*100)+'%';bar.append(seg);
         }
       });
+      inferredHelp.hidden=filter!==3 && f!=='implicit';
+      inferredHelp.textContent=inferredHelp.hidden?'':explainInferred();
       exportBtn.disabled=!found.length;
       if (compact) {
         const byRank=current===-1 && !text && (f==='all' || /^\d+$/.test(f));
@@ -399,31 +405,52 @@
       });
       records=base.concat(extra);
     }
-    const taps=new Map(), intended=new Map();
-    let writes=Promise.resolve();
-    // Two clicks on the same whole word are one edit, including touch browsers
-    // that never emit dblclick. Pause re-rendering while the second tap is possible.
+    const intended=new Map(), TAP_GAP=330;
+    let writes=Promise.resolve(), gesture=null, refreshDeferred=false;
+    // Count consecutive clicks on one button. Touch browsers can report detail=1
+    // on every tap. Hold a double until a possible third tap has been ruled out.
+    function takeGesture() {
+      const g=gesture;
+      gesture=null;
+      if (g) {
+        clearTimeout(g.timer);
+        g.el.classList.remove('zw-pending');
+      }
+      return g;
+    }
+    function finishGesture() {
+      const g=takeGesture();
+      if (g?.count===2) return save(g.row,g.from===0?2:0);
+      if (refreshDeferred) return refresh();
+    }
+    dialog.addEventListener('click',event=>{
+      if (gesture && !gesture.el.contains(event.target)) finishGesture();
+    },true);
     function bindWord(el,r) {
       el.dataset.key=r.key;
       el.setAttribute('aria-describedby',gestureHint.id);
       el.onclick=()=>{
-        const first=taps.get(r.key);
-        if (first) {
-          return save(r,first.from===0?2:0);
+        if (gesture && gesture.el!==el) finishGesture();
+        if (!gesture) gesture={el,row:r,from:intended.get(r.key) ?? r.status,count:0};
+        clearTimeout(gesture.timer);
+        gesture.count++;
+        if (gesture.count===3) {
+          takeGesture();
+          return save(r,1);
         }
-        ++request;
-        el.classList.add('zw-pending');
-        const from=intended.get(r.key) ?? r.status;
-        const delay=setTimeout(()=>save(r,1),330);
-        taps.set(r.key,{from,delay});
+        if (gesture.count===2) el.classList.add('zw-pending');
+        gesture.timer=setTimeout(finishGesture,TAP_GAP);
       };
     }
     async function refresh() {
-      if (!dialog.open || saving || taps.size) return;
+      if (!dialog.open || saving) return;
+      if (gesture) { refreshDeferred=true; return; }
+      refreshDeferred=false;
       const ticket=++request, initial=body.hidden;
       try {
         const snapshot=await api.get(!data);
         if (ticket!==request || !dialog.open) return;
+        if (gesture) { refreshDeferred=true; return; }
         apply(snapshot);
         intended.clear();
         waiting.hidden=true;body.hidden=false;
@@ -438,8 +465,7 @@
       }
     }
     async function save(r,st) {
-      clearTimeout(taps.get(r.key)?.delay);
-      taps.delete(r.key);
+      if (gesture?.row.key===r.key) takeGesture();
       if (!saving) notice.textContent='';
       saving=true; ++request;
       intended.set(r.key,st);
@@ -465,7 +491,7 @@
       waiting.hidden=false;body.hidden=true;setNav(false);
       translate();dialog.showModal();refresh();
     }
-    dialog.addEventListener('close',()=>{++request;grid.hide();api.onClose?.();});
+    dialog.addEventListener('close',()=>{++request;finishGesture();grid.hide();api.onClose?.();});
     dialog.addEventListener('cancel',e=>{
       if (body.classList.contains('zw-picker-open')) {e.preventDefault();setNav(false);picker.focus();}
     });

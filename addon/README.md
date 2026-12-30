@@ -1,12 +1,12 @@
-# 字库 Zìkù 1.22.0
+# 字库 Zìkù 1.23.0
 
 ## 领域词表
 
-在设置顶部打开“领域词表”，选择领域，再选子领域。可搜简体、繁体、拼音或英文释义。词表收录 27,913 个完整词条，分为 47 个领域和 172 个子领域，也会显示你另加的词。同一词的繁简写法和各个分类共用学习状态。仅因认识组成部分而被推断认识的词单独统计。点词语展开分类和来源，用右边的菜单修改状态。CSV 导出全部筛选结果。原有的“我的词表”和备份功能不变。
+在设置顶部打开“领域词表”，选择领域，再选子领域。可搜简体、繁体、拼音或英文释义。词表收录 27,913 个完整词条，分为 47 个领域和 172 个子领域，也会显示你另加的词。同一词的繁简写法和各个分类共用学习状态。仅因认识组成部分而被推断认识的词单独统计。选“网格”可按每千词一组展开。单击词语标为学习中，双击标为认识，再双击标为不认识。点网格右下角的“…”或列表里的释义查看详情。CSV 导出全部筛选结果。原有的“我的词表”和备份功能不变。
 
 ## Words by domain
 
-In Settings choose Words by domain, then a subject and a subtopic. Search Chinese, pinyin or English. Tap a word for its other topics. Changing a status updates the same word everywhere. Inferred means the reader recognized its parts, and is counted separately from Known. The CSV button exports the current selection across pages.
+In Settings choose Words by domain, then a subject and a subtopic. Search Chinese, pinyin or English. Grid groups the frequency list into ranges of 1,000 words. Tap a word once to mark it Learning. Double-tap to toggle Known and Unknown. Click the ellipsis on a tile or the definition in List to see more details without marking the word. Changing a status updates the same word everywhere. Inferred means the reader recognized its parts, and is counted separately from Known. The CSV button exports the current selection across pages.
 
 Ranks combine SUBTLEX-CH and jieba word frequencies. A dash marks additions outside the ranked selection. Categorization is partly automated. A word’s best topic can depend on context. See WORDS-LICENSE.txt for credits.
 

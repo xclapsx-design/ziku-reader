@@ -212,6 +212,7 @@
   // The complete catalog is separate from the manually edited lists below.
   const browserList = ZkWordList.mount($('wordDomains'), {
     lang: s.uiLang,
+    tones: () => s.toneColors !== false && s.colorHead !== false && [s.tone1,s.tone2,s.tone3,s.tone4,s.tone5],
     get: includeWords => msg({type: 'wordCatalog', includeWords}),
     async set(key, status) {
       await msg({type: 'setStatus', key, status});

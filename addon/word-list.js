@@ -39,6 +39,10 @@
     return r.gloss.includes(text) || (usePy && p.includes(pin)) ? 1 : 0;
   }
   function mount(trigger, api) {
+    // Only view choices are device-local. Word states still go to the existing tracker.
+    function readPref(k) { try { return localStorage.getItem('ziku.words.'+k); } catch { return null; } }
+    function writePref(k,v) { try { localStorage.setItem('ziku.words.'+k,v); } catch { /* private mode */ } }
+    let compact = readPref('view')==='grid';
     let en = api.lang === 'en';
     const L = (zh,english) => en?english:zh;
     const fmt = n => n.toLocaleString('en-US');
@@ -63,11 +67,16 @@
     const name = node('strong','name');
     name.id='zw-title';
     const desc = node('span','count');
+    const views=node('div','switch');
+    views.setAttribute('role','group');
+    const asList=button('as-list','',()=>setView(false));
+    const asGrid=button('as-grid','',()=>setView(true));
+    views.append(asList,asGrid);
     const switchLang = button('minor','',() => {
-      en=!en; translate(); buildNav(); render();
+      en=!en; translate(); buildNav(); render(true);
     });
     const close = button('close','×',()=>dialog.close());
-    top.append(name, desc, switchLang, close);
+    top.append(name, desc, views, switchLang, close);
     const waiting = node('div','waiting');
     const body = node('div','body');
     const left = node('aside','aside');
@@ -93,11 +102,13 @@
     tools.append(pickerBar,heading,topics,bar,legend,fields,notice);
     const list = node('div','list'); list.setAttribute('role','list'); list.tabIndex=0;
     const footer = node('div','footer'), summary = node('span','summary');
+    const gestureHint=node('span','gesture-hint');
+    gestureHint.id='zw-gesture-hint';
     summary.setAttribute('aria-live','polite');
     const prev = button('page','‹',()=>flip(page-1)), next = button('page','›',()=>flip(page+1));
     const at = node('input','at'); at.inputMode='numeric'; at.type='number'; at.min='1';
     const last = node('span','last');
-    footer.append(summary,prev,at,last,next);
+    footer.append(summary,gestureHint,prev,at,last,next);
     main.append(tools,list,footer);
     body.append(left,main);
     dialog.append(top,waiting,body);
@@ -108,6 +119,31 @@
     }
     const label = (item) => item[en?3:2];
     const all = () => L('全部词语','All words');
+    const grid=root.ZkWordGrid.mount({dialog,main,node,button,L,fmt,readPref,writePref,
+      label,save,resetAll,bindWord,gestureHint,tones:api.tones,
+      jump:(i,j)=>{search.value='';choose(i,j);}});
+    function setView(value) {
+      writePref('view',value?'grid':'list');
+      if (compact===value) return;
+      compact=value;
+      expanded='';
+      setLayout();
+      render();
+    }
+    function setLayout() {
+      asList.setAttribute('aria-pressed',String(!compact));
+      asGrid.setAttribute('aria-pressed',String(compact));
+      dialog.classList.toggle('zw-gridding',compact);
+      list.hidden=footer.hidden=compact;
+      if (compact) {
+        if (fields.nextSibling!==bar) tools.insertBefore(fields,bar);
+        list.replaceChildren();
+      } else {
+        if (gestureHint.parentNode!==footer) footer.insertBefore(gestureHint,prev);
+        if (fields.nextSibling!==notice) tools.insertBefore(fields,notice);
+        grid.hide();
+      }
+    }
     function options(el,values,caption) {
       const old=el.value; el.setAttribute('aria-label',caption);
       el.replaceChildren(...values.map(([v,text]) => new Option(text,v)));
@@ -115,8 +151,17 @@
     }
     function translate() {
       labels=en?['Known','Learning','Unknown','Inferred']:['认识','学习中','不认识','推断认识'];
+      gestureHint.textContent=matchMedia('(pointer:coarse)').matches
+        ? L('单击学习 · 双击切换认识与不认识','Tap to learn · Double-tap for Known ↔ Unknown')
+        : L('单击学习 · 双击切换认识与不认识','Click to learn · Double-click for Known ↔ Unknown');
       dialog.lang=en?'en':'zh-CN';
       name.textContent=L('领域词表','Words by domain');
+      if (records) desc.textContent=fmt(records.length)+L(' 词',' words');
+      views.hidden=!data;
+      views.setAttribute('aria-label',L('显示方式','View'));
+      asList.textContent=L('列表','List');
+      asGrid.textContent=L('网格','Grid');
+      setLayout();
       switchLang.textContent=L('English','中文');
       switchLang.hidden=!data;
       close.setAttribute('aria-label',L('关闭词表','Close word list'));
@@ -239,7 +284,10 @@
         }
       });
       exportBtn.disabled=!found.length;
-      draw(keepScroll);
+      if (compact) {
+        const byRank=current===-1 && !text && (f==='all' || /^\d+$/.test(f));
+        grid.render(found,data,labels,byRank,JSON.stringify([current,sub,filter,f,size.value,text]),keepScroll);
+      } else draw(keepScroll);
     }
     function flip(to) {
       page=Math.max(0,Math.min(Math.ceil(found.length/PAGE)-1,Math.trunc(to)||0));
@@ -256,15 +304,18 @@
       for (let i=start;i<end;i++) {
         const r=found[i], line=node('div','word'), focus=r.key===expanded;
         line.setAttribute('role','listitem');
-        const key=button('word-key',null,()=>{
+        const key=node('div','word-key');
+        const info=button('info',null,()=>{
           expanded=focus?'':r.key;draw(true);
-          list.children[i-start]?.querySelector('button')?.focus({preventScroll:true});
+          list.children[i-start]?.querySelector('.zw-info')?.focus({preventScroll:true});
         });
-        key.setAttribute('aria-expanded',String(focus));
-        const core=node('span','terms');
+        info.setAttribute('aria-expanded',String(focus));
+        key.dataset.open=String(focus);
+        const core=button('terms');
+        bindWord(core,r);
+        core.title=gestureHint.textContent;
         core.append(node('strong','han',r.key),node('span','py',r.py));
         if (r.trad) core.append(node('span','trad',r.trad));
-        const info=node('span','info');
         const t=current<0 ? r.topics[0]:r.topics.find(j=>data.topics[j][1]===current && (sub<0 || j===sub));
         const category=t==null?L('自添词语','My extra words'):
           (current<0?label(data.domains[data.topics[t][1]])+' › ':'')+label(data.topics[t]);
@@ -280,7 +331,7 @@
           const inferred=new Option(labels[3],3);
           inferred.disabled=true;select.add(inferred);
         }
-        select.value=String(r.status);select.disabled=saving;
+        select.value=String(r.status);
         select.onchange=()=>save(r,+select.value);
         line.append(key,select);
         if (focus) {
@@ -300,9 +351,11 @@
         const blank=node('div','empty',L('没有符合条件的词。','No words match these filters.'));
         blank.append(button('plain',L('重置筛选','Reset filters'),resetAll));frag.append(blank);
       }
+      const key=document.activeElement?.dataset?.key;
       list.replaceChildren(frag);
+      if (keepScroll && key) Array.from(list.querySelectorAll('.zw-terms')).find(b=>b.dataset.key===key)?.focus({preventScroll:true});
       list.scrollTop=keepScroll?scroll:0;
-      summary.textContent=(found.length?fmt(start+1)+'–'+fmt(end):'0')+' / '+fmt(found.length)+L(' 词',' words');
+      summary.textContent=(found.length?fmt(start+1)+'–'+fmt(end):'0')+' / '+fmt(found.length)+L(' 词',found.length===1?' word':' words');
       prev.disabled=page===0; next.disabled=page===pages-1;
       at.value=page+1;at.max=pages; last.textContent='/ '+pages;
     }
@@ -336,7 +389,7 @@
           r.domains.forEach(j=>totals.dom[j]++);
           r.topics.forEach(j=>totals.topic[j]++);
         }
-        data={groups:c.groups,domains:c.domains,topics:c.topics};
+        data={groups:c.groups,domains:c.domains,topics:c.topics,ranked:c.ranked};
       }
       if (!data || snapshot.status.length!==base.length) throw Error('Stale catalog');
       base.forEach((r,i)=>{r.source=snapshot.status[i];r.status=r.source===6?3:r.source%3;});
@@ -345,18 +398,37 @@
         return r;
       });
       records=base.concat(extra);
-      desc.textContent=fmt(records.length)+L(' 词',' words');
+    }
+    const taps=new Map(), intended=new Map();
+    let writes=Promise.resolve();
+    // Two clicks on the same whole word are one edit, including touch browsers
+    // that never emit dblclick. Pause re-rendering while the second tap is possible.
+    function bindWord(el,r) {
+      el.dataset.key=r.key;
+      el.setAttribute('aria-describedby',gestureHint.id);
+      el.onclick=()=>{
+        const first=taps.get(r.key);
+        if (first) {
+          return save(r,first.from===0?2:0);
+        }
+        ++request;
+        el.classList.add('zw-pending');
+        const from=intended.get(r.key) ?? r.status;
+        const delay=setTimeout(()=>save(r,1),330);
+        taps.set(r.key,{from,delay});
+      };
     }
     async function refresh() {
-      if (!dialog.open || saving) return;
+      if (!dialog.open || saving || taps.size) return;
       const ticket=++request, initial=body.hidden;
       try {
         const snapshot=await api.get(!data);
         if (ticket!==request || !dialog.open) return;
         apply(snapshot);
+        intended.clear();
         waiting.hidden=true;body.hidden=false;
         translate();buildNav();render(!initial);
-        if (initial && matchMedia('(min-width:761px)').matches) search.focus();
+        if (initial && !compact && matchMedia('(min-width:761px)').matches) search.focus();
       } catch(err) {
         if(ticket!==request || !dialog.open) return;
         const el=body.hidden?waiting:notice;
@@ -366,31 +438,34 @@
       }
     }
     async function save(r,st) {
-      if (saving) return;
-      saving=true; ++request; notice.textContent='';
-      list.querySelectorAll('select').forEach(b=>{b.disabled=true;});
-      try {
-        await api.set(r.key,st);
-      } catch(err) {
+      clearTimeout(taps.get(r.key)?.delay);
+      taps.delete(r.key);
+      if (!saving) notice.textContent='';
+      saving=true; ++request;
+      intended.set(r.key,st);
+      // Serialize quick edits so a slow save never drops another word's click.
+      const write=writes=writes.then(()=>api.set(r.key,st)).catch(err=>{
         notice.textContent=L('保存失败，请重试。','Could not save. Please try again.');
         console.error('Word status',err);
-      } finally {
-        saving=false;
-        if (dialog.open) {
-          await refresh();
-          const same=Array.from(list.querySelectorAll('select')).find(s=>s.getAttribute('aria-label').startsWith(r.key+' · '));
-          if (same && document.activeElement===document.body) same.focus({preventScroll:true});
-          list.querySelectorAll('select').forEach(b=>{b.disabled=false;});
-        }
-      }
+      });
+      await write;
+      if (write!==writes) return;
+      saving=false;
+      await refresh();
     }
-    function open() {
+    function open(options={}) {
       if (dialog.open) return;
+      if (options.view==='grid') {
+        compact=true;
+        grid.start(options.rank ?? 1);
+        if (options.lang==='en') en=true;
+      }
+      dialog.classList.toggle('zw-dark',options.dark===true);
       notice.textContent='';waiting.textContent=L('正在整理词表…','Loading words…');
       waiting.hidden=false;body.hidden=true;setNav(false);
       translate();dialog.showModal();refresh();
     }
-    dialog.addEventListener('close',()=>{++request;api.onClose?.();});
+    dialog.addEventListener('close',()=>{++request;grid.hide();api.onClose?.();});
     dialog.addEventListener('cancel',e=>{
       if (body.classList.contains('zw-picker-open')) {e.preventDefault();setNav(false);picker.focus();}
     });

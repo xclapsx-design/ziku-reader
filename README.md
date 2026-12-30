@@ -10,4 +10,8 @@ Dictionary data: CC-CEDICT (CC BY-SA 4.0), jieba word frequencies (MIT), complet
 
 Open 设置 → 领域词表 or tap 词 → 按领域浏览词表. Choose a domain, then a subdomain. Look up simplified or traditional Chinese, pinyin (with or without tones), or an English gloss. The list includes 27,913 headwords across 47 domains and 172 subdomains, plus your personal words. Each word has one status across its topics. The reader may infer that a word is familiar from its parts. Those words have a separate count. Choosing a status saves it through the regular ZIKU word tracker.
 
+Switch between List and Grid at the top. Tap a word to mark it Learning. Double-tap to toggle between Known and Unknown. To look up a word without changing its status, tap the three dots in Grid or the definition in List.
+
+[Open the grid](./?words=grid) or [browse all frequency ranges](./?words=ranges). Expand a range for its words. Green checks mean Known, blue dashes mean Learning, gray cards mean Unknown and purple dots mean Inferred. The text follows the reader’s tone color setting. Switching between simplified and traditional display keeps the same progress.
+
 CSV includes all matches across pages. Ranks blend spoken and written word frequencies. The HSK 7–9 list is combined. Additional curated terms have no rank. See [method and checks](tools/wordlist/README.md) and [data credits](addon/WORDS-LICENSE.txt).

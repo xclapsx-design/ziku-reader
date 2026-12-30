@@ -670,6 +670,7 @@
   document.addEventListener('click', (e) => { if (!$('wlPop').hidden && !e.target.closest('#wlPop') && !e.target.closest('#wlGrid')) { $('wlPop').hidden = true; wlSel = null; } });
   const browserList = ZkWordList.mount($('wordDomains'), {
     lang: 'zh',
+    tones: () => settings.toneColors,
     get: includeWords => call('wordCatalog', {includeWords}),
     async set(key, status) {
       await setWordStatus(key, status, false);
@@ -1566,7 +1567,16 @@
     showView('library', false);
     syncNow(false);
     if (bauth) setTimeout(() => syncBooks(), 1500);
-    handleShare().catch(e => toast('分享失败：' + e.message, 5000));
+    const q = new URLSearchParams(location.search);
+    if (['grid','ranges'].includes(q.get('words')) && !['share_text','share_url','share_title'].some(k=>q.has(k))) {
+      // A link opens the actual tracker without writing a view, language or theme preference.
+      history.replaceState({v:'library'},'',location.pathname);
+      showView('settings');
+      showSyncState();
+      const rank=Number(q.get('start'));
+      browserList.open({view:'grid',lang:q.get('lang'),dark:q.get('theme')==='dark',
+        rank:q.get('words')==='ranges'?0:(Number.isSafeInteger(rank) && rank>0?rank:1)});
+    } else handleShare().catch(e => toast('分享失败：' + e.message, 5000));
     setTimeout(() => weekReport(false).catch(() => {}), 1200);
     {
       const r = self.ZK_RELEASE || {}, t = r.version ? `v${r.version}${r.title ? ' · ' + r.title : ''}` : '';

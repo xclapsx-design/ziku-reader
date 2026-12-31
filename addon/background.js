@@ -765,6 +765,7 @@ async function lookup(key, ctx) {
 async function relatedLookup(msg, sender) {
   const {key,form,source=''}=msg;
   if (typeof key!=='string' || typeof form!=='string' || typeof source!=='string' || !key || key.length>48 || form.length>48) return null;
+  if (msg.skipKnown && statusOf(key) === KNOWN) return null;
   const trad=!!msg.trad || form!==key;
   const info=await lookup(key,{form,trad,before:'',after:''});
   if (!info.colls.length) {

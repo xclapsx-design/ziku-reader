@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>成语拼字 · ZIKU</title>
+<link rel="stylesheet" href="idioms.css">
+<script defer src="idiom-bank.js"></script>
+<script defer src="idioms.js"></script>
+</head>
+<body>
+<main>
+<header><a href="../" id="home" aria-label="返回字库"><span>字</span> ZIKU</a>
+<button id="lang" lang="en">English</button></header>
+<div class="heading"><h1 id="title">成语拼字</h1><span id="best"></span></div>
+<nav id="levels" aria-label="难度"><button></button><button></button><button></button></nav>
+<section id="play">
+  <div class="board">
+    <div class="bar"><span id="round"></span><div id="steps" aria-hidden="true"></div><span id="score"></span></div>
+    <div class="question" aria-live="polite">
+      <div id="sentence" lang="zh-CN"></div><div id="gloss" lang="en"></div>
+    </div>
+    <div id="slots"></div>
+    <div id="note" role="status"></div>
+  </div>
+  <div class="rackbar"><span id="prompt"></span><button id="shuffle"></button></div>
+  <div id="rack"></div>
+  <div id="actions"><button id="hint"></button><button id="clear"></button><button id="check"></button></div>
+  <button id="reveal"></button>
+</section>
+<section id="finish" hidden>
+  <div class="board"><span id="result"></span><h2 id="total"></h2><span id="summary"></span></div>
+  <div id="review"></div><button id="again"></button>
+</section>
+</main>
+</body></html>

@@ -1,4 +1,10 @@
-# 字库 Zìkù 1.23.1
+# 字库 Zìkù 1.24.0
+
+## 成语拼字和悬停查词
+
+点击字库菜单或设置顶部的“成语拼字”。每局五题，每题十分。选字后点击确认，答错一次扣两分，使用提示扣三分，直接查看答案得零分。游戏不修改词汇状态。
+
+默认悬停只显示生词和学习中的词。要查已认识的词，请把鼠标放在词上并按住 Ctrl。网页和 YouTube 字幕都支持此操作。
 
 ## 领域词表
 
@@ -21,7 +27,7 @@ Ranks combine SUBTLEX-CH and jieba word frequencies. A dash marks additions outs
 Open a video on youtube.com/watch. On videos with a Chinese track, the reader adds clickable captions to the existing player, study controls below it, and a transcript beside it or underneath. Click the ZIKU wordmark to hide or restore the reader. Your global and per-site switches also apply.
 
 - In ZIKU settings under YouTube, turn on Subtitles only to hide the toolbar and transcript. You can also toggle it in the extension menu on YouTube. The in-video dictionary and mining tools remain available. Turn it off to restore the previous transcript layout.
-- Hover over a subtitle word to pause and look it up. A single click on a word in the video marks it Learning. A double-click changes an Unknown or Learning word to Known, or a Known word to Unknown. Clicking in the transcript still just opens the dictionary. Explore collocations and use Escape to step back. Known and Track update your existing vocabulary. Ignore suppresses automatic lookups in the YouTube reader.
+- Hover over an unknown or learning subtitle word to pause and look it up. Hold Ctrl for known words. A single click on a word in the video marks it Learning. A double-click changes an Unknown or Learning word to Known, or a Known word to Unknown. Clicking in the transcript still just opens the dictionary. Explore collocations and use Escape to step back. Known and Track update your existing vocabulary. Ignore suppresses automatic lookups in the YouTube reader.
 - Mine or R saves a word and the sentence with its YouTube timestamp. Mine sentence or the bookmark saves the entire line without adding a vocabulary entry. Mined lists the saved lines for this video. The full list and TSV export are in ZIKU settings. The word card’s details menu includes Add to Anki for a configured AnkiConnect deck.
 - Use the arrow and replay buttons to revisit a line. Loop and Auto-pause use the timings supplied by YouTube. The book button expands the transcript for reading on the same page. English is available when an English track can be loaded and matched to the Chinese lines.
 - When full timings are unavailable, turn on the Chinese CC track in YouTube or press Use Chinese CC. The reader can collect visible lines during playback. In this mode, the transcript covers encountered captions only and timing is approximate. Text burned into the picture is unavailable.

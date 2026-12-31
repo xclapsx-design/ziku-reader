@@ -369,6 +369,7 @@ self.ZkYoutubeReader = function(options){
     next(0);
   }
   function paint(){
+    if(selected && !selected.pin && !allowed(selected.w))close();
     for(const target of [list,han]){
       for(const el of target.querySelectorAll('.word')){
         el.dataset.status=state.get(el.dataset.key)??2;
@@ -410,6 +411,37 @@ self.ZkYoutubeReader = function(options){
       if(active()&&mounted)setStatus(w,1,true);
     },350);
   }
+  // Track the actual target so Ctrl also works after the cursor stops moving.
+  let pointerWord=null, ctrl=false, shift=false, relatedTarget=null;
+  function allowed(w){
+    if(!active() || ignore.has(w.key) || config.popMode==='off')return false;
+    const st=state.get(w.key)??w.status;
+    return st===0 ? ctrl : (st===1||st===2)&&(config.popMode!=='shift'||shift);
+  }
+  function scheduleWord(){
+    const t=pointerWord;
+    if(!t || !t.el.isConnected)return;
+    clearTimeout(hover);
+    if(allowed(t.w))hover=setTimeout(()=>{
+      if(pointerWord===t && allowed(t.w))t.open(false);
+    },t.inPlayer?100:320);
+  }
+  function modifiers(e){
+    const down=e.type==='keydown';
+    if(e.key==='Control')ctrl=down;
+    else if(e.key==='Shift')shift=down;
+    else return;
+    if(e.repeat)return;
+    if(selected && !selected.pin && !allowed(selected.w))close();
+    if(e.key==='Control' && down && relatedTarget?.el.isConnected)relatedTarget.go(true);
+    else if(pointerWord)scheduleWord();
+  }
+  listen(window,'keydown',modifiers,true);
+  listen(window,'keyup',modifiers,true);
+  listen(window,'blur',()=>{
+    ctrl=shift=false;pointerWord=relatedTarget=null;
+    clearTimeout(hover);if(!selected?.pin)close();
+  });
   function word(l,w,py,inPlayer){
     const el=node('span','word');el.tabIndex=0;el.setAttribute('role','button');el.lang='zh';
     el.dataset.key=w.key;el.dataset.status=state.get(w.key)??w.status;
@@ -424,10 +456,13 @@ self.ZkYoutubeReader = function(options){
     };
     el.onpointerenter=e=>{
       clearTimeout(exit);clearTimeout(hover);
-      if(e.pointerType!=='touch'&&!ignore.has(w.key)&&config.popMode!=='off'&&(config.popMode!=='shift'||e.shiftKey))
-        hover=setTimeout(()=>open(false),inPlayer?100:320);
+      if(e.pointerType==='touch')return;
+      ctrl=e.ctrlKey;shift=e.shiftKey;
+      pointerWord={el,w,open,inPlayer};
+      if(selected && selected.el!==el && !selected.pin && !allowed(w))close();
+      scheduleWord();
     };
-    el.onpointerleave=leave;
+    el.onpointerleave=()=>{if(pointerWord?.el===el)pointerWord=null;leave()};
     el.onclick=e=>{
       e.stopPropagation();open(true);
       if(inPlayer&&e.isTrusted&&e.button===0&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!e.shiftKey)
@@ -464,7 +499,10 @@ self.ZkYoutubeReader = function(options){
       {type:'lookup',key:w.key,ctx:{form:w.form,before:l.text.slice(0,w.a),after:l.text.slice(w.b)}});
     if(dead||seq!==lookupId)return;
     if(!data){close();return tip('Dictionary unavailable')}
-    state.set(w.key,data.status);o.data=data;drawCard();
+    if(!o.pin && (data.status===0&&!ctrl || !allowed(w)))return close();
+    state.set(w.key,data.status);
+    if(!o.pin && !allowed(w))return close();
+    o.data=data;drawCard();
   }
   function back(){
     if(selected?.more){selected.more=false;drawCard();return}
@@ -493,13 +531,22 @@ self.ZkYoutubeReader = function(options){
     if(note)card.append(node('div','note',note));
     const group=node('div','related'),links=(data.colls.length?data.colls:data.compounds||[]).filter(x=>x.key!==w.key);
     function explore(x){
-      const go=()=>{
+      const go=async auto=>{
         clearTimeout(hover);if(selected!==o)return;
+        if(auto && !ctrl){
+          const status=await send({type:'statuses',keys:[x.key]}).catch(()=>null);
+          if(selected!==o || relatedTarget?.el!==b || !b.isConnected || !status?.[x.key])return;
+        }
+        if(auto && (ignore.has(x.key)||config.popMode==='off'))return;
         trail.push(o);lookup({...o,more:false,source:w.key,data:null,w:{key:x.key,form:x.t},pin:true},true);
       };
-      const b=btn(x.t,'Look up '+x.t,go,'piece');
-      b.onpointerenter=e=>{if(e.pointerType!=='touch')hover=setTimeout(go,520)};
-      b.onpointerleave=()=>clearTimeout(hover);
+      const b=btn(x.t,'Look up '+x.t,()=>go(false),'piece');
+      b.onpointerenter=e=>{
+        if(e.pointerType==='touch')return;
+        ctrl=e.ctrlKey;relatedTarget={el:b,go};
+        hover=setTimeout(()=>go(true),520);
+      };
+      b.onpointerleave=()=>{relatedTarget=null;clearTimeout(hover)};
       return b;
     }
     if(links.length&&config.showColls!==false){

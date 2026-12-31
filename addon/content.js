@@ -33,7 +33,7 @@
 
   let observer = null, pruneTimer = null;
   let hovered = null, hoverRange = null;
-  let mouseX = -1, mouseY = -1, rafPending = false, shiftDown = false;
+  let mouseX = -1, mouseY = -1, rafPending = false, shiftDown = false, ctrlDown = false;
   let tooltip = null;
 
   const send = (msg) => browser.runtime.sendMessage(msg);
@@ -161,7 +161,7 @@
     if (set) for (const o of set) paint(o, st);
     const child=trail.current();
     if(child?.key===key && child.data.status!==st){child.data.status=st;trail.render(child)}
-    if (!child && hovered && hovered.key === key) updateTooltip();
+    if ((!child || st === KNOWN) && hovered && hovered.key === key) updateTooltip();
     scheduleStats();
   }
 
@@ -576,7 +576,13 @@
     if (!rafPending) { rafPending = true; requestAnimationFrame(()=>updateHover()); }
   }
 
-  function onMouseMove(e) { if (e.clientX === mouseX && e.clientY === mouseY) return; mouseX = e.clientX; mouseY = e.clientY; requestHover(); }
+  function control(down) {
+    if (ctrlDown === down) return;
+    ctrlDown = down;
+    if (hovered && statusOf.get(hovered.key) === KNOWN) updateTooltip();
+    trail.control(down);
+  }
+  function onMouseMove(e) { control(e.ctrlKey); if (e.clientX === mouseX && e.clientY === mouseY) return; mouseX = e.clientX; mouseY = e.clientY; requestHover(); }
   function onMouseOut(e) { if (!e.relatedTarget) { mouseX = -1; setHover(null); } }
 
   // ---------------- tooltip ----------------
@@ -584,7 +590,9 @@
   let more = false, english = false, card = null; // state of the open popup: D, E and the grammar card (G)
   function tooltipWanted() {
     if (!hovered || !settings || settings.popMode === 'off') return false;
-    return settings.popMode === 'shift' ? shiftDown : true;
+    const status = statusOf.get(hovered.key);
+    if (status === KNOWN) return ctrlDown;
+    return (status === UNKNOWN || status === LEARNING) && (settings.popMode !== 'shift' || shiftDown);
   }
 
   const el = ZkRender.el;
@@ -983,6 +991,7 @@
 
   function onKeyDown(e) {
     if (!active) return;
+    if (e.key === 'Control') { control(true); return; }
     if (e.key === 'Shift') {
       if (!shiftDown) { shiftDown = true; if(settings.popMode==='shift')updateTooltip(); }
       return;
@@ -1092,10 +1101,11 @@
   }
 
   function onKeyUp(e) {
+    if (e.key === 'Control') control(false);
     if (e.key === 'Shift') { shiftDown = false; if(settings.popMode==='shift')updateTooltip(); }
   }
 
-  function onBlur() { shiftDown = false; closeAll(); }
+  function onBlur() { shiftDown = ctrlDown = false; closeAll(); }
   function onResize(){
     if(panelOcc)placePanel();else if(hovered)positionTooltip();
     trail.layout();
@@ -1145,6 +1155,7 @@
     if (!active) return;
     active = false;
     reading.stop();
+    shiftDown = ctrlDown = false;
     cancelLeave();clearTimeout(scrollTimer);trail.destroy();
     gen++;
     observer && observer.disconnect();

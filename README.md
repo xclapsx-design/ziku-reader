@@ -6,6 +6,12 @@ Host it with GitHub Pages: put these files at the root of a repository, then Set
 
 Dictionary data: CC-CEDICT (CC BY-SA 4.0), jieba word frequencies (MIT), complete-hsk-vocabulary (MIT). EPUB unzipping: fflate (MIT).
 
+## Idiom Tiles · 成语拼字
+
+Open [Idiom Tiles](./addon/idioms.html) from the bookshelf or Firefox menu. Build a four-character idiom from the rack. There are five sentences per game and three levels. Best scores stay on this device. The game never edits vocabulary status.
+
+In Firefox, hover over an unknown or learning word as usual. For a known word, hold Ctrl before or during hover. This includes YouTube subtitles. Off still disables hover lookups.
+
 ## Words by domain
 
 Open 设置 → 领域词表 or tap 词 → 按领域浏览词表. Choose a domain, then a subdomain. Look up simplified or traditional Chinese, pinyin (with or without tones), or an English gloss. The list includes 27,913 headwords across 47 domains and 172 subdomains, plus your personal words. Each word has one status across its topics. The reader may infer that a word is familiar from its parts. Those words have a separate count. Choosing a status saves it through the regular ZIKU word tracker.

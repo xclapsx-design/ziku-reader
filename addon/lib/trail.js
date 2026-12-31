@@ -1,7 +1,16 @@
 // Each card is a sibling of the others so an overflowing parent never clips its children.
 function ZkTrail({send, settings, getZh, L, reading, closeAll}) {
   const {el}=ZkRender, stack=[];
-  let host, pending;
+  let host, pending, target, ctrl=false;
+  function control(down){
+    ctrl=down;
+    if(!down){
+      const n=stack.findIndex(c=>c.auto && c.data.status===0);
+      if(n>=0)trim(n);
+    }else if(target?.anchor.isConnected && target.anchor.matches(':hover')){
+      cancel();target.open(false);
+    }
+  }
   const current=()=>stack.at(-1);
   function cancel(){
     clearTimeout(pending?.timer);
@@ -88,10 +97,10 @@ function ZkTrail({send, settings, getZh, L, reading, closeAll}) {
         const lookup=async()=>{
           const trad=parent.trad || parent.key!==parent.form || form!==key;
           let data;
-          try {data=await send({type:'lookupRelated',key,form,source,trad});}catch{}
+          try {data=await send({type:'lookupRelated',key,form,source,trad,skipKnown:!immediate&&!ctrl});}catch{}
           if(pending!==req)return;
           cancel();
-          if(!data || !anchor.isConnected)return;
+          if(!data || !anchor.isConnected || (!immediate && !ctrl && data.status===0))return;
           trim(depth);
           if(!host){
             host=el('div','');
@@ -102,7 +111,7 @@ function ZkTrail({send, settings, getZh, L, reading, closeAll}) {
           const box=el('div','zk-child');
           box.setAttribute('role','group');
           box.setAttribute('aria-label',form);
-          const card={parent,anchor,box,key,form,trad,data,info:Promise.resolve(data),nested:true,
+          const card={parent,anchor,box,key,form,trad,auto:!immediate,data,info:Promise.resolve(data),nested:true,
                       root:parent.root||anchor.closest('#zk-tooltip,#zk-panel')};
           anchor.classList.add('zk-open');
           anchor.setAttribute('aria-expanded','true');
@@ -116,8 +125,13 @@ function ZkTrail({send, settings, getZh, L, reading, closeAll}) {
       }
       // Require an actual mouse move so relayout under a stationary pointer
       // cannot open another level on its own.
-      anchor.addEventListener('mousemove',()=>open(false));
-      anchor.addEventListener('mouseleave',()=>{if(pending?.anchor===anchor && !pending.immediate)cancel()});
+      anchor.addEventListener('mousemove',e=>{
+        ctrl=e.ctrlKey;
+        if(target?.anchor===anchor)return;
+        target={anchor,open};
+        open(false);
+      });
+      anchor.addEventListener('mouseleave',()=>{if(target?.anchor===anchor)target=null;if(pending?.anchor===anchor && !pending.immediate)cancel()});
       anchor.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();open(true)});
       anchor.addEventListener('keydown',e=>{
         if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();open(true,true)}
@@ -132,7 +146,7 @@ function ZkTrail({send, settings, getZh, L, reading, closeAll}) {
     card.detail=data?{...data,mode}:null;
     render(card);
   }
-  return {link,current,layout,back,detail,render,
+  return {control,link,current,layout,back,detail,render,
     contains:n=>!!host?.contains(n),busy:()=>!!pending||!!stack.length,
-    clear:()=>trim(0),destroy:()=>{trim(0);host?.remove();host=null}};
+    clear:()=>{target=null;trim(0)},destroy:()=>{target=null;trim(0);host?.remove();host=null}};
 }

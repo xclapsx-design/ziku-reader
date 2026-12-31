@@ -9,7 +9,6 @@
   <link rel="icon" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
   <link rel="stylesheet" href="app.css">
-  <link rel="stylesheet" href="reader-help.css">
   <link rel="stylesheet" href="addon/word-list.css">
 </head>
 <body>
@@ -40,64 +39,19 @@
   <section id="reader" class="view" hidden>
     <header class="bar">
       <button class="icon" id="backToLib" aria-label="书架">‹</button>
-      <div class="rtitle"><div id="chapTitle"></div><div id="bookTitle" class="sub"></div></div>
-      <span class="pct" id="chapPct"></span>
-      <button id="readAI" aria-label="AI 阅读助手" title="点一句或拖选文字" aria-pressed="false" hidden>AI</button>
+      <div class="rtitle">
+        <div id="chapTitle"></div>
+        <div class="sub reader-info"><span id="bookTitle"></span><span id="chapPct" class="pct"></span></div>
+      </div>
+      <span id="readPct" aria-hidden="true" hidden>0%</span>
       <button class="icon" id="openPre" aria-label="全书生词">词</button>
       <button class="icon" id="openToc" aria-label="目录">☰</button>
+      <div id="readProgress" role="progressbar" aria-label="本章阅读进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden>
+        <div id="readFill"></div>
+      </div>
     </header>
     <main id="content" class="content"></main>
-    <div id="pickHint" hidden>点一句，或长按拖选文字<button>取消</button></div>
-    <button id="selectionAI" hidden>AI 解读</button>
   </section>
-
-  <dialog id="tutor" aria-labelledby="tutorTitle">
-    <header>
-      <strong id="tutorTitle">阅读助手</strong>
-      <button id="selectAgain">重选</button>
-      <button id="tutorClose" aria-label="关闭阅读助手" autofocus>×</button>
-    </header>
-    <div id="tutorBody">
-      <div class="tutor-sub"><span id="tutorScope"></span><button id="expandPick">选整段</button></div>
-      <blockquote id="quotation"></blockquote>
-      <div id="tutorModes">
-        <button data-mode="easy">简单解释</button><button data-mode="meaning">意思解析</button>
-        <button data-mode="grammar">语法分析</button><button data-mode="english">英文翻译</button>
-        <button data-mode="person">人物线索</button><button data-mode="recap">本章回顾</button>
-      </div>
-      <details id="localRead">
-        <summary>逐句读 · 点词查释义</summary>
-        <div id="localLines"></div>
-        <div id="localGloss" role="status"></div>
-      </details>
-      <section id="turns" aria-live="polite"></section>
-      <div id="tutorStatus" role="status"></div>
-      <section id="aiConnect" hidden>
-        <strong>连接 OpenRouter</strong>
-        <p>字库只请求免费模型，有使用次数限制。授权后仍需点选解读方式才会发送文字。请在授权页确认额度和有效期。</p>
-        <a target="_blank" rel="noopener noreferrer" id="loginAI">前往授权</a>
-        <form id="pasteCode" hidden>
-          <label for="aiCode">没有自动连接？粘贴一次性授权码</label>
-          <div><input id="aiCode" type="password" autocomplete="off" maxlength="1024"><button>连接</button></div>
-        </form>
-      </section>
-      <details id="aiPrefs">
-        <summary id="providerTitle">AI 设置与隐私</summary>
-        <label><input type="checkbox" id="priorText" checked> 参考前文</label>
-        <p>平时最多参考前 600 字。人物线索最多找 12 处前文。本章回顾截至选文末尾，超过 12000 字时分段节选。关闭后只解读选文。</p>
-        <label><input type="checkbox" id="wordHints" checked> 按我认识的词解释</label>
-        <p>仅标注选文里的熟词、生词和学习中的词。更改这两项会清空当前对话。</p>
-        <button id="unlinkAI" hidden>断开连接</button>
-        <a href="https://openrouter.ai/settings/keys" target="_blank" rel="noopener noreferrer">管理或撤销授权 ↗</a>
-        <p>授权密钥只保存在当前浏览器会话中。断开连接会清除本地密钥，远端密钥请到 OpenRouter 撤销。</p>
-      </details>
-      <p id="scopeNote"></p>
-    </div>
-    <footer>
-      <form id="askTutor"><input id="tutorQuestion" maxlength="400" placeholder="追问这句话…" aria-label="就选文提问" autocomplete="off" required><button>提问</button></form>
-      <div><button id="copyTutor">复制提问</button><button id="retryTutor" hidden>重试</button><button id="stopTutor" hidden>停止</button><span>AI 可能理解有误</span></div>
-    </footer>
-  </dialog>
 
   <!-- statistics -->
   <section id="stats" class="view" hidden>
@@ -277,8 +231,7 @@
   <script src="addon/word-list.js"></script>
   <script src="addon/lib/relations.js"></script>
   <script src="addon/lib/modern.js"></script>
-  <script src="reader-tutor.js"></script>
-  <script src="reader-help.js"></script>
+  <script src="reader-progress.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

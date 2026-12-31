@@ -1,7 +1,7 @@
 // Offline support: keep the app and dictionary on the phone.
-const VERSION = 'ziku-reader-1.26.0';
+const VERSION = 'ziku-reader-1.26.0-progress-1';
 const FILES = [
-  'reader-help.js', 'reader-tutor.js', 'reader-help.css', 'addon/lib/relations.js', 'addon/lib/modern.js',
+  'reader-progress.js', 'addon/lib/relations.js', 'addon/lib/modern.js',
   './', 'index.html', 'release.js', 'addon/lib/patterns.js', 'addon/lib/engine.js', 'app.css', 'app.js', 'books.js', 'worker.js', 'manifest.webmanifest',
   'addon/idioms.html', 'addon/idioms.css', 'addon/idioms.js', 'addon/idiom-bank.js',
   'addon/word-list.css', 'addon/word-grid.js', 'addon/word-list.js', 'addon/lib/word-catalog.js',
@@ -22,10 +22,9 @@ self.addEventListener('activate', (e) => {
 
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
-  if (url.pathname.endsWith('/reader-auth.html')) return; // Never store OAuth callback URLs.
   if (e.request.method !== 'GET' || url.origin !== self.location.origin) return; // GitHub sync goes straight to the network
   e.respondWith(
-    caches.match(e.request, { ignoreSearch: true }).then(hit => hit || fetch(e.request).then(res => {
+    caches.match(e.request, { cacheName: VERSION, ignoreSearch: true }).then(hit => hit || fetch(e.request).then(res => {
       if (res.ok) { const copy = res.clone(); caches.open(VERSION).then(c => c.put(e.request, copy)); }
       return res;
     }))

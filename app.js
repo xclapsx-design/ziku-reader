@@ -1,5 +1,5 @@
 'use strict';
-/* global ZkSync, ZkBooks */
+/* global ZkSync, ZkBooks, ZkProgress */
 (() => {
   const $ = (id) => document.getElementById(id);
   const KNOWN = 0, LEARNING = 1, UNKNOWN = 2;
@@ -124,9 +124,9 @@
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyLook);
 
   function showView(name, push = true) {
-    tutor.reset();
+    cancelWordTap();
     for (const v of ['library', 'reader', 'settings', 'stats', 'review', 'words']) $(v).hidden = v !== name;
-    closeSheet();
+    if (name === 'reader') progress.refresh();
     if (push && name !== 'library') history.pushState({ v: name }, '');
     if (name === 'library') renderLibrary();
     if (name === 'stats') renderStats();
@@ -136,7 +136,6 @@
   window.addEventListener('popstate', () => {
     // a popup was open: close it and stay on this page (put the page's history step back)
     const stay = () => { for (const v of ['reader', 'settings', 'stats', 'review', 'words']) if (!$(v).hidden) { history.pushState({ v }, ''); return; } };
-    if (tutor.dismiss()) { stay(); return; }
     if (!$('toc').hidden) { $('toc').hidden = true; stay(); return; }
     if (!$('sheet').hidden) { closeSheet(); stay(); return; }
     if (!$('settings').hidden && cur && cur.fromReader) { cur.fromReader = false; showView('reader', false); return; }
@@ -798,6 +797,13 @@
   $('report').onclick = (e) => { if (e.target === $('report')) $('report').hidden = true; };
 
   // ---------------- reader ----------------
+  const progress = ZkProgress.mount($('reader'), $('content'), $('readProgress'), $('readFill'), $('readPct'));
+  let renderId = 0;
+  function resetChapter() {
+    cancelWordTap();
+    progress.clear();
+    return ++renderId;
+  }
   async function openBook(id) {
     const meta = library.find(b => b.id === id);
     const book = await bookGet(id);
@@ -830,7 +836,7 @@
   // 全书生词预习: before you start a book, the words in the whole book you don't know yet
   async function showBookPreview() {
     if (!cur) return;
-    tutor.reset();
+    const request = resetChapter();
     const meta = cur.meta;
     $('chapTitle').textContent = '全书生词预习';
     $('chapPct').textContent = ''; $('chapPct').className = 'pct';
@@ -839,7 +845,7 @@
     $('content').replaceChildren(wrap);
     window.scrollTo(0, 0);
     const r = await call('bookPreview', { chapters: cur.book.chapters.map(c => c.paras) });
-    if (!cur || cur.meta !== meta) return;
+    if (request !== renderId || !cur || cur.meta !== meta) return;
     wrap.replaceChildren();
     const start = () => { meta.bookPre = 1; saveLibrary(); renderChapter(meta.pos.ch, meta.pos.p); };
     const h = document.createElement('h3'); h.textContent = '全书生词预习';
@@ -909,13 +915,14 @@
 
   async function renderChapter(ch, paraIdx = 0) {
     if (!cur) return;
-    tutor.reset();
+    const request = resetChapter();
     ch = Math.max(0, Math.min(ch, cur.book.chapters.length - 1));
     cur.ch = ch;
     const chap = cur.book.chapters[ch];
     $('chapTitle').textContent = chap.title;
     selSpan = null;
     const segs = await call('segment', { paras: chap.paras });
+    if (request !== renderId) return;
     const frag = document.createDocumentFragment();
     const h = document.createElement('h3');
     h.textContent = chap.title;
@@ -951,10 +958,10 @@
     nav.append(prev, next);
     frag.appendChild(nav);
     $('content').replaceChildren(frag);
-    tutor.ready();
     const target = paraIdx > 0 && $('content').querySelector(`p[data-i="${paraIdx}"]`);
     if (target) target.scrollIntoView(); else window.scrollTo(0, 0);
     updatePct();
+    progress.start(nav, kindOf(cur.meta) === 'article');
     savePos(paraIdx);
   }
 
@@ -966,7 +973,7 @@
     if (spans.length < 20) { el.textContent = ''; el.className = 'pct'; return; }
     const pct = Math.floor((known / spans.length) * 100);
     if (cur) { const cp = cur.meta.chPct || (cur.meta.chPct = {}); if (cp[cur.ch] !== pct) { cp[cur.ch] = pct; clearTimeout(posTimer); posTimer = setTimeout(saveLibrary, 600); } }
-    el.textContent = pct + '%';
+    el.textContent = '熟词 ' + pct + '%';
     el.className = 'pct ' + (pct >= 95 ? 'g' : pct >= 85 ? 'y' : 'r');
   }
 
@@ -993,10 +1000,12 @@
   }
   let scrollRaf = false;
   window.addEventListener('scroll', () => {
-    if ($('reader').hidden || scrollRaf) return;
+    if ($('reader').hidden || $('readProgress').hidden || scrollRaf) return;
+    const request = renderId;
     scrollRaf = true;
     setTimeout(() => {
       scrollRaf = false;
+      if (request !== renderId || $('reader').hidden || $('readProgress').hidden) return;
       const top = $('reader').querySelector('.bar').getBoundingClientRect().bottom;
       for (const p of $('content').querySelectorAll('p[data-i]')) {
         if (p.getBoundingClientRect().bottom > top + 4) { savePos(Number(p.dataset.i)); break; }
@@ -1023,12 +1032,15 @@
   // ---------------- word sheet ----------------
   // one tap: small bubble with the meaning; double tap: mark the word 认识 straight away
   let tapSpan = null, tapTimer = null, tapAt = 0;
-  const tutor = ZkReaderHelp.mount({
-    current: () => cur, call, toast, setPinyin,
-    cancelTap() { clearTimeout(tapTimer); tapSpan = null; tapAt = 0; closeSheet(); }
-  });
+  function cancelWordTap() {
+    clearTimeout(tapTimer); tapSpan = null; tapAt = 0; closeSheet();
+  }
   $('content').addEventListener('click', (e) => {
-    if (tutor.clicked(e)) return;
+    const selection = window.getSelection();
+    if (selection && !selection.isCollapsed && $('content').contains(selection.anchorNode)) {
+      cancelWordTap();
+      return;
+    }
     const sp = e.target.closest('.w');
     if (!sp) { clearTimeout(tapTimer); closeSheet(); return; }
     const now = Date.now();
@@ -1602,6 +1614,9 @@
 
   // ---------------- start ----------------
   async function start() {
+    // Remove the retired integration's local data without touching books, words or sync.
+    try { sessionStorage.removeItem('ziku.reader.openrouter'); } catch (_) {}
+    try { localStorage.removeItem('ziku.prior'); localStorage.removeItem('ziku.hints'); } catch (_) {}
     db = await openDb();
     settings = { ...DEFAULTS, ...((await kvGet('settings')) || {}) };
     doc = ZkSync.normalize(await kvGet('doc'));

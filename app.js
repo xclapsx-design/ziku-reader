@@ -4,6 +4,7 @@
   const $ = (id) => document.getElementById(id);
   const KNOWN = 0, LEARNING = 1, UNKNOWN = 2;
   const DEFAULTS = {
+    showSynonyms: true, showAntonyms: true,
     fontSize: 20, lineHeight: 1.9, theme: 'auto',
     learningColor: '#ffd400', learningOpacity: 0.5, unknownColor: '#ff6b6b', unknownOpacity: 0.5,
     hskSet: 'both', splitKnown: true, ankiSetLearning: true, toneColors: true, preRead: true, autoAsk: true,
@@ -123,6 +124,7 @@
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyLook);
 
   function showView(name, push = true) {
+    tutor.reset();
     for (const v of ['library', 'reader', 'settings', 'stats', 'review', 'words']) $(v).hidden = v !== name;
     closeSheet();
     if (push && name !== 'library') history.pushState({ v: name }, '');
@@ -134,6 +136,7 @@
   window.addEventListener('popstate', () => {
     // a popup was open: close it and stay on this page (put the page's history step back)
     const stay = () => { for (const v of ['reader', 'settings', 'stats', 'review', 'words']) if (!$(v).hidden) { history.pushState({ v }, ''); return; } };
+    if (tutor.dismiss()) { stay(); return; }
     if (!$('toc').hidden) { $('toc').hidden = true; stay(); return; }
     if (!$('sheet').hidden) { closeSheet(); stay(); return; }
     if (!$('settings').hidden && cur && cur.fromReader) { cur.fromReader = false; showView('reader', false); return; }
@@ -578,7 +581,9 @@
   function loadExpl() { return explLoading || (explLoading = fetch('expl.json').then(r => r.json()).then(j => (EXPL = j)).catch(() => (EXPL = {}))); }
   async function showExpl(el, key) {
     el.hidden = true; el.textContent = '';
-    const e = (await loadExpl())[key];
+    el.dataset.word=key;
+    const e = ZkModern.note(key) || (await loadExpl())[key];
+    if (el.dataset.word !== key) return;
     if (e) { el.textContent = e; el.hidden = false; }
   }
 
@@ -825,6 +830,7 @@
   // 全书生词预习: before you start a book, the words in the whole book you don't know yet
   async function showBookPreview() {
     if (!cur) return;
+    tutor.reset();
     const meta = cur.meta;
     $('chapTitle').textContent = '全书生词预习';
     $('chapPct').textContent = ''; $('chapPct').className = 'pct';
@@ -903,6 +909,7 @@
 
   async function renderChapter(ch, paraIdx = 0) {
     if (!cur) return;
+    tutor.reset();
     ch = Math.max(0, Math.min(ch, cur.book.chapters.length - 1));
     cur.ch = ch;
     const chap = cur.book.chapters[ch];
@@ -944,6 +951,7 @@
     nav.append(prev, next);
     frag.appendChild(nav);
     $('content').replaceChildren(frag);
+    tutor.ready();
     const target = paraIdx > 0 && $('content').querySelector(`p[data-i="${paraIdx}"]`);
     if (target) target.scrollIntoView(); else window.scrollTo(0, 0);
     updatePct();
@@ -1015,7 +1023,12 @@
   // ---------------- word sheet ----------------
   // one tap: small bubble with the meaning; double tap: mark the word 认识 straight away
   let tapSpan = null, tapTimer = null, tapAt = 0;
+  const tutor = ZkReaderHelp.mount({
+    current: () => cur, call, toast, setPinyin,
+    cancelTap() { clearTimeout(tapTimer); tapSpan = null; tapAt = 0; closeSheet(); }
+  });
   $('content').addEventListener('click', (e) => {
+    if (tutor.clicked(e)) return;
     const sp = e.target.closest('.w');
     if (!sp) { clearTimeout(tapTimer); closeSheet(); return; }
     const now = Date.now();
@@ -1037,7 +1050,6 @@
   const clearSel = () => { try { const s = window.getSelection(); if (s && !s.isCollapsed) s.removeAllRanges(); } catch (e) { /* ignore */ } };
   $('content').addEventListener('dblclick', (e) => { if (e.target.closest('.w')) { e.preventDefault(); clearSel(); } });
   $('content').addEventListener('mousedown', (e) => { if (e.detail > 1 && e.target.closest('.w')) e.preventDefault(); });
-  document.addEventListener('selectstart', (e) => { if (Date.now() - tapAt < 600 && e.target && e.target.parentElement && e.target.parentElement.closest && e.target.parentElement.closest('#content')) e.preventDefault(); });
   window.addEventListener('scroll', () => { if (selSpan) placeBubble(selSpan); }, { passive: true });
 
   function placeBubble(sp) {
@@ -1064,7 +1076,6 @@
     }
     return null;
   }
-  const strip = (t) => String(t || '').replace(/[`~]/g, '').trim();
   let lastInfo = null;
   async function showMore() {
     const sp = selSpan; if (!sp) return;
@@ -1079,15 +1090,20 @@
     const head = document.createElement('div'); head.className = 'h';
     if (!j) { head.textContent = '萌典里没有这个词（或者现在没联网）'; zh.appendChild(head); return; }
     head.textContent = '萌典（国语辞典）'; zh.appendChild(head);
-    let n = 0;
-    for (const hh of j.heteronyms) for (const d of (hh.definitions || [])) {
-      if (n >= 4) break;
-      n++;
+    const {list,quotes} = ZkModern.parse(j);
+    for (const [i,d] of list.slice(0,4).entries()) {
       const div = document.createElement('div');
-      div.textContent = n + '. ' + (d.type ? '〔' + d.type + '〕' : '') + strip(d.def);
+      div.textContent = (i+1) + '. ' + (d.type ? '〔' + d.type + '〕' : '') + d.def;
       zh.appendChild(div);
-      const ex = strip((d.example || [])[0] || (d.quote || [])[0] || '');
+      const ex = d.ex;
       if (ex) { const e2 = document.createElement('div'); e2.className = 'ex'; e2.textContent = ex; zh.appendChild(e2); }
+    }
+    if (quotes.length) {
+      const details = document.createElement('details');
+      details.append(Object.assign(document.createElement('summary'),{textContent:'古文例句 · 萌典'}));
+      for (const quote of quotes) details.append(Object.assign(document.createElement('div'),{className:'ex',textContent:quote}));
+      details.ontoggle=()=>{if(selSpan===sp)placeBubble(sp);};
+      zh.append(details);
     }
     placeBubble(sp);
   }
@@ -1096,6 +1112,9 @@
   function statusOfSpan(sp) { return Number((sp.className.match(/s(\d)/) || [0, 0])[1]); }
 
   async function openSheet(sp) {
+    $('wordRelations').replaceChildren();
+    $('sheet').scrollTop = 0;
+    lastInfo = null;
     if (selSpan) selSpan.classList.remove('sel');
     selSpan = sp;
     sp.classList.add('sel');
@@ -1126,7 +1145,50 @@
       $('sDef1').textContent = '（英文词典里没有这个词，点“更多”看萌典）';
     }
     $('sCombos').textContent = info.combos.length ? '常见词组：' + info.combos.join('  ') : '';
+    drawRelations(sp, key);
     placeBubble(sp);
+  }
+
+  // Browsing related words leaves the original word and its Anki/status controls intact.
+  function drawRelations(anchor, key) {
+    const panel = $('wordRelations');
+    const related = ZkRelations.get(key);
+    const detail = document.createElement('div');
+    detail.className = 'relation-detail';
+    detail.hidden = true;
+    let picked;
+    for (const [show, name, list] of [
+      [settings.showSynonyms, '近义词', related.synonyms],
+      [settings.showAntonyms, '反义词', related.antonyms]
+    ]) {
+      if (!show || !list.length) continue;
+      const line = document.createElement('div');
+      line.className = 'relation-line';
+      line.append(name);
+      for (const word of list.slice(0, 4)) {
+        const btn = document.createElement('button');
+        btn.textContent = word;
+        btn.onclick = async () => {
+          const hide = picked === btn;
+          picked?.setAttribute('aria-expanded', 'false');
+          picked = hide ? null : btn;
+          detail.hidden = hide;
+          if (hide) return placeBubble(anchor);
+          btn.setAttribute('aria-expanded', 'true');
+          detail.textContent = word + '…';
+          const item = await call('lookup', {key:word}).catch(() => null);
+          if (selSpan !== anchor || picked !== btn) return;
+          const first = item?.entries?.[0];
+          const py = document.createElement('span');
+          setPinyin(py, first?.pinyin || '');
+          detail.replaceChildren(word + ' ', py, ' ' + (first?.defs || '暂无释义'));
+          placeBubble(anchor);
+        };
+        line.appendChild(btn);
+      }
+      panel.appendChild(line);
+    }
+    panel.appendChild(detail);
   }
 
   function closeSheet() {
@@ -1504,7 +1566,7 @@
     for (const id of ['gOn', 'g5', 'g6', 'g7']) $(id).onchange = saveG;
     $('gReset').onclick = async () => { const g = gramSet(); g.hidden = []; await saveSettings({ gram: g }); showG(); };
     showG();
-    for (const id of ['toneColors', 'preRead', 'autoAsk']) {
+    for (const id of ['toneColors', 'preRead', 'autoAsk', 'showSynonyms', 'showAntonyms']) {
       $(id).checked = !!settings[id];
       $(id).onchange = () => saveSettings({ [id]: $(id).checked });
     }

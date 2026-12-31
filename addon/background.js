@@ -26,10 +26,10 @@ const DEFAULT_SETTINGS = {
   gram: { on: true, lv: { 5: false, 6: true, 7: true }, hidden: [] }, // 句型雷达 grammar marking
   popMode: 'hover',         // 'hover' | 'shift' | 'off': when the dictionary popup shows
   // what the popup shows, and how it looks (settings page, with a live preview)
-  showTrad: true, showPinyin: true, showZhuyin: false, showEn: true, showZh: false, showColls: true, showWords: true,
+  showTrad: true, showPinyin: true, showZhuyin: false, showEn: true, showZh: false, showColls: true, showSynonyms: true, showAntonyms: true, showWords: true,
   showPhrase: true, showOther: true, showCL: true, showTw: false, showNote: false, showStatus: true, showHints: true,
   toneColors: true, colorHead: true, studyRegion: "TW", studyRecordings: false, colorColls: true,
-  popOrder: ['colls', 'words', 'phrase', 'word', 'en', 'zh', 'note'], // top to bottom
+  popOrder: ['colls', 'synonyms', 'antonyms', 'words', 'phrase', 'word', 'en', 'zh', 'note'], // top to bottom
   tone1: '', tone2: '', tone3: '', tone4: '', tone5: '', // '' = the Learn Tones colours
   popTheme: 'yellow', customBg: '#ffffbf', customFg: '#000000', customWord: '#7070e0', popSize: 18, senseCount: 5, collCount: 4,
   uiLang: 'zh',             // settings and labels: 'zh' | 'en'
@@ -748,12 +748,17 @@ async function lookup(key, ctx) {
       i += k.length;
     }
   }
+  const related = ZkRelations.get(key);
+  const relatedItems = keys => keys.filter(k => d.has(k)).map(k => ({
+    key: k, t: isTrad ? toTrad(k) : k, tones: tonesOf(k)
+  }));
   const own = chunks[key];
   const combos = entries[0] && entries[0].made ? [] : combosFor(key); // 两个 has no useful compounds
   return {
-    expl: (await loadExpl())[key] || '', note: u ? u[1] : '',
+    expl: ZkModern.note(key) || (await loadExpl())[key] || '', note: u ? u[1] : '',
     own: own ? { en: own[3], tip: own[4], ex: own[5], reg: own[6] } : null,
     ...ZkInsights.enrich(key,ctx,entries,before,after),
+    synonyms: relatedItems(related.synonyms), antonyms: relatedItems(related.antonyms),
     entries, parts, via, variants: c.variants, colls, chunk,
     combos: u ? u[0].filter(x => !x.includes('…')) : combos, compounds: combos.map(t => ({ key:t, t: isTrad ? toTrad(t) : t, tones: tonesOf(t) }))
   };
@@ -822,11 +827,7 @@ async function lookupZh(key) {
     let j = null;
     for (const f of forms) { j = await fetchMoe(f); if (j) break; }
     if (!j) return { ok: false, entries: [] };
-    const entries = j.heteronyms.slice(0, 3).map(h => ({
-      pinyin: h.pinyin || '', zhuyin: h.bopomofo || '',
-      defs: (h.definitions || []).slice(0, 4).map(x => ({ type: x.type || '', def: stripMoe(x.def), ex: stripMoe((x.example || [])[0] || (x.quote || [])[0] || '') }))
-    })).filter(h => h.defs.length);
-    return { ok: entries.length > 0, title: stripMoe(j.title), entries };
+    return { ...ZkModern.parse(j), title: stripMoe(j.title) };
   })();
   zhCache.set(key, p);
   const res = await p;

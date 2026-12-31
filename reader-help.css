@@ -1,0 +1,76 @@
+/* Reader-specific controls use the existing paper, sepia and dark themes. */
+#readAI, #tutor, #pickHint, #wordRelations {
+  --wash: color-mix(in srgb, var(--acc) 10%, var(--card));
+  --ink: color-mix(in srgb, var(--acc) 74%, var(--fg));
+}
+#readAI { padding:6px 10px; background:var(--wash); color:var(--ink); font-weight:700; font-size:16px; min-height:40px; }
+#readAI[aria-pressed=true], #tutor #tutorModes button[aria-pressed=true] { background:var(--acc); color:white; }
+#content.picking p[data-i] { cursor:text; user-select:text; -webkit-user-select:text; -webkit-touch-callout:default; }
+@media (any-pointer:fine) {
+  #content p[data-i] { user-select:text; -webkit-user-select:text; }
+}
+#content ::selection, ::highlight(ziku-choice) { background: #98c6ff; color:#102b49; }
+#pickHint, #selectionAI { position:fixed; z-index:17; box-shadow:0 3px 18px #0002; }
+#pickHint { border:1px solid var(--line); background:var(--card); bottom:calc(20px + env(safe-area-inset-bottom)); left:50%; transform:translateX(-50%); padding:6px 8px 6px 15px; border-radius:14px; width:max-content; max-width:95vw; font-size:15px; }
+#pickHint button { background:transparent; color:var(--ink); padding:8px; margin-left:6px; }
+#selectionAI { font-size:15px; font-weight:600; padding:10px 16px; border-radius:24px; }
+#wordRelations { margin-top:4px; }
+.relation-line { display:flex; align-items:baseline; flex-wrap:wrap; gap:3px; font-size:12px; color:var(--mut); }
+.relation-line button { color:var(--ink); background:transparent; padding:4px 5px; font-size:15px; }
+.relation-line button:hover, .relation-line button[aria-expanded=true], .relation-detail { background:var(--wash); }
+.relation-detail { padding:7px 10px; border-radius:9px; margin:4px 0; font-size:14px; }
+html:has(#tutor[open]) { overflow:hidden; }
+#tutor {
+  color:var(--fg); background:var(--card); width:min(440px,100vw); max-width:100%; max-height:92vh; max-height:92dvh;
+  margin:auto auto 0; border:1px solid var(--line); padding:0; border-radius:22px 22px 0 0; overflow:hidden;
+  box-shadow:0 12px 52px #0003; display:flex; flex-direction:column; font-size:16px; line-height:1.65;
+}
+#tutor:not([open]) { display:none; }
+#tutor::backdrop { background:rgba(16,23,37,.21); }
+#tutor header, #tutor .tutor-sub, #tutor form, #tutor footer>div, #pasteCode div { display:flex; align-items:center; gap:8px; }
+#tutor header, #tutor footer { flex:none; background:var(--bar); padding:10px 18px; }
+#tutor header { border-bottom:1px solid var(--line); }
+#tutor header strong { margin-right:auto; font-size:18px; }
+#tutor button, #readAI, #selectionAI, .relation-line button, #tutor summary, #pickHint button { cursor:pointer; touch-action:manipulation; }
+#tutor button, #tutor a { color:var(--ink); background:transparent; font-size:14px; padding:5px 6px; border-radius:9px; }
+#tutor #tutorClose { color:var(--fg); font-size:25px; width:38px; height:38px; line-height:1; background:var(--bg); }
+#tutorBody { padding:12px 18px 10px; overflow-y:auto; overflow-wrap:anywhere; overscroll-behavior:contain; }
+#tutor .tutor-sub, #tutor footer>div, #scopeNote, #tutor details p, #aiConnect p, #pasteCode label { font-size:13px; color:color-mix(in srgb,var(--mut) 72%,var(--fg)); }
+#tutor .tutor-sub { justify-content:space-between; min-height:28px; }
+#quotation { margin:6px 0 16px; padding:2px 0 2px 13px; border-left:3px solid var(--acc); font:19px/1.75 "Noto Serif CJK SC",serif; max-height:20vh; overflow:auto; white-space:pre-wrap; }
+#tutorModes { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+#tutorModes button { background:var(--wash); font-size:15px; padding:9px 2px; min-height:42px; font-weight:550; }
+#tutorModes button:disabled { color:var(--mut); background:var(--bg); cursor:default; }
+#tutor details { margin:12px 0 2px; font-size:14px; }
+#tutor summary { color:var(--ink); padding:3px 0; }
+#localLines { font-size:17px; padding-top:4px; }
+#localLines p { margin:5px 0; }
+#localLines button { color:var(--fg); font-size:inherit; padding:1px 3px; border-radius:4px; }
+#localLines button:hover, #localLines button:focus { background:var(--wash); }
+#localLines button[data-st="1"] { box-shadow:inset 0 -3px var(--learn); }
+#localLines button[data-st="2"] { box-shadow:inset 0 -3px var(--unk); }
+#localGloss:not(:empty) { background:var(--bg); border-radius:8px; padding:8px; position:sticky; bottom:0; }
+#turns article { margin:14px 0; padding-top:12px; border-top:1px solid var(--line); }
+#turns b { color:var(--ink); font-size:14px; }
+#turns p { white-space:pre-wrap; margin:5px 0; font-size:17px; line-height:1.8; }
+#aiConnect { padding:12px 14px; background:var(--bg); border-radius:14px; margin:10px 0; }
+#tutor #loginAI, #tutor form button { display:inline-block; color:white; background:var(--acc); padding:8px 12px; text-decoration:none; }
+#tutor #pasteCode { display:block; margin-top:10px; }
+#aiPrefs label { display:block; padding-top:8px; font-size:15px; }
+#aiPrefs p, #scopeNote, #aiConnect p { margin:5px 0 10px; }
+#tutorStatus:not(:empty) { color:var(--ink); padding:8px 0; font-size:15px; }
+#tutor footer { border-top:1px solid var(--line); padding-bottom:calc(5px + env(safe-area-inset-bottom)); }
+#tutor input:not([type=checkbox]) { min-width:0; flex:1; padding:9px 12px; font:inherit; font-size:16px; border-radius:10px; background:var(--bg); border:1px solid var(--line); color:var(--fg); }
+#tutor footer>div span { margin-left:auto; font-size:12px; }
+@media(min-width:800px) {
+  #tutor { margin:auto 2.5vw auto auto; border-radius:20px; }
+}
+@media(max-height:520px) {
+  #tutor { max-height:100dvh; border-radius:0; }
+  #tutor header, #tutor footer { padding-block:4px; }
+}
+@media(max-width:380px) {
+  #reader .bar { gap:2px; padding-inline:3px; }
+  #reader .bar .icon { padding-inline:5px; min-width:37px; }
+  #tutorBody { padding-inline:12px; }
+}

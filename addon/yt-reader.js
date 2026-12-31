@@ -555,6 +555,15 @@ self.ZkYoutubeReader = function(options){
     }
     group.append(gap(),btn(o.more?'Less':'•••','Details and Anki (D)',()=>{o.more=!o.more;o.pin=true;drawCard()}));
     card.append(group);
+    for (const [items, enabled, title] of [
+      [data.synonyms, config.showSynonyms, config.uiLang === 'en' ? 'Synonyms' : '近义词'],
+      [data.antonyms, config.showAntonyms, config.uiLang === 'en' ? 'Antonyms' : '反义词']
+    ]) {
+      if (enabled === false || !items?.length) continue;
+      const row = node('div','related');
+      row.append(node('span','',title), ...items.slice(0, o.more ? 6 : 3).map(explore));
+      card.append(row);
+    }
     if(o.more){
       const more=node('div','more');
       if(first?.zhuyin)more.append(node('div','',first.zhuyin));

@@ -27,10 +27,13 @@
   }
 
   // The parts of the popup in the order they are drawn; settings can hold any order of these.
-  const ORDER = ['colls', 'words', 'phrase', 'word', 'en', 'zh', 'note'];
+  const ORDER = ['colls', 'synonyms', 'antonyms', 'words', 'phrase', 'word', 'en', 'zh', 'note'];
   // a saved order stays valid when parts are added or removed in a later version
   function orderOf(s) {
     const list = [...new Set(Array.isArray(s.popOrder) ? s.popOrder : ORDER)].filter(x => ORDER.includes(x));
+    // Migrate old custom layouts without changing the relative order of existing rows.
+    if (!list.includes('synonyms') && !list.includes('antonyms') && list.includes('colls'))
+      list.splice(list.indexOf('colls') + 1, 0, 'synonyms', 'antonyms');
     for (const x of ORDER) if (!list.includes(x)) list.push(x);
     return list;
   }
@@ -124,8 +127,16 @@
         const z = el('div', 'zk-def', '…');
         f.appendChild(z);
         o.getZh().catch(() => null).then(r => {
-          const defs = r && r.ok ? r.entries.flatMap(h => h.defs) : [];
-          z.textContent = defs.length ? defs.slice(0, more ? 5 : 2).map(d => d.def).join(' ◆ ') : L('萌典里没有这个词（或者现在没联网）', 'Not in the Chinese dictionary (or you are offline)');
+          const defs = r?.ok ? (r.list || r.entries.flatMap(h => h.defs)) : [];
+          z.textContent = defs.length ? defs.slice(0, more ? 5 : 2).map(d => d.def+(d.ex?' '+d.ex:'')).join(' ◆ ') :
+            info.expl ? '' : L('暂无现代释义（或未联网）', 'No current definition available, or offline');
+          if (more && r?.quotes?.length) {
+            const panel=el('details','zk-literary');
+            panel.append(el('summary','zk-lb',L('古文例句 · 萌典','Literary quotations · 萌典')));
+            for (const line of r.quotes) panel.append(el('div','zk-example',line));
+            panel.ontoggle=()=>o.onLate?.();
+            z.append(panel);
+          }
           if (o.onLate) o.onLate();
         });
       }
@@ -136,6 +147,8 @@
       if (more && info.own) f.appendChild(el('div', 'zk-note', [info.own.reg, en && info.own.en, en && info.own.tip, info.own.ex].filter(Boolean).join(' ◆ ')));
     });
     part('colls', () => { if (on('showColls')) words(info.colls.slice(0, nColl), info.partner?L('相关词','Explore'):L('搭配','Used with'),o.word,info.partner); });
+    part('synonyms', () => { if (s.showSynonyms !== false) words((info.synonyms || []).slice(0, more ? 8 : 3), L('近义词','Synonyms')); });
+    part('antonyms', () => { if (s.showAntonyms !== false) words((info.antonyms || []).slice(0, more ? 8 : 3), L('反义词','Antonyms')); });
     part('words', () => { if (more || (s.showWords !== false && !(info.colls.length && on('showColls')))) words(info.compounds.slice(0, nColl), L('词组', 'Words')); });
     if(info.split && on('showPhrase') && !o.nested){
       const line=el('div','zk-hd');

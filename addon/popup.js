@@ -28,7 +28,7 @@
   const openReading=()=>{browser.tabs.create({url:browser.runtime.getURL('study.html')});window.close()};
   $('study').textContent=L('阅读记录和例句','Reading & sentences');
   $('study').onclick=openReading;
-  $('idioms').textContent=L('成语拼字','Idiom Tiles');
+  $('idioms').textContent=L('成语填字','Idiom Crossword');
   $('idioms').onclick=()=>{browser.tabs.create({url:browser.runtime.getURL('idioms.html')});window.close()};
   $('hoverHelp').textContent=L('已认识的词按住 Ctrl 悬停查词。','Hold Ctrl over a known word to see its definition.');
   $('localTitle').textContent=L('仅保存在本机 · 当前网站','On this site · stored locally');

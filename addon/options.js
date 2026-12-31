@@ -109,7 +109,7 @@
     document.querySelector('label[for="'+id+'"]').textContent=L(zh,en);
   }
   $('openStudy').textContent=L('阅读记录、例句和发音设置','Reading, sentences & pronunciation');
-  $('openIdioms').textContent=L('成语拼字','Idiom Tiles');
+  $('openIdioms').textContent=L('成语填字','Idiom Crossword');
   $('openIdioms').onclick=()=>browser.tabs.create({url:browser.runtime.getURL('idioms.html')});
   $('hoverHelp').textContent=L('悬停和 Shift 模式适用于生词和学习中的词。已认识的词请按住 Ctrl 查看。关闭后不再悬停查词。','Hover and Shift apply to unknown and learning words. Hold Ctrl over known words. Off disables all hover lookups.');
   $('openStudy').onclick=()=>browser.tabs.create({url:browser.runtime.getURL('study.html')});

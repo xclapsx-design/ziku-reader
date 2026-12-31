@@ -3,34 +3,60 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>成语拼字 · ZIKU</title>
+<meta name="theme-color" content="#f8f5eb">
+<title>成语填字 · ZIKU</title>
 <link rel="stylesheet" href="idioms.css">
 <script defer src="idiom-bank.js"></script>
 <script defer src="idioms.js"></script>
 </head>
 <body>
 <main>
-<header><a href="../" id="home" aria-label="返回字库"><span>字</span> ZIKU</a>
-<button id="lang" lang="en">English</button></header>
-<div class="heading"><h1 id="title">成语拼字</h1><span id="best"></span></div>
-<nav id="levels" aria-label="难度"><button></button><button></button><button></button></nav>
-<section id="play">
-  <div class="board">
-    <div class="bar"><span id="round"></span><div id="steps" aria-hidden="true"></div><span id="score"></span></div>
-    <div class="question" aria-live="polite">
-      <div id="sentence" lang="zh-CN"></div><div id="gloss" lang="en"></div>
-    </div>
-    <div id="slots"></div>
-    <div id="note" role="status"></div>
+<header>
+  <a id="home" href="../"><span>‹</span><b>字</b> ZIKU</a>
+  <div class="heading"><h1>成语填字</h1><small>IDIOM CROSSWORD</small></div>
+  <button id="language">中文</button>
+</header>
+<nav id="levels"><button></button><button></button><button></button></nav>
+<section id="land">
+  <svg aria-hidden="true" viewBox="0 0 600 455" preserveAspectRatio="none">
+    <defs>
+      <linearGradient id="fog" x2="0" y2="1"><stop stop-color="#dfede5"/><stop offset=".58" stop-color="#faf3da"/><stop offset="1" stop-color="#cadfd4"/></linearGradient>
+      <linearGradient id="hill" x2="0" y2="1"><stop stop-color="#78a498"/><stop offset="1" stop-color="#ebeee1"/></linearGradient>
+      <g id="pine" fill="#275e54"><path d="M0 0l-9 22 5-2-11 22 8-3-13 20 18-4v21h4V55l17 5-12-21 8 3-11-22 5 2Z"/></g>
+    </defs>
+    <path fill="url(#fog)" d="M0 0H600V455H0z"/>
+    <circle cx="494" cy="100" r="38" fill="#e99567" opacity=".6"/>
+    <g fill="#f9f5e6" opacity=".85"><path d="M348 121q27-9 57-6 9-12 43-5 22-22 46-2 34-9 51 5l47 5Z"/><path d="M0 153q11-7 46-8 9-8 19-5 18-21 44-1 32-5 50 7l63 7Z"/></g>
+    <g fill="none" stroke="#527368" stroke-width="1.7" stroke-linecap="round"><path d="M44 104q9-2 14 5 4-9 13-11M75 88q7 0 11 5 3-6 9-7M90 114q6-1 10 4 2-6 8-7"/></g>
+    <path fill="url(#hill)" opacity=".56" d="M0 216l24-11 23-35 15 2 14 21 17 4 37 61 34 11 39 39 108-38 32-16 32-42 25-5 29-33 26 12 22 47 8-17 21-13 17-37 10-5 17 22 20 17 30 47v164H0Z"/>
+    <path fill="url(#hill)" opacity=".7" d="M0 187l19 20 14 30 16 10 25 43 18 4 36 34 41 15 48 37 86-28 27 9 30-31 40-3 19-32 20-5 35-45 20-7 26-43 20 35 18 5 22-25 20-16v216H0Z"/>
+    <path fill="#68958b" opacity=".55" d="M0 275l26 15 35 42 18 1 39 31 52 15 53 20H0ZM600 255l-31 34-19 5-32 45-33 4-46 40-51 10h212Z"/>
+    <g fill="#fffbea" opacity=".62"><path d="M0 393l220-8 245 7 135-5v11L0 401zm70 23 244-6 207 5-235 2z"/></g>
+    <g opacity=".52"><use href="#pine" transform="translate(14 297) scale(1.3)"/><use href="#pine" transform="translate(40 339) scale(.9)"/><use href="#pine" transform="translate(65 367) scale(.6)"/><use href="#pine" transform="translate(567 331)"/><use href="#pine" transform="translate(590 299) scale(1.4)"/><use href="#pine" transform="translate(535 356) scale(.8)"/></g>
+    <path fill="#367365" opacity=".56" d="M0 381q77 14 92 27l81 17-173 14ZM600 379l-98 30-64 12 162 11Z"/>
+  </svg>
+  <div class="levelBar">
+    <button id="prev">‹</button>
+    <button id="stage"></button>
+    <button id="next">›</button>
   </div>
-  <div class="rackbar"><span id="prompt"></span><button id="shuffle"></button></div>
-  <div id="rack"></div>
-  <div id="actions"><button id="hint"></button><button id="clear"></button><button id="check"></button></div>
-  <button id="reveal"></button>
+  <div id="board"></div>
+  <div class="progress"><div id="dots"></div><span id="score"></span></div>
 </section>
-<section id="finish" hidden>
-  <div class="board"><span id="result"></span><h2 id="total"></h2><span id="summary"></span></div>
-  <div id="review"></div><button id="again"></button>
+<section id="tray">
+  <div class="tools">
+    <button id="hint"><svg viewBox="0 0 24 24"><path d="M9 18v-2c0-2-4-3-4-8a7 7 0 0 1 14 0c0 5-4 6-4 8v2ZM10 21h4"/></svg><span></span></button>
+    <button id="clue"><svg viewBox="0 0 24 24"><path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/></svg><span></span></button>
+    <button id="undo"><svg viewBox="0 0 24 24"><path d="M9 4 3 10l6 6M4 10h10q7 0 7 9"/></svg><span></span></button>
+    <button id="shuffle"><svg viewBox="0 0 24 24"><path d="M2 5h3c6 0 8 14 14 14h3m-3-3 3 3-3 3M2 19h3q3 0 5-4m4-6q2-4 5-4h3m-3-3 3 3-3 3"/></svg><span></span></button>
+  </div>
+  <div id="info" role="status"></div>
+  <div id="bank"></div>
 </section>
+<section id="won" hidden>
+  <h2 id="winTitle"></h2><button id="advance"></button><button id="review"></button>
+</section>
+<footer><button id="reset"></button><span id="total"></span></footer>
 </main>
+<dialog id="dialog"><header><h2 id="dialogTitle"></h2><button id="close">×</button></header><div id="content"></div></dialog>
 </body></html>

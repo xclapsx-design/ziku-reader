@@ -6,9 +6,9 @@ Host it with GitHub Pages: put these files at the root of a repository, then Set
 
 Dictionary data: CC-CEDICT (CC BY-SA 4.0), jieba word frequencies (MIT), complete-hsk-vocabulary (MIT). EPUB unzipping: fflate (MIT).
 
-## Idiom Tiles · 成语拼字
+## Idiom Crossword · 成语填字
 
-Open [Idiom Tiles](./addon/idioms.html) from the bookshelf or Firefox menu. Build a four-character idiom from the rack. There are five sentences per game and three levels. Best scores stay on this device. The game never edits vocabulary status.
+Open [Idiom Crossword](./addon/idioms.html) from the bookshelf or Firefox menu. Pick a blank, then a character from the bank. Crossings fill both idioms. Tap an unlocked tile to return it. There are 18 boards in each of three difficulty levels. Progress stays on this device. The game never edits vocabulary status.
 
 In Firefox, hover over an unknown or learning word as usual. For a known word, hold Ctrl before or during hover. This includes YouTube subtitles. Off still disables hover lookups.
 

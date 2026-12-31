@@ -1,176 +1,207 @@
 (() => {
   'use strict';
   const $=id=>document.getElementById(id);
-  const levels=[...$('levels').children], bank=self.ZK_IDIOMS;
-  const extension=location.protocol==='moz-extension:';
-  const read=(k,d)=>{try{return localStorage.getItem('zk.tiles.'+k)??d}catch{return d}};
-  const save=(k,v)=>{try{localStorage.setItem('zk.tiles.'+k,v)}catch{}};
-  let en=read('lang',navigator.language.startsWith('zh')?'zh':'en')==='en';
-  const t=(zh,eng)=>en?eng:zh;
-  const count=5;
-  let level,deck,results,rack,picked,tries,hints,solved,feedback;
-  const entry=()=>deck[results.length-(solved?1:0)];
-  const points=()=>results.reduce((sum,r)=>sum+r.points,0);
-  const best=()=>Number(read('best'+level,0))||0;
-  const shuffled=items=>{
-    const a=[...items];
-    for(let i=a.length-1;i>0;i--){
+  const boards=self.ZK_CROSSWORDS, gloss=self.ZK_GLOSSES;
+  const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem('zk.cross.1.'+key))??fallback}catch{return fallback}};
+  const save=(key,value)=>{try{localStorage.setItem('zk.cross.1.'+key,JSON.stringify(value))}catch{}};
+  const shuffle=list=>{
+    const copy=[...list];
+    for(let i=copy.length-1;i>0;i--){
       const j=Math.floor(Math.random()*(i+1));
-      [a[i],a[j]]=[a[j],a[i]];
+      [copy[i],copy[j]]=[copy[j],copy[i]];
     }
-    return a;
+    return copy;
   };
-  const distractors=[...new Set(bank.flat().flatMap(r=>[...r[0]]))];
-  function mix(){
-    // Keep indices distinct, including two tiles showing the same character.
-    const original=rack.join('');
-    const order=shuffled(rack.keys());
-    const first=()=>order.slice(0,4).map(i=>rack[i]).join('');
-    if(first()===entry()[0] || order.map(i=>rack[i]).join('')===original){
-      const j=order.findIndex(i=>rack[i]!==rack[order[0]]);
-      [order[0],order[j]]=[order[j],order[0]];
+  const el=(tag,text)=>{const b=document.createElement(tag);b.textContent=text;return b};
+  const buttons=[...$('levels').children];
+  const t=(zh,eng)=>english?eng:zh;
+  let english=read('english',!navigator.language.startsWith('zh'));
+  let level,index,id,cells,words,gaps,rack,filled,history,locked,done,selected,focus,peek;
+  const cleared=new Set(read('cleared',[]));
+  function openBoard(l,n,reset=false){
+    level=l;index=(n+boards[l].length)%boards[l].length;id=l+'-'+index;
+    save('level',l);save('index'+l,index);
+    const board=boards[l][index];gaps=board.gaps;
+    cells=new Map();
+    words=board.words.map(([word,x,y,d],i)=>{
+      const keys=Array.from(word,(c,j)=>{
+        const k=10*y+x+j*(d?10:1);
+        if(!cells.has(k))cells.set(k,{c,ids:[]});
+        cells.get(k).ids.push(i);return k;
+      });
+      return {word,keys,d};
+    });
+    const state=reset?null:read('board'+id,null);
+    const order=state?.rack;
+    rack=Array.isArray(order)&&order.length===gaps.length&&new Set(order).size===gaps.length&&order.every(k=>gaps.includes(k))?order:shuffle(gaps);
+    filled=new Map();history=[];locked=new Set();done=new Set();
+    for(const [k,tile] of state?.filled||[]){
+      if(gaps.includes(k)&&gaps.includes(tile)&&!filled.has(k)&&![...filled.values()].includes(tile)){
+        filled.set(k,tile);history.push(k);
+      }
     }
-    if(first()===entry()[0]){
-      const j=order.findIndex(i=>rack[i]!==rack[order[0]]);
-      [order[0],order[j]]=[order[j],order[0]];
+    focus=0;peek=false;selected=null;
+    update();labels();render();
+  }
+  const value=k=>gaps.includes(k)?cells.get(filled.get(k))?.c:cells.get(k).c;
+  const solved=()=>done.size===words.length;
+  const free=k=>gaps.includes(k)&&!filled.has(k);
+  const editable=k=>filled.has(k)&&!locked.has(k);
+  const wrong=k=>editable(k)&&value(k)!==cells.get(k).c;
+  function update(){
+    done=new Set();locked=new Set();
+    words.forEach(({keys},i)=>{
+      if(keys.every(k=>value(k)===cells.get(k).c)){
+        done.add(i);keys.forEach(k=>locked.add(k));
+      }
+    });
+    if(solved()){cleared.add(id);save('cleared',[...cleared])}
+    if(!free(selected)){
+      const route=[...words[focus].keys,...gaps];
+      selected=route.find(free)??null;
+      if(selected!==null&&!words[focus].keys.includes(selected))
+        focus=cells.get(selected).ids.find(i=>!done.has(i))??0;
     }
-    picked=picked.map(i=>order.indexOf(i));
-    rack=order.map(i=>rack[i]);
+    save('board'+id,{rack,filled:[...filled]});
   }
-  function start(n,repeat=false){
-    if(!repeat && n===level)return;
-    level=n;save('level',n);
-    const previous=deck||[];
-    deck=shuffled(bank[n].filter(row=>!previous.includes(row))).slice(0,count);
-    results=[];
-    $('finish').hidden=true;$('play').hidden=false;
-    next();
+  function pick(k){
+    if(editable(k)){remove(k);return}
+    const ids=cells.get(k).ids;
+    const next=ids[(ids.indexOf(focus)+1)%ids.length];
+    if(locked.has(k)||solved()){
+      const other=ids.find(i=>!done.has(i));
+      if(other==null){review(ids);return}
+      focus=other;
+    }else focus=next;
+    selected=free(k)?k:words[focus].keys.find(free)??selected;
+    peek=false;render();
   }
-  function next(){
-    solved=false;tries=hints=0;picked=[];feedback='';
-    const word=entry()[0];
-    rack=[...word,...shuffled(distractors.filter(c=>!word.includes(c))).slice(0,level*2)];
-    mix();render();
+  function remove(k){
+    if(!editable(k))return;
+    filled.delete(k);history=history.filter(v=>v!==k);
+    selected=k;focus=cells.get(k).ids[0];peek=false;update();render();
   }
-  function choose(i){
-    if(solved||picked.includes(i)||picked.length>=4)return;
-    picked.push(i);feedback='';drawTiles();
+  function place(tile){
+    if(!free(selected)||[...filled.values()].includes(tile))return;
+    const before=locked;
+    filled.set(selected,tile);history.push(selected);peek=false;
+    update();render(before);
   }
-  function undo(i){
-    if(solved||i<0||i>=picked.length)return;
-    picked.splice(i,1);feedback='';drawTiles();
-  }
-  function complete(reveal){
-    if(solved)return;
-    const row=entry();
-    if(!reveal && picked.map(i=>rack[i]).join('')!==row[0]){
-      tries++;feedback='retry';drawTiles();return;
+  function hint(){
+    if(solved())return;
+    if(selected===null)remove(gaps.find(wrong));
+    if(!free(selected))return;
+    const key=selected;
+    // A copy of the needed tile may already be in an incorrect square.
+    const used=new Set(filled.values()),matches=k=>cells.get(k).c===cells.get(key).c;
+    let tile=rack.find(k=>!used.has(k)&&matches(k));
+    if(tile==null){
+      const moved=gaps.find(k=>wrong(k)&&matches(filled.get(k)));
+      tile=filled.get(moved);filled.delete(moved);history=history.filter(k=>k!==moved);
     }
-    solved=true;
-    const value=reveal?0:Math.max(1,10-tries*2-hints*3);
-    results.push({row,points:value});
-    if(results.length===count && points()>best())save('best'+level,points());
-    render();$('check').focus({preventScroll:true});
+    place(tile);
   }
-  function check(){
-    if($('play').hidden)return;
-    if(solved){
-      if(results.length===count){$('play').hidden=true;$('finish').hidden=false;render();$('again').focus({preventScroll:true})}
-      else next();
-    }else if(picked.length===4)complete(false);
-  }
-  function tile(c,i,slot,disabled,fn){
-    const b=document.createElement('button');
-    b.className='tile'+(c?'':' empty');b.disabled=disabled;
-    b.textContent=c||String(i+1);b.lang='zh-CN';
-    if(c)b.setAttribute('aria-label',(slot?t('移除','Remove '):t('选择','Choose '))+c);
-    if(!slot){
-      const key=document.createElement('small');key.textContent=i+1;
-      b.append(key);
-    }
-    b.onclick=fn;return b;
-  }
-  function drawTiles(){
-    const [word,py,meaning,sentence]=entry();
-    const answer=picked.map(i=>rack[i]);
-    const [before,after]=sentence.split('～');
-    const blank=document.createElement('b');
-    blank.textContent=solved?word:'＿＿＿＿';
-    $('sentence').replaceChildren(before,blank,after);
-    $('gloss').textContent=solved||level<2||hints?meaning:t('根据句意选择四个字','Use the sentence to choose four tiles');
-    $('gloss').lang=!solved&&level===2&&!hints&&!en?'zh-CN':'en';
-    $('slots').replaceChildren(...Array.from({length:4},(_,i)=>
-      tile(solved?word[i]:answer[i],i,true,solved||i>=picked.length,()=>undo(i))));
-    $('rack').classList.toggle('six',rack.length===6);
-    $('rack').replaceChildren(...rack.map((c,i)=>tile(c,i,false,picked.includes(i),()=>choose(i))));
-    $('note').textContent=solved?py+'  ·  +'+results.at(-1).points:
-      feedback==='retry'?t('还差一点，点选上方的字可撤回。','Try again. Tap a placed tile to remove it.'):
-      hints>(level===2?1:0)?t('首字是 ','Starts with ')+word[0]:
-      t('已选 ','Selected ')+picked.length+' / 4';
-    $('play').classList.toggle('done',solved);
-    $('hint').disabled=hints>=(level===2?2:1);
-    $('clear').disabled=!picked.length;
-    $('check').disabled=!solved&&picked.length!==4;
-    $('check').textContent=solved?(results.length===count?t('查看成绩','Results'):t('下一题','Next')):t('确认','Check');
-    $('reveal').hidden=solved;
-  }
-  function render(){
-    document.documentElement.lang=en?'en':'zh-CN';
-    $('lang').textContent=en?'中文':'English';
-    $('lang').lang=en?'zh-CN':'en';
-    $('title').textContent=t('成语拼字','Idiom Tiles');
+  function labels(){
+    document.documentElement.lang=t('zh-CN','en');
+    $('language').textContent=t('English','中文');
     $('home').setAttribute('aria-label',t('返回字库','Back to ZIKU'));
     $('levels').setAttribute('aria-label',t('难度','Difficulty'));
-    levels.forEach((b,i)=>{
+    buttons.forEach((b,i)=>{
       b.textContent=t(['初级','中级','高级'][i],['Easy','Medium','Hard'][i]);
       b.setAttribute('aria-pressed',i===level);
     });
-    $('best').textContent=t('最高分 ','Best ')+best()+' / 50';
-    if(!$('finish').hidden){
-      $('total').textContent=points()+' / 50';
-      $('result').textContent=t('本局得分','Round complete');
-      $('summary').textContent=t('答对 ','Solved ')+results.filter(r=>r.points).length+' / '+count;
-      $('review').replaceChildren(...results.map(({row,points})=>{
-        const box=document.createElement('div');
-        for(const [tag,content] of [['b',row[0]],['small',row[1]],['strong','+'+points],['span',row[2]]]){
-          const el=document.createElement(tag);el.textContent=content;box.append(el);
-        }
-        return box;
-      }));
-      $('again').textContent=t('再来一局','Play again');
-      return;
-    }
-    const n=results.length+(solved?0:1);
-    $('round').textContent=t('第 '+n+' / 5 题','Puzzle '+n+' / 5');
-    $('score').textContent=points()+t(' 分',' pts');
-    $('steps').replaceChildren(...deck.map((_,i)=>{
-      const el=document.createElement('i');el.className=i===n-1?'active':i<n?'past':'';return el;
-    }));
-    $('prompt').textContent=t('依次点选四个字','Tap four tiles in order');
-    $('shuffle').textContent=t('换个顺序 ↻','Shuffle ↻');
-    $('clear').textContent=t('清空','Clear');
-    $('hint').textContent=t('提示 −3','Hint −3');
-    $('reveal').textContent=t('看答案（本题零分）','Show answer · 0 pts');
-    drawTiles();
+    for(const [key,zh,en] of [['hint','提示','Hint'],['clue','词义','Meaning'],['undo','撤回','Undo'],['shuffle','打乱','Shuffle']])
+      $(key).querySelector('span').textContent=t(zh,en);
+    $('prev').setAttribute('aria-label',t('上一关','Previous board'));
+    $('next').setAttribute('aria-label',t('下一关','Next board'));
+    $('stage').textContent=t('第 '+(index+1)+' 关','Board '+(index+1))+'  /  '+boards[level].length+'  ▾';
+    $('stage').title=t('选择关卡','Select board');
+    $('close').setAttribute('aria-label',t('关闭','Close'));
+    $('reset').textContent=t('↻ 重新开始','↻ Restart board');
+    $('winTitle').textContent=t('过关了！','Board complete!');
+    $('advance').textContent=t('下一关 →','Next board →');
+    $('review').textContent=t('复习成语','Review idioms');
   }
-  levels.forEach((b,i)=>b.onclick=()=>start(i));
-  $('hint').onclick=()=>{hints++;feedback='';drawTiles()};
-  $('clear').onclick=()=>{picked=[];feedback='';drawTiles()};
-  $('shuffle').onclick=()=>{mix();drawTiles()};
-  $('reveal').onclick=()=>complete(true);
-  $('check').onclick=check;
-  $('again').onclick=()=>start(level,true);
-  $('lang').onclick=()=>{en=!en;save('lang',en?'en':'zh');render()};
-  if(extension)$('home').href='options.html';
-  document.addEventListener('keydown',e=>{
-    if($('play').hidden||e.ctrlKey||e.metaKey||e.altKey||e.isComposing||e.repeat)return;
-    if(/^[1-8]$/.test(e.key)&&Number(e.key)<=rack.length){
-      choose(Number(e.key)-1);
-      if(picked.length===4 && !solved)$('check').focus({preventScroll:true});
+  function render(before){
+    const grid=$('board'),bank=$('bank');
+    const cols=1+Math.max(...[...cells.keys()].map(k=>k%10));
+    const rows=1+Math.floor(Math.max(...cells.keys())/10);
+    grid.style.setProperty('--cols',cols);grid.style.setProperty('--rows',rows);
+    const missed=new Set();
+    for(const {keys} of words)if(keys.every(value))for(const k of keys)if(wrong(k))missed.add(k);
+    grid.replaceChildren();
+    for(const k of [...cells.keys()].sort((a,b)=>a-b)){
+      const c=value(k),b=el('button',c||'');
+      b.style.gridColumn=k%10+1;b.style.gridRow=Math.floor(k/10)+1;
+      b.lang='zh-CN';b.className='cell';
+      if(locked.has(k))b.classList.add('locked');
+      else if(free(k))b.classList.add('open');
+      else if(editable(k))b.classList.add('placed');
+      if(missed.has(k))b.classList.add('wrong');
+      if(!solved()&&words[focus].keys.includes(k)&&!locked.has(k))b.classList.add('focusWord');
+      if(selected===k)b.classList.add('active');
+      if(before&&locked.has(k)&&!before.has(k))b.classList.add('just');
+      b.setAttribute('aria-label',(c||t('空格','Blank'))+' · '+(Math.floor(k/10)+1)+','+(k%10+1));
+      b.setAttribute('aria-pressed',selected===k);
+      b.onclick=()=>pick(k);grid.append(b);
     }
-    else if(e.key==='Backspace'){e.preventDefault();undo(picked.length-1)}
-    else if(e.key==='Enter' && (e.target===document.body||e.target===$('check'))){e.preventDefault();check()}
-  });
-  const saved=Number(read('level',0));
-  start([0,1,2].includes(saved)?saved:0);
+    $('dots').replaceChildren(...words.map((_,i)=>el('i','')));
+    [...$('dots').children].slice(0,done.size).forEach(i=>i.className='done');
+    $('score').textContent=done.size+' / '+words.length+t(' 条成语',' idioms');
+    $('total').textContent=t('已过关 ','Cleared ')+cleared.size+' / '+boards.flat().length;
+    $('won').hidden=!solved();$('tray').hidden=solved();
+    if(solved())return;
+    const used=new Set(filled.values());
+    const across=Math.ceil(rack.length/2);
+    bank.style.setProperty('--across',across);bank.style.width='min(100%, '+(across*58-7)+'px)';
+    bank.replaceChildren(...rack.map(k=>{
+      const b=el('button',used.has(k)?'':cells.get(k).c);
+      b.lang='zh-CN';b.className='piece';b.disabled=used.has(k)||selected===null;
+      if(used.has(k))b.setAttribute('aria-hidden','true');
+      b.onclick=()=>place(k);return b;
+    }));
+    $('undo').disabled=!history.some(editable);
+    $('info').classList.toggle('error',missed.size>0&&!peek);
+    if(peek){
+      const w=words[focus];
+      $('info').textContent=(w.d?'↓ ':'→ ')+gloss[w.word][1];
+    }else if(missed.size)$('info').textContent=t('点红色的字退回，再试一次。','Tap a red tile to return it and try again.');
+    else if(before&&locked.size>before.size){
+      const w=words.find(({keys})=>keys.every(k=>locked.has(k))&&keys.some(k=>!before.has(k)));
+      $('info').textContent=w.word+' · '+gloss[w.word][0];
+    }else $('info').textContent=t('点空格，再选下方的字。横竖共用一个字。','Tap a blank, then a tile. Crossings share one character.');
+  }
+  function dialog(title,items,cls=''){
+    $('dialogTitle').textContent=title;
+    $('content').className=cls;$('content').replaceChildren(...items);$('dialog').showModal();
+  }
+  function review(ids){
+    dialog(t('成语释义','Idiom meanings'),ids.filter(i=>done.has(i)).map(i=>{
+      const {word}=words[i], [py,en]=gloss[word];
+      const a=el('article','');a.append(el('b',word),el('small',py),el('p',en));return a;
+    }));
+  }
+  $('stage').onclick=()=>dialog(t('选择关卡','Choose a board'),boards[level].map((_,n)=>{
+    const b=el('button',n+1);
+    if(cleared.has(level+'-'+n))b.className='cleared';
+    if(n===index)b.className='current';
+    b.onclick=()=>{$('dialog').close();openBoard(level,n)};return b;
+  }),'levels');
+  $('close').onclick=()=>$('dialog').close();
+  $('review').onclick=()=>review([...done]);
+  $('advance').onclick=$('next').onclick=()=>openBoard(level,index+1);
+  $('prev').onclick=()=>openBoard(level,index-1);
+  $('reset').onclick=()=>openBoard(level,index,true);
+  $('hint').onclick=hint;
+  $('clue').onclick=()=>{peek=!peek;render()};
+  $('undo').onclick=()=>remove(history.findLast(editable));
+  $('shuffle').onclick=()=>{rack=shuffle(rack);update();render()};
+  $('language').onclick=()=>{english=!english;save('english',english);labels();render()};
+  if(location.protocol==='moz-extension:')$('home').href='options.html';
+  function resume(i){
+    const n=read('index'+i,0);
+    openBoard(i,Number.isInteger(n)&&boards[i][n]?n:0);
+  }
+  buttons.forEach((b,i)=>b.onclick=()=>resume(i));
+  const start=read('level',0);resume([0,1,2].includes(start)?start:0);
 })();

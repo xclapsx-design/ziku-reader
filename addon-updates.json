@@ -3,9 +3,9 @@
     "ziku-word-tracker@local": {
       "updates": [
         {
-          "version": "1.26.0",
-          "update_link": "https://github.com/xclapsx-design/ziku-reader/releases/download/addon-v1.26.0/ziku-1.26.0.xpi",
-          "update_hash": "sha256:c02ad3ce7bdcb11e2deb4b3297bbcd38afbbdd67214d1cf4c0b0730e0ef34943"
+          "version": "1.27.0",
+          "update_link": "https://github.com/xclapsx-design/ziku-reader/releases/download/addon-v1.27.0/ziku-1.27.0.xpi",
+          "update_hash": "sha256:e9ae696d26789f3f8a5ae40a537accef81e7aae70807b0f428ef4180c84840a7"
         }
       ]
     }

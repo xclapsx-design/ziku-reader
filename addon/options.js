@@ -11,7 +11,7 @@
     hskSet: 'both', splitKnown: true, learningColor: '#ffd400', learningOpacity: 0.5, unknownColor: '#ff6b6b', unknownOpacity: 0.5,
     keyKnown: '1', keyLearning: '2', keyUnknown: '3', keyCycle: '`', keyAnki: 'a', keyDefine: 'w', keySplit: 's', keyMerge: 'm', keyLang: 'q', touchPanel: true,
     keyPlay:'p',keyBreak:'b',keyCompare:'v',keyVerb:'x',keyMore: 'd', keyEnglish: 'e', keySave: 'r', keyCopy: 'c', keyNext: 'n', keyGram: 'g', popMode: 'hover', toneColors: true,
-    showTrad: true, showPinyin: true, showZhuyin: false, showEn: true, showZh: false, showColls: true, showSynonyms: true, showAntonyms: true, showWords: true, showPhrase: true, showOther: true, showCL: true, showTw: false,
+    showTrad: true, showPinyin: true, showZhuyin: false, showEn: true, showZh: true, showExamples: true, showColls: true, showSynonyms: true, showAntonyms: true, showWords: true, showPhrase: true, showOther: true, showCL: true, showTw: false,
     showNote: false, showStatus: true, showHints: true, colorHead: true, colorColls: true, tone1: '', tone2: '', tone3: '', tone4: '', tone5: '', popOrder: [...ZkRender.ORDER], popTheme: 'yellow', customBg: '#ffffbf', customFg: '#000000', customWord: '#7070e0', uiTheme: 'auto', popSize: 18, senseCount: 5, collCount: 4, uiLang: 'zh', ankiFieldSource: '',
     hoverUnderline: true, showBadge: true, enabled: true, disabledSites: [], backup: 'weekly',
     ankiUrl: 'http://127.0.0.1:8765', ankiDeck: '', ankiModel: '', ankiFieldWord: '', ankiFieldPinyin: '', ankiFieldZhuyin: '',
@@ -67,9 +67,10 @@
   });
   // One list holds what the popup shows and the order it shows it in: drag a row, or use its arrows.
   const ROWS = {
+    examples: ['showExamples', '例句', 'Example sentences'],
     synonyms: ['showSynonyms', '近义词', 'Synonyms'], antonyms: ['showAntonyms', '反义词', 'Antonyms'],
     colls: ['showColls', '搭配', 'Collocations'], words: ['showWords', '词组（没有搭配时显示）', 'Common words (when there are no collocations)'], phrase: ['showPhrase', '更长的词组（毫无悬念）', 'Longer phrase it belongs to (毫无悬念)'],
-    word: [null, '词和读音', 'The word and its sound'], en: ['showEn', '英文释义', 'English definitions'], zh: ['showZh', '中文释义（Claude 解释 + 萌典）', 'Chinese definitions (Claude notes + 萌典)'], note: ['showNote', '用法说明', 'Usage notes (in Chinese)']
+    word: [null, '词和读音', 'The word and its sound'], en: ['showEn', '英文释义', 'English definitions'], zh: ['showZh', '中文释义（离线词典及萌典）', 'Chinese definitions (offline + 萌典)'], note: ['showNote', '用法说明', 'Usage notes (in Chinese)']
   };
   const mk = (tag, props) => Object.assign(document.createElement(tag), props);
   for (const id of ZkRender.orderOf(s)) {
@@ -114,7 +115,7 @@
   $('openIdioms').onclick=()=>browser.tabs.create({url:browser.runtime.getURL('idioms.html')});
   $('hoverHelp').textContent=L('悬停和 Shift 模式适用于生词和学习中的词。已认识的词请按住 Ctrl 查看。关闭后不再悬停查词。','Hover and Shift apply to unknown and learning words. Hold Ctrl over known words. Off disables all hover lookups.');
   $('openStudy').onclick=()=>browser.tabs.create({url:browser.runtime.getURL('study.html')});
-  const TICKS = ['showTrad', 'showPhrase', 'showOther', 'showStatus', 'showPinyin', 'showZhuyin', 'showTw', 'showEn', 'showZh', 'showNote', 'showCL', 'showColls', 'showSynonyms', 'showAntonyms', 'showWords', 'toneColors', 'colorColls', 'colorHead', 'showHints'];
+  const TICKS = ['showTrad', 'showPhrase', 'showOther', 'showStatus', 'showPinyin', 'showZhuyin', 'showTw', 'showEn', 'showZh', 'showExamples', 'showNote', 'showCL', 'showColls', 'showSynonyms', 'showAntonyms', 'showWords', 'toneColors', 'colorColls', 'colorHead', 'showHints'];
   const RANGES = ['popSize', 'senseCount', 'collCount'];
   const SAMPLES = [['特殊', '这次情况特殊。'],['忙','你帮了我一个大忙。'],['剑', '他买了一把剑。'], ['控制', '他学会了控制情绪。'], ['悬念', '这场比赛毫无悬念。'], ['还', '我还没还你钱呢。'], ['垃圾', '这里不能丢垃圾。'], ['穩定', '他的情緒很穩定。']];
   const css = document.createElement('style');
@@ -171,7 +172,7 @@
   const pageTheme = () => { document.documentElement.dataset.theme = s.uiTheme; };
   $('uiTheme').addEventListener('input', () => setTimeout(pageTheme, 0));
   pageTheme();
-  const every = (v) => Object.fromEntries(['showTrad', 'showPhrase', 'showOther', 'showStatus', 'showPinyin', 'showZhuyin', 'showTw', 'showEn', 'showZh', 'showNote', 'showCL', 'showColls', 'showSynonyms', 'showAntonyms', 'showWords', 'showHints'].map(k => [k, v]));
+  const every = (v) => Object.fromEntries(['showTrad', 'showPhrase', 'showOther', 'showStatus', 'showPinyin', 'showZhuyin', 'showTw', 'showEn', 'showZh', 'showExamples', 'showNote', 'showCL', 'showColls', 'showSynonyms', 'showAntonyms', 'showWords', 'showHints'].map(k => [k, v]));
   const PRESETS = {
     sound: { ...every(false), showPinyin: true, showColls: true, showWords: true, toneColors: true, colorColls: true },
     zhongwen: { ...every(false), showTrad: true, showPhrase: true, showOther: true, showPinyin: true, showEn: true, showCL: true, toneColors: true, popTheme: 'yellow', popOrder: ['phrase', 'word', 'en', 'zh', 'note', 'colls', 'words'] },
@@ -217,6 +218,7 @@
   const browserList = ZkWordList.mount($('wordDomains'), {
     lang: s.uiLang,
     tones: () => s.toneColors !== false && s.colorHead !== false && [s.tone1,s.tone2,s.tone3,s.tone4,s.tone5],
+    lookup: key => msg({type:'lookup', key}),
     get: includeWords => msg({type: 'wordCatalog', includeWords}),
     async set(key, status) {
       await msg({type: 'setStatus', key, status});

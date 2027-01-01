@@ -16,7 +16,7 @@ const fixture='<!doctype html><meta charset=utf-8><style>body{font:26px/1.55 san
  await page.route('**/*',route=>{
    const p=new URL(route.request().url()).pathname.slice(1);
    if(p==='favicon.ico')return route.fulfill({status:204});
-   if(p && !/^(data\/(seg.tsv|cedict.tsv|expl.json|hsk.json)|collocations\.tsv|usage.json|chunks.json|extra.json)$/.test(p))return route.abort();
+   if(p && !/^(data\/(seg.tsv|cedict.tsv|expl.json|hsk.json)|collocations\.tsv|usage.json|chunks.json|extra.json|word-supplement\.json|lexicon\/\d+\.json)$/.test(p))return route.abort();
    return route.fulfill(p?{path:path.join(root,p)}:{body:fixture,contentType:'text/html; charset=utf-8'});
  });
  await page.goto('http://ziku.test/');
@@ -254,3 +254,4 @@ const fixture='<!doctype html><meta charset=utf-8><style>body{font:26px/1.55 san
  console.log('Journal, phone layout, toolbar, Anki download, status change and clear passed');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
+

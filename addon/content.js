@@ -638,7 +638,7 @@
   // text around the word, for picking the meaning and spotting longer phrases
   function contextOf(o) {
     const c = sentenceFor(o, o.form);
-    return { before: c.before.slice(-24), after: c.after.slice(0, 24) };
+    return { before: c.before.slice(-24), after: c.after.slice(0, 24), sentence: c.sentence };
   }
   function getHoverInfo(o) {
     if (!o.info) {

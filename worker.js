@@ -1,7 +1,23 @@
 'use strict';
 /* global ZkSegmenter, ZkZhuyin */
 // Background thread: segmentation, statuses and dictionary, so the reader stays smooth on the phone.
-importScripts('segmenter.js', 'zhuyin.js', 'addon/lib/dict.js', 'addon/lib/word-catalog.js');
+importScripts('segmenter.js', 'zhuyin.js', 'addon/lib/dict.js', 'addon/lib/word-catalog.js',
+  'addon/lib/modern.js','addon/lib/relations.js','addon/lib/lexicon.js');
+const lexicon=ZkLexicon.create(file=>text('addon/'+file));
+let popupData;
+function loadPopup(){
+  if(!popupData)popupData=Promise.all([
+    text('addon/collocations.tsv'), text('addon/usage.json'), text('expl.json')
+  ]).then(([tsv,usage,expl])=>{
+    const map=new Map(Object.entries(JSON.parse(usage)).map(([w,v])=>[w,v[0]]));
+    for(const line of tsv.split(/\r?\n/)){
+      const [w,...phrases]=line.split('\t');
+      if(w)map.set(w,[...new Set([...phrases,...map.get(w)||[]])]);
+    }
+    return {map,expl:JSON.parse(expl)};
+  }).catch(()=>{popupData=null;return {map:new Map(),expl:{}}});
+  return popupData;
+}
 
 const KNOWN = 0, UNKNOWN = 2;
 let segTsv = null, segmenter = null, hsk = null, dict = null, hsk9 = null;
@@ -118,10 +134,15 @@ function combosFor(key, limit = 6) {
   return out;
 }
 
-async function lookup(key) {
-  const d = await loadDict();
+async function lookup(key,ctx) {
+  const [d,local] = await Promise.all([loadDict(),loadPopup()]);
   const entries = (d.get(key) || []).slice().sort((a, b) => /^[A-Z]/.test(a[1]) - /^[A-Z]/.test(b[1]));
+  const want=ctx&&ZkDict.reading(key,ctx.before||'',ctx.after||'');
+  const chosen=entries.findIndex(row=>row[1].toLowerCase()===want);
+  if(chosen>0)entries.unshift(...entries.splice(chosen,1));
+  const rich=await lexicon.get(key,entries[0]?pinyinMarks(entries[0][1]):'',ctx?.form,local.expl[key],ctx);
   return {
+    ...rich, colls:[...new Set([...(local.map.get(key)||[]),...rich.phrases])],
     key, status: statusOf(key),
     entries: entries.slice(0, 4).map(([t, p, defs]) => ({ trad: t, pinyin: pinyinMarks(p), zhuyin: ZkZhuyin(p), defs: defs.split('/').slice(0, 4).join('; ') })),
     combos: combosFor(key)
@@ -167,7 +188,7 @@ const handlers = {
   },
   segment(p) { return p.paras.map(segment); },
   statuses(p) { const o = {}; for (const k of p.keys) o[k] = statusOf(k); return o; },
-  lookup(p) { return lookup(p.key); },
+  lookup(p) { return lookup(p.key,p.ctx); },
   keyFor(p) { const w = p.text; return segmenter.has(w) ? segmenter.keyOf(w) : segmenter.keyForNewWord(w); },
   stats() { return stats(); },
   // 词表: every HSK 3.0 word by level with your status, and every other word you know or marked, sorted into groups

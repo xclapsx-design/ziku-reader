@@ -27,7 +27,7 @@ const fixture='<!doctype html><meta charset="utf-8"><title>ZIKU Test - YouTube</
      return route.fulfill({json:{events:texts.map((utf8,i)=>({tStartMs:i*3000,dDurationMs:2800,segs:[{utf8}]}))}});
    }
    if(p==='favicon.ico')return route.fulfill({status:204});
-   if(p && !/^(data\/(seg.tsv|cedict.tsv|expl.json|hsk.json)|collocations\.tsv|usage.json|chunks.json|extra.json)$/.test(p))return route.abort();
+   if(p && !/^(data\/(seg.tsv|cedict.tsv|expl.json|hsk.json)|collocations\.tsv|usage.json|chunks.json|extra.json|word-supplement\.json|lexicon\/\d+\.json)$/.test(p))return route.abort();
    return route.fulfill(p?{path:path.join(root,p)}:{body:fixture,contentType:'text/html; charset=utf-8'});
  });
  await page.goto('https://www.youtube.com/watch?v=ABCDEFGHIJK');
@@ -180,3 +180,4 @@ const fixture='<!doctype html><meta charset="utf-8"><title>ZIKU Test - YouTube</
  console.log('YouTube reader integration checks passed.');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
+

@@ -27,13 +27,14 @@
   }
 
   // The parts of the popup in the order they are drawn; settings can hold any order of these.
-  const ORDER = ['colls', 'synonyms', 'antonyms', 'words', 'phrase', 'word', 'en', 'zh', 'note'];
+  const ORDER = ['colls', 'synonyms', 'antonyms', 'words', 'phrase', 'word', 'en', 'zh', 'examples', 'note'];
   // a saved order stays valid when parts are added or removed in a later version
   function orderOf(s) {
     const list = [...new Set(Array.isArray(s.popOrder) ? s.popOrder : ORDER)].filter(x => ORDER.includes(x));
     // Migrate old custom layouts without changing the relative order of existing rows.
     if (!list.includes('synonyms') && !list.includes('antonyms') && list.includes('colls'))
       list.splice(list.indexOf('colls') + 1, 0, 'synonyms', 'antonyms');
+    if(!list.includes('examples') && list.includes('zh'))list.splice(list.indexOf('zh')+1,0,'examples');
     for (const x of ORDER) if (!list.includes(x)) list.push(x);
     return list;
   }
@@ -43,7 +44,7 @@
     const s = o.settings, more = !!o.more, zhUi = s.uiLang !== 'en';
     const L = (zh, en) => (zhUi ? zh : en);
     const on = (k) => more || s[k] !== false; // D shows every part, whatever is ticked...
-    const en = s.showEn !== false || !!o.english, zhDef = !!s.showZh; // ...except definitions switched off on purpose
+    const en = s.showEn !== false || !!o.english, zhDef = s.showZh !== false; // ...except definitions switched off on purpose
     const out = document.createDocumentFragment();
     let f = out; // the part being drawn
     const K = (k, d) => String(s[k] || d).toUpperCase();
@@ -123,11 +124,13 @@
     part('zh', () => {
       if (!zhDef) return;
       if (info.expl) f.appendChild(el('div', 'zk-def', info.expl));
-      if (o.getZh && (more || !info.expl)) {
+      // Only an explicit request for more detail uses the existing online dictionary.
+      if (!more && !info.expl) f.appendChild(el('div','zk-note',L('暂无离线释义，展开可查萌典','No offline Chinese definition · expand to check 萌典')));
+      if (o.getZh && more) {
         const z = el('div', 'zk-def', '…');
         f.appendChild(z);
         o.getZh().catch(() => null).then(r => {
-          const defs = r?.ok ? (r.list || r.entries.flatMap(h => h.defs)) : [];
+          const defs = r?.ok ? (r.list || r.entries.flatMap(h => h.defs)).filter(d=>d.def!==info.expl) : [];
           z.textContent = defs.length ? defs.slice(0, more ? 5 : 2).map(d => d.def+(d.ex?' '+d.ex:'')).join(' ◆ ') :
             info.expl ? '' : L('暂无现代释义（或未联网）', 'No current definition available, or offline');
           if (more && r?.quotes?.length) {
@@ -141,10 +144,26 @@
         });
       }
     });
+    part('examples', () => {
+      if (s.showExamples===false) return;
+      const examples=info.examples||[];
+      for(const x of examples.slice(0,more?2:1)){
+        const line=el('div','zk-example');
+        line.append(el('span','zk-lb',L('例句','Example')),document.createTextNode(x.text));
+        const label=x.id==='K'?'教育部《国语辞典简编本》':x.id==='A'?'教育部《重编国语辞典修订本》':x.id==='Z'?'ZIKU':'Tatoeba #'+x.id;
+        line.title=label;
+        f.appendChild(line);
+      }
+      if(info.context&&(more||!examples.length)){
+        const line=el('div','zk-example');
+        line.append(el('span','zk-lb',L('原文','In context')),document.createTextNode(info.context));
+        f.appendChild(line);
+      }
+    });
     part('note', () => {
       if (info.note && (more || s.showNote)) f.appendChild(el('div', 'zk-note', info.note));
       if (more && info.expl && !zhDef) f.appendChild(el('div', 'zk-note', info.expl));
-      if (more && info.own) f.appendChild(el('div', 'zk-note', [info.own.reg, en && info.own.en, en && info.own.tip, info.own.ex].filter(Boolean).join(' ◆ ')));
+      if (more && info.own) f.appendChild(el('div', 'zk-note', [info.own.reg, en && info.own.en, en && info.own.tip, !info.examples?.some(x=>x.text===info.own.ex)&&info.own.ex].filter(Boolean).join(' ◆ ')));
     });
     part('colls', () => { if (on('showColls')) words(info.colls.slice(0, nColl), info.partner?L('相关词','Explore'):L('搭配','Used with'),o.word,info.partner); });
     part('synonyms', () => { if (s.showSynonyms !== false) words((info.synonyms || []).slice(0, more ? 8 : 3), L('近义词','Synonyms')); });
@@ -176,6 +195,16 @@
       return out;
     }
     for (const name of order) out.appendChild(parts[name]);
+    if(more){
+      const gaps=[
+        [s.showSynonyms!==false&&!info.synonyms?.length,L('近义词','synonyms')],
+        [s.showAntonyms!==false&&!info.antonyms?.length,L('反义词','antonyms')],
+        [s.showColls!==false&&(!info.colls.length||info.partner),L('搭配','collocations')],
+        [s.showExamples!==false&&!info.examples?.length,L('独立例句','example sentences')]
+      ].filter(([missing])=>missing).map(([,label])=>label);
+      if(gaps.length)out.append(el('div','zk-st',L('暂未收录 · ','No entries yet · ')+gaps.join(zhUi?'、':', ')));
+      if(info.source)out.append(el('div','zk-st',info.source==='K'?'教育部《国语辞典简编本》':'教育部《重编国语辞典修订本》'));
+    }
 
     // a joined word: the words inside it, only after D (or when nothing else is known)
     if (info.parts && info.parts.length && (more || !first)) {

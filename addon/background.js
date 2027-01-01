@@ -26,10 +26,10 @@ const DEFAULT_SETTINGS = {
   gram: { on: true, lv: { 5: false, 6: true, 7: true }, hidden: [] }, // 句型雷达 grammar marking
   popMode: 'hover',         // 'hover' | 'shift' | 'off': when the dictionary popup shows
   // what the popup shows, and how it looks (settings page, with a live preview)
-  showTrad: true, showPinyin: true, showZhuyin: false, showEn: true, showZh: false, showColls: true, showSynonyms: true, showAntonyms: true, showWords: true,
+  showTrad: true, showPinyin: true, showZhuyin: false, showEn: true, showZh: true, showExamples: true, showColls: true, showSynonyms: true, showAntonyms: true, showWords: true,
   showPhrase: true, showOther: true, showCL: true, showTw: false, showNote: false, showStatus: true, showHints: true,
   toneColors: true, colorHead: true, studyRegion: "TW", studyRecordings: false, colorColls: true,
-  popOrder: ['colls', 'synonyms', 'antonyms', 'words', 'phrase', 'word', 'en', 'zh', 'note'], // top to bottom
+  popOrder: ['colls', 'synonyms', 'antonyms', 'words', 'phrase', 'word', 'en', 'zh', 'examples', 'note'], // top to bottom
   tone1: '', tone2: '', tone3: '', tone4: '', tone5: '', // '' = the Learn Tones colours
   popTheme: 'yellow', customBg: '#ffffbf', customFg: '#000000', customWord: '#7070e0', popSize: 18, senseCount: 5, collCount: 4,
   uiLang: 'zh',             // settings and labels: 'zh' | 'en'
@@ -78,6 +78,7 @@ let syncAuth = null;      // { token, gistId, etag }
 let syncState = { ok: null, msg: '未连接', time: 0 };
 let syncDirty = false, syncing = false, syncTimer = null;
 
+const lexicon = ZkLexicon.create(fetchText);
 const ready = init();
 
 async function fetchText(path) {
@@ -699,7 +700,9 @@ async function lookup(key, ctx) {
       senses, defs: senses.slice(0, 4).join('; '), mw: e.mw, tw: e.tw.map(p => [ZkDict.syllables(p), ZkZhuyin(p)]) };
   });
   const u = usage[key];
-  let colls = (u ? u[0] : []).map(t => ({ t, key:t, tones: tonesOf(t), here: !!ctx && ZkDict.collInText(t, text) }));
+  const enrich = await lexicon.get(key,entries[0]?.pinyin,form,(await loadExpl())[key],ctx);
+  const phrases = [...new Set([...(u?.[0]||[]),...enrich.phrases])];
+  let colls = phrases.map(t => ({ t, key:t, tones: tonesOf(t), here: !!ctx && ZkDict.collInText(t, text) }));
   colls.sort((a, b) => b.here - a.here);
   if (isTrad) colls = colls.map(x => ({ ...x, t: toTrad(x.t) }));
   let chunk = null;
@@ -748,19 +751,19 @@ async function lookup(key, ctx) {
       i += k.length;
     }
   }
-  const related = ZkRelations.get(key);
+  const related = enrich;
   const relatedItems = keys => keys.filter(k => d.has(k)).map(k => ({
     key: k, t: isTrad ? toTrad(k) : k, tones: tonesOf(k)
   }));
   const own = chunks[key];
   const combos = entries[0] && entries[0].made ? [] : combosFor(key); // 两个 has no useful compounds
   return {
-    expl: ZkModern.note(key) || (await loadExpl())[key] || '', note: u ? u[1] : '',
+    expl: enrich.expl, source: enrich.source, examples: enrich.examples, context: enrich.context, note: u ? u[1] : '',
     own: own ? { en: own[3], tip: own[4], ex: own[5], reg: own[6] } : null,
     ...ZkInsights.enrich(key,ctx,entries,before,after),
     synonyms: relatedItems(related.synonyms), antonyms: relatedItems(related.antonyms),
     entries, parts, via, variants: c.variants, colls, chunk,
-    combos: u ? u[0].filter(x => !x.includes('…')) : combos, compounds: combos.map(t => ({ key:t, t: isTrad ? toTrad(t) : t, tones: tonesOf(t) }))
+    combos: phrases.length ? phrases.filter(x => !x.includes('…')) : combos, compounds: combos.map(t => ({ key:t, t: isTrad ? toTrad(t) : t, tones: tonesOf(t) }))
   };
 }
 

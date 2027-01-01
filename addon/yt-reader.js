@@ -529,6 +529,13 @@ self.ZkYoutubeReader = function(options){
     card.append(node('div','meaning',short.length>135?short.slice(0,130)+'…':short));
     const note=w.key==='以为'?'Often used when an assumption turns out to be wrong.':data.note||data.own?.tip||data.chunk?.tip||senses[1]||'';
     if(note)card.append(node('div','note',note));
+    const zhUI=config.uiLang!=='en';
+    if((config.showZh!==false||o.more)&&data.expl&&data.expl!==short)card.append(node('div','more',data.expl));
+    if(config.showExamples!==false){
+      const examples=data.examples||[];
+      for(const x of examples.slice(0,o.more?2:1))card.append(node('div','more',(zhUI?'例句 · ':'Example · ')+x.text));
+      if(data.context && (!examples.length||o.more))card.append(node('div','more',(zhUI?'原文 · ':'In context · ')+data.context));
+    }
     const group=node('div','related'),links=(data.colls.length?data.colls:data.compounds||[]).filter(x=>x.key!==w.key);
     function explore(x){
       const go=async auto=>{
@@ -550,7 +557,7 @@ self.ZkYoutubeReader = function(options){
       return b;
     }
     if(links.length&&config.showColls!==false){
-      group.append(node('span','',data.partner?'With '+data.partner.t:'Used with'));
+      group.append(node('span','',data.partner?'With '+data.partner.t:data.colls.length?(zhUI?'搭配':'Used with'):(zhUI?'词组':'Compounds')));
       for(const x of links.slice(0,o.more?7:3))group.append(explore(x));
     }
     group.append(gap(),btn(o.more?'Less':'•••','Details and Anki (D)',()=>{o.more=!o.more;o.pin=true;drawCard()}));
@@ -569,7 +576,10 @@ self.ZkYoutubeReader = function(options){
       if(first?.zhuyin)more.append(node('div','',first.zhuyin));
       if(full&&full!==short)more.append(node('div','',full));
       if(data.chunk)more.append(node('div','',data.chunk.w+' · '+data.chunk.en));
-      if(data.expl&&data.expl!==short)more.append(node('div','',data.expl));
+      const gaps=[[config.showSynonyms,data.synonyms,'近义词','synonyms'],[config.showAntonyms,data.antonyms,'反义词','antonyms'],
+        [config.showColls,data.partner?[]:data.colls,'搭配','collocations'],[config.showExamples,data.examples,'独立例句','example sentences'],
+        [config.showZh,data.expl,'中文释义','Chinese definition']].filter(([on,x])=>on!==false&&!x?.length).map(x=>x[zhUI?2:3]);
+      if(gaps.length)more.append(node('div','note',(zhUI?'暂未收录 · ':'No entries yet · ')+gaps.join(zhUI?'、':', ')));
       if(w.form.length>1)for(const [i,ch] of [...w.form].entries())if(C.han(ch))more.append(explore({key:[...w.key][i]||ch,t:ch}));
       more.append(btn('Add to Anki','Add to configured Anki deck',()=>mineLine(l,w,true),'piece'));
       card.append(more);

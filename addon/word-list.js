@@ -123,7 +123,33 @@
     }
     const label = (item) => item[en?3:2];
     const all = () => L('全部词语','All words');
-    const grid=root.ZkWordGrid.mount({dialog,main,node,button,L,fmt,readPref,writePref,
+    // Each opening owns its own container, even when two lookups finish out of order.
+    function studyNotes(r) {
+      const box=node('div','notes');
+      if (!api.lookup) return box;
+      box.setAttribute('aria-live','polite');
+      api.lookup(r.key).then(data=>{
+        if(!box.isConnected || !data)return;
+        const missing=[];
+        function append(label,value){
+          if(!value){missing.push(label);return;}
+          const line=node('div','study-line');
+          line.append(node('span','study-label',label),document.createTextNode(value));
+          box.append(line);
+        }
+        const terms=list=>(list||[]).slice(0,4).map(x=>x.t||x).join('、');
+        append(L('中文释义','Chinese'),data.expl);
+        append(L('近义词','Synonyms'),terms(data.synonyms));
+        append(L('反义词','Antonyms'),terms(data.antonyms));
+        append(L('搭配','Used with'),terms(data.colls));
+        const examples=data.examples||[];
+        if(!examples.length)missing.push(L('例句','examples'));
+        for(const x of examples)append(L('例句','Example'),x.text);
+        if(missing.length)box.append(node('small','study-label',L('暂未收录 · ','No entries yet · ')+missing.join(en?', ':'、')));
+      }).catch(()=>{box.textContent=L('词典未加载，请重试。','Dictionary unavailable. Try again.');});
+      return box;
+    }
+    const grid=root.ZkWordGrid.mount({dialog,main,node,button,L,fmt,readPref,writePref,studyNotes,
       label,save,resetAll,bindWord,gestureHint,tones:api.tones,
       jump:(i,j)=>{search.value='';choose(i,j);}});
     function setView(value) {
@@ -344,7 +370,7 @@
           const related=node('div','related');
           const code=r.source===6?L('根据已认识的词推断','Inferred from known parts'):r.source>=3?L('手动标记','Manually marked'):
             r.source===0?L('根据基础词库标记','Known from your HSK baseline'):L('未标记','Unmarked');
-          related.append(node('span','source',code));
+          related.append(studyNotes(r),node('span','source',code));
           r.topics.forEach(j=>{
             const topic=data.topics[j];
             related.append(button('jump',label(data.domains[topic[1]])+' › '+label(topic),()=>choose(topic[1],j)));

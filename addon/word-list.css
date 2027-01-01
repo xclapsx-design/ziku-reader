@@ -306,3 +306,8 @@ dialog.zw-dialog{--zw-green:#159774;--zw-amber:#c08612;--zw-gray:#8c99ab;box-siz
   .zw-grid-foot{min-height:38px;padding-block:3px}
   .zw-dialog .zw-top{padding-block:2px}
 }
+
+.zw-notes { width:100%; font-size:15px; line-height:1.55; overflow-wrap:anywhere; }
+.zw-notes:not(:empty) { margin:5px 0 12px; }
+.zw-study-line { margin:5px 0; }
+.zw-study-label { font-size:12px; opacity:.78; margin-right:8px; }

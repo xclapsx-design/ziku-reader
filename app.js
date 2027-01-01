@@ -581,7 +581,7 @@
   async function showExpl(el, key) {
     el.hidden = true; el.textContent = '';
     el.dataset.word=key;
-    const e = ZkModern.note(key) || (await loadExpl())[key];
+    const e = ZkModern.note(key) || (await loadExpl())[key] || (await call('lookup',{key}).catch(()=>null))?.expl;
     if (el.dataset.word !== key) return;
     if (e) { el.textContent = e; el.hidden = false; }
   }
@@ -675,6 +675,7 @@
   const browserList = ZkWordList.mount($('wordDomains'), {
     lang: 'zh',
     tones: () => settings.toneColors,
+    lookup: key => call('lookup',{key}),
     get: includeWords => call('wordCatalog', {includeWords}),
     async set(key, status) {
       await setWordStatus(key, status, false);
@@ -1100,10 +1101,10 @@
     if (selSpan !== sp) return;
     zh.replaceChildren();
     const head = document.createElement('div'); head.className = 'h';
-    if (!j) { head.textContent = '萌典里没有这个词（或者现在没联网）'; zh.appendChild(head); return; }
+    if (!j) { if(!lastInfo?.expl){ head.textContent = '萌典暂时没有结果或网络不可用。'; zh.appendChild(head); } placeBubble(sp); return; }
     head.textContent = '萌典（国语辞典）'; zh.appendChild(head);
     const {list,quotes} = ZkModern.parse(j);
-    for (const [i,d] of list.slice(0,4).entries()) {
+    for (const [i,d] of list.filter(d=>d.def!==lastInfo?.expl).slice(0,4).entries()) {
       const div = document.createElement('div');
       div.textContent = (i+1) + '. ' + (d.type ? '〔' + d.type + '〕' : '') + d.def;
       zh.appendChild(div);
@@ -1117,6 +1118,7 @@
       details.ontoggle=()=>{if(selSpan===sp)placeBubble(sp);};
       zh.append(details);
     }
+    if(zh.children.length===1)zh.replaceChildren();
     placeBubble(sp);
   }
   $('sMoreBtn').onclick = showMore;
@@ -1125,6 +1127,8 @@
 
   async function openSheet(sp) {
     $('wordRelations').replaceChildren();
+    $('sExample').hidden=true;
+    $('sExpl').hidden=true;
     $('sheet').scrollTop = 0;
     lastInfo = null;
     if (selSpan) selSpan.classList.remove('sel');
@@ -1142,11 +1146,26 @@
     if (seen[key]) { delete seen[key]; saveSeenSoon(); }
     $('sheet').hidden = false;
     placeBubble(sp);
-    showExpl($('sExpl'), key);
+    $('sExamples').replaceChildren();
+    let ctx={form};
+    if(sp.closest('p'))ctx={form,...sentenceFor(sp)};
     logTap(key);
-    const info = await call('lookup', { key });
+    const info = await call('lookup', { key,ctx });
     if (selSpan !== sp) return;
     lastInfo = info;
+    $('sExpl').textContent=info.expl||'暂无离线释义，点“更多”可查萌典。';
+    $('sExpl').hidden=false;
+    const examples=info.examples||[];
+    const primary=examples[0]?.text||info.context;
+    $('sExample').textContent=primary?((examples.length?'例句':'原文')+' · '+primary):'';
+    $('sExample').hidden=!primary;
+    const add=(text,cls='s-example')=>$('sExamples').append(Object.assign(document.createElement('div'),{textContent:text,className:cls}));
+    for(const x of examples.slice(1))add('例句 · '+x.text);
+    if(info.context&&examples.length)add('原文 · '+info.context);
+    const missing=[[settings.showSynonyms&&!info.synonyms?.length,'近义词'],[settings.showAntonyms&&!info.antonyms?.length,'反义词'],[!info.colls?.length,'搭配'],[!examples.length,'独立例句']].filter(([absent])=>absent).map(x=>x[1]);
+    if(missing.length)add('暂未收录 · '+missing.join('、'),'s-credit');
+    const credits=[info.source,...examples.map(x=>x.id)].filter(id=>id&&id!=='Z').map(id=>id==='K'?'教育部《国语辞典简编本》':id==='A'?'教育部《重编国语辞典修订本》':'Tatoeba #'+id);
+    if(credits.length)add([...new Set(credits)].join(' · '),'s-credit');
     if (info.entries.length) {
       setPinyin($('sPy'), [...new Set(info.entries.map(x => x.pinyin))].join(' / '));
       $('sZy').textContent = [...new Set(info.entries.map(x => x.zhuyin))].join(' / ');
@@ -1157,19 +1176,20 @@
       $('sDef1').textContent = '（英文词典里没有这个词，点“更多”看萌典）';
     }
     $('sCombos').textContent = info.combos.length ? '常见词组：' + info.combos.join('  ') : '';
-    drawRelations(sp, key);
+    drawRelations(sp, key, info);
     placeBubble(sp);
   }
 
   // Browsing related words leaves the original word and its Anki/status controls intact.
-  function drawRelations(anchor, key) {
+  function drawRelations(anchor, key, info) {
     const panel = $('wordRelations');
-    const related = ZkRelations.get(key);
+    const related = info.synonyms ? info : ZkRelations.get(key);
     const detail = document.createElement('div');
     detail.className = 'relation-detail';
     detail.hidden = true;
     let picked;
     for (const [show, name, list] of [
+      [true, '搭配', info.colls || []],
       [settings.showSynonyms, '近义词', related.synonyms],
       [settings.showAntonyms, '反义词', related.antonyms]
     ]) {
@@ -1178,6 +1198,11 @@
       line.className = 'relation-line';
       line.append(name);
       for (const word of list.slice(0, 4)) {
+        if(name==='搭配'){
+          const phrase=document.createElement('span');
+          phrase.textContent=word;phrase.className='s-phrase';
+          line.appendChild(phrase);continue;
+        }
         const btn = document.createElement('button');
         btn.textContent = word;
         btn.onclick = async () => {

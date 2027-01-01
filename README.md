@@ -1,12 +1,18 @@
 # 字库阅读 (phone app)
 
+## Offline dictionary · 1.27.0
+
+The reader, Firefox popups, subtitle cards and domain list use the same dictionary. Tap a word for the first example and choose 更多 for a second example when available. In Firefox, press D for details. The dictionary distinguishes original reading context from sample sentences and word combinations from synonyms. A missing field means no match was found in the bundled data. It does not rule out a relationship in another sense.
+
+Lookup uses the bundled files. Expanding the reader or Firefox definition can request a supplementary entry from 萌典. Only the headword is used for that request. Ministry of Education excerpts retain their original script. See [data sources and licenses](addon/credits/SOURCES.txt). Run node tests/lexicon.cjs from the repository root to check the index and both offline lookup paths.
+
 ## Reading progress and pop-up dictionary
 
 The green bar in the pinned header tracks the current chapter or article. It follows scrolling in either direction on desktop and mobile. The smaller 熟词 value measures vocabulary familiarity. The bookshelf continues to show overall book progress.
 
 Tap a word to see its meaning. Double-tap to change its status.
 
-Settings → 阅读 has separate switches for 近义词 and 反义词. Tap a related word for its pronunciation and meaning. Literary quotations in 更多 are collapsed by default. See addon/RELATIONS-LICENSE.txt for data credits.
+Settings → 阅读 has separate switches for 近义词 and 反义词. Tap a related word for its pronunciation and meaning. Literary quotations in 更多 are collapsed by default. See addon/RELATIONS-LICENSE.txt and addon/credits/SOURCES.txt for data credits.
 
 Run the offline regression checks with `node tests/reading-help.cjs`.
 

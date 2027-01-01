@@ -234,3 +234,7 @@ button.icon { background: transparent; color: var(--fg); font-size: 24px; paddin
 .bookpre .bpSent b { color: var(--fg); }
 .bookpre .pw button.on { outline: 2px solid var(--acc); }
 .bookpre .bpNote { font-size: 12px; color: var(--mut); margin: 10px 0 0; }
+
+.s-example { font-size:15px; line-height:1.55; margin:5px 0; overflow-wrap:anywhere; }
+.s-credit { font-size:12px; line-height:1.5; color:var(--mut); margin:4px 0; }
+.s-phrase { font-size:15px; color:var(--ink); padding:3px 4px; }

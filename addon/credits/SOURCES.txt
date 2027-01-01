@@ -1,0 +1,30 @@
+ZIKU 1.27.0 · Offline dictionary credits
+
+Chinese reference entries and examples
+
+中華民國教育部（Ministry of Education, R.O.C.）
+《國語辭典簡編本》 https://dict.concised.moe.edu.tw/
+《重編國語辭典修訂本》 https://dict.revised.moe.edu.tw/
+創用 CC 姓名標示–禁止改作 3.0 臺灣
+https://creativecommons.org/licenses/by-nd/3.0/tw/
+See conciseddict_10312.pdf and reviseddict_10312.pdf in this directory for the complete original terms, included unchanged.
+The reference text is retained in its original script. Search keys and navigation links are separate from the original text. Dictionary sources are independent of ZIKU annotations. No endorsement is implied.
+K · Concise text via Kisaragi Hiu, kemdict/kemdict-data-ministry-of-education, dict_concised.json
+https://github.com/kemdict/kemdict-data-ministry-of-education/tree/eb82bd5c8666d30966eb62ef23fba3b39c3e03c5
+A · Revised dictionary via g0v/moedict-webkit, a.txt (markup excluded)
+https://github.com/g0v/moedict-webkit/tree/2943e9364b15b8aa29b09bc897bc0fccf2fa78e9
+
+Additional examples
+
+Mandarin text by Tatoeba contributors. CC BY 2.0 FR or CC0 where specified.
+https://tatoeba.org/ · https://creativecommons.org/licenses/by/2.0/fr/
+Each numeric example ID identifies the original sentence and contributor page at
+https://tatoeba.org/en/sentences/show/ followed by the numeric ID.
+Snapshot from krmanik/Chinese-Example-Sentences, Chinese Example Sentences/cmn_sentences_2.tsv
+https://github.com/krmanik/Chinese-Example-Sentences/tree/4a36325418d2543bcd3db79a32ce46a1bed6af63
+Only the original Mandarin column and IDs are used. No machine translations or audio are included.
+
+Z · ZIKU editorial examples and constructed practice sentences, including short location patterns.
+Adaptations of CC-CEDICT and the phrase index are CC BY-SA 4.0. See WORDS-LICENSE.txt and RELATIONS-LICENSE.txt for additional credits.
+The independently licensed entries remain under their respective terms.
+

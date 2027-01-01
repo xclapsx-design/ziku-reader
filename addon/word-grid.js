@@ -133,7 +133,7 @@
         b.setAttribute('aria-pressed',String(r.status===n));
         actions.append(b);
       });
-      detail.replaceChildren(head,line,node('div','reading',r.py),meaning,links,source,actions);
+      detail.replaceChildren(head,line,node('div','reading',r.py),meaning,opts.studyNotes?.(r)||'',links,source,actions);
       detail.showModal();
     }
 

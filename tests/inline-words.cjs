@@ -26,7 +26,7 @@ async function test(){
  await page.route('**/*',route=>{
    const file=new URL(route.request().url()).pathname.slice(1);
    if(file==='favicon.ico')return route.fulfill({status:204});
-   if(file && !/^(data\/(seg.tsv|hsk.json|cedict.tsv|expl.json)|collocations\.tsv|usage.json|chunks.json|extra.json)$/.test(file))return route.abort();
+   if(file && !/^(data\/(seg.tsv|hsk.json|cedict.tsv|expl.json)|collocations\.tsv|usage.json|chunks.json|extra.json|word-supplement\.json|lexicon\/\d+\.json)$/.test(file))return route.abort();
    return route.fulfill(file?{path:path.join(folder,file)}:{body:fixture,contentType:'text/html; charset=utf-8'});
  });
  await page.goto('http://ziku.test/');
@@ -96,3 +96,4 @@ async function test(){
  } finally{await browser.close()}
 }
 test().then(()=>console.log('PASS')).catch(e=>{console.error(e);process.exitCode=1});
+

@@ -60,10 +60,10 @@
     const error = node('div','check-error');
     error.role = 'alert';
     const hint = node('div','check-hint',matchMedia('(pointer:coarse)').matches
-      ? L('左划不认识，右划认识。想学就点中间。','Swipe left or right, or tap Learning in the middle.')
-      : L('左右拖动卡片，或按 ← 不认识 · ↓ 学习中 · → 认识','Drag the card or press ← Don’t know · ↓ Learning · → Know'));
+      ? L('滑动词语：左划不认识，上划学习中，右划认识。','Swipe the word left, up or right to rate it.')
+      : L('拖动卡片，或按 ← 不认识 · ↑ 学习中 · → 认识','Drag the card or press ← Don’t know · ↑ Learning · → Know'));
     const actions = node('div','check-actions');
-    const captions = [L('认识 →','Know →'), '＋ '+labels[1], L('← 不认识','← Don’t know')];
+    const captions = [L('认识 →','Know →'), '↑ '+labels[1], L('← 不认识','← Don’t know')];
     const choices = [2,1,0].map(st => {
       const b = button('rate', captions[st], () => rate(st));
       b.dataset.rate = st;
@@ -103,6 +103,7 @@
 
     async function draw(step = 1) {
       resetDrag();
+      resize.disconnect();
       error.textContent = '';
       busy = true;
       done.hidden = true;
@@ -153,14 +154,19 @@
       if (traditional && forms.length > 1) [forms[0],forms[1]] = [forms[1],forms[0]];
       const word = node('strong','check-word',forms[0]);
       word.lang = traditional ? 'zh-Hant' : 'zh-Hans';
-      card.append(node('div','check-meta',meta.join('  ·  ')),word);
-      if (r.py) card.append(node('div','check-pinyin',r.py));
-      if (forms.length>1) card.append(node('div','check-trad',forms.slice(1).join(' · ')));
-      if (r.meaning) card.append(node('div','check-gloss',r.meaning));
+      const face = node('div','check-face');
+      face.append(node('div','check-meta',meta.join('  ·  ')),word);
+      if (r.py) face.append(node('div','check-pinyin',r.py));
+      if (forms.length>1) face.append(node('div','check-trad',forms.slice(1).join(' · ')));
+      if (r.meaning) face.append(node('div','check-gloss',r.meaning));
       const box = node('div','check-notes');
-      card.append(box);
+      card.append(face,box);
       details(r,box,info);
       card.scrollTop = 0;
+      updateScroll();
+      resize.observe(card);
+      resize.observe(face);
+      resize.observe(box);
       card.focus({preventScroll:true});
     }
 
@@ -190,34 +196,45 @@
     host.onkeydown = e => {
       if (e.key==='Escape' && !exit.disabled) { e.preventDefault(); backToWords(); return; }
       if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || !deck[index]) return;
-      const st = {ArrowLeft:2,ArrowDown:1,ArrowRight:0}[e.key];
+      const st = {ArrowLeft:2,ArrowUp:1,ArrowDown:1,ArrowRight:0}[e.key];
       if (st === undefined) return;
       e.preventDefault();
       if (!e.repeat && !drag) rate(st);
     };
 
-    // Allow natural vertical scrolling on long cards. Only a deliberate horizontal
-    // release commits a rating, including when a mouse leaves the card.
+    // Touch-action is decided before pointerdown. Reserve vertical drags in
+    // overflowing notes for native scrolling, keeping the word swipeable.
+    function updateScroll() {
+      card.classList.toggle('zw-scrollable',card.scrollHeight > card.clientHeight + 1);
+    }
+    const resize = new ResizeObserver(updateScroll);
     function resetDrag() {
       drag = null;
       card.style.transform = '';
       delete card.dataset.direction;
     }
     function direction(dx,dy) {
-      return Math.abs(dx) >= Math.min(86,card.clientWidth * .22) && Math.abs(dx) > 1.5*Math.abs(dy)
-        ? (dx > 0 ? 'right' : 'left') : '';
+      const threshold = Math.min(86,card.clientWidth * .22);
+      if (Math.abs(dx) >= threshold && Math.abs(dx) > 1.5*Math.abs(dy)) return dx > 0 ? 'right' : 'left';
+      if (drag.allowUp && -dy >= threshold && -dy > 1.5*Math.abs(dx)) return 'up';
+      return '';
     }
     card.onpointerdown = e => {
-      if (!e.isPrimary || e.button !== 0 || busy || !deck[index]) return;
-      drag = {x:e.clientX,y:e.clientY,id:e.pointerId};
+      if (!e.isPrimary) return resetDrag();
+      if (e.button !== 0 || busy || !deck[index]) return;
+      const allowUp = e.pointerType === 'mouse' || !card.classList.contains('zw-scrollable') ||
+        !!e.target.closest('.zw-check-face');
+      drag = {x:e.clientX,y:e.clientY,id:e.pointerId,allowUp};
       card.setPointerCapture(e.pointerId);
     };
     card.onpointermove = e => {
       if (drag?.id !== e.pointerId) return;
       const dx = e.clientX-drag.x, dy = e.clientY-drag.y;
-      if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) return resetDrag();
-      const x = Math.max(-120,Math.min(120,dx));
-      card.style.transform = 'translateX('+x*.56+'px) rotate('+x*.025+'deg)';
+      const vertical = Math.abs(dy) > Math.abs(dx);
+      if (vertical && (dy > 12 || (!drag.allowUp && dy < -12))) return resetDrag();
+      const x = vertical ? 0 : Math.max(-120,Math.min(120,dx));
+      const y = vertical ? Math.max(-120,Math.min(0,dy)) : 0;
+      card.style.transform = 'translate('+x*.56+'px,'+y*.48+'px) rotate('+x*.025+'deg)';
       card.dataset.direction = direction(dx,dy);
     };
     card.onpointercancel = card.onlostpointercapture = e => {
@@ -227,7 +244,7 @@
       if (drag?.id !== e.pointerId) return;
       const side = direction(e.clientX-drag.x,e.clientY-drag.y);
       resetDrag();
-      if (side) rate(side === 'right' ? 0 : 2);
+      if (side) rate({left:2,up:1,right:0}[side]);
     };
     draw();
   }

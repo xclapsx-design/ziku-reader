@@ -63,25 +63,44 @@ async function reader(browser,url,width) {
   const rect = await page.locator('.zw-check-card').boundingBox();
   const x=rect.x+rect.width/2,y=rect.y+rect.height/2;
   const cdp = await page.context().newCDPSession(page);
-  async function swipe(dx) {
+  async function swipe(dx,dy=0,startY=y) {
     if (mobile) {
-      const send = (type,at) => cdp.send('Input.dispatchTouchEvent',{type,touchPoints:at==null?[]:[{x:at,y}]});
-      await send('touchStart',x);
-      await send('touchMove',x+dx/2);
-      await send('touchMove',x+dx);
+      const send = (type,t) => cdp.send('Input.dispatchTouchEvent',{type,touchPoints:t==null?[]:[{x:x+t*dx,y:startY+t*dy}]});
+      await send('touchStart',0);
+      await send('touchMove',0.5);
+      await send('touchMove',1);
       await send('touchEnd');
     } else {
-      await page.mouse.move(x,y);
+      await page.mouse.move(x,startY);
       await page.mouse.down();
-      await page.mouse.move(x+dx,y,{steps:6});
+      await page.mouse.move(x+dx,startY+dy,{steps:6});
       await page.mouse.up();
     }
   }
+  const wordY=async()=>{
+    const b=await page.locator('.zw-check-word').boundingBox();
+    return b.y+b.height/2;
+  };
+  if (mobile) {
+    await page.locator('.zw-check-notes').evaluate(el=>el.style.minHeight='900px');
+    await page.waitForSelector('.zw-check-card.zw-scrollable');
+    await swipe(0,-115,rect.y+rect.height-60);
+    await page.waitForFunction(()=>document.querySelector('.zw-check-card').scrollTop>0);
+    assert.equal(await page.textContent('.zw-check-word'),words[0]);
+    await page.locator('.zw-check-card').evaluate(el=>el.scrollTop=0);
+  }
+  await swipe(0,-18,await wordY());
+  await swipe(0,110,await wordY());
+  await swipe(100,-100,await wordY());
   await swipe(15);
   assert.equal(await page.textContent('.zw-check-word'),words[0]);
   await swipe(-120);
   await until(words[1]);
-  await page.click('[data-rate="1"]');
+  if (mobile) {
+    await page.locator('.zw-check-notes').evaluate(el=>el.style.minHeight='900px');
+    await page.waitForSelector('.zw-check-card.zw-scrollable');
+  }
+  await swipe(0,-115,await wordY());
   await until(words[2]);
   assert.equal(await page.textContent('[data-mode="1"] .zw-check-amount'),'0');
   await swipe(120);
@@ -113,6 +132,10 @@ async function reader(browser,url,width) {
   await page.click('[data-mode="1"]');
   await until(words[1]);
   assert.equal(await page.textContent('.zw-check-count'),'1 / 1');
+  await page.click('[data-rate="1"]');
+  await page.waitForSelector('.zw-check-finish');
+  await page.click('.zw-check-head button:last-child');
+  await until(words[1]);
   assert.equal(new URL(page.url()).hash,'#word-check/learning');
   const domain=await page.textContent('.zw-check-title');
   await page.reload();
@@ -196,7 +219,7 @@ async function extension(browser) {
     await page.setViewportSize({width:1280,height:720});
   }
   assert.equal(await page.textContent('.zw-check-count'),'1 / 1');
-  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('ArrowUp');
   await page.waitForSelector('.zw-check-error:not(:empty)');
   assert.equal(writes.length,0);
   await page.keyboard.press('ArrowRight');

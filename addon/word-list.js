@@ -319,7 +319,11 @@
       inferredHelp.hidden=filter!==3 && f!=='implicit';
       inferredHelp.textContent=inferredHelp.hidden?'':explainInferred();
       exportBtn.disabled=!found.length;
-      check.disabled=mobileCheck.disabled=!found.length || saving;
+      const available=found.some(checkable);
+      check.disabled=mobileCheck.disabled=!available || saving || checkStale;
+      check.title=mobileCheck.title=available
+        ? L('只检查不认识和学习中的词','Check only Unknown and Learning words')
+        : L('筛选结果中没有不认识或学习中的词','No Unknown or Learning words match these filters');
       if (compact) {
         const byRank=current===-1 && !text && (f==='all' || /^\d+$/.test(f));
         grid.render(found,data,labels,byRank,JSON.stringify([current,sub,filter,f,size.value,text]),keepScroll);
@@ -398,18 +402,26 @@
     const refilter=()=>{page=0;expanded='';render();};
     scope.onchange=size.onchange=refilter;
     search.oninput=()=>{clearTimeout(timer);timer=setTimeout(refilter,100);};
-    let checking=false;
+    // Only Unknown and Learning qualify. Inferred is separate from Unknown.
+    const checkable=r=>r.status===2 || r.status===1;
+    let checking=false, checkStale=false;
     function startCheck() {
-      if (checking || saving) return;
+      if (checking || saving || checkStale) return;
       clearTimeout(timer);
       render(true);
-      if (!found.length) return;
+      const deck=found.filter(checkable);
+      if (!deck.length) return;
       const name=sub<0 ? title.textContent : title.textContent+' › '+label(data.topics[sub]);
       checking=true;
       ++request;
-      root.ZkWordCheck.open({dialog,rows:found,title:name,api,node,button,L,fmt,labels,
+      root.ZkWordCheck.open({dialog,deck,title:name,api,node,button,L,fmt,labels,
         traditional:compact && readPref('script')==='traditional',
-        onClose() { checking=false; refresh(); }});
+        onClose() {
+          checking=false;
+          // Don't reopen against pre-swipe statuses while the tracker is refreshing.
+          checkStale=check.disabled=mobileCheck.disabled=true;
+          refresh();
+        }});
     }
     function exportRows() {
       clearTimeout(timer); render(true);
@@ -495,6 +507,7 @@
         if (ticket!==request || !dialog.open) return;
         if (gesture) { refreshDeferred=true; return; }
         apply(snapshot);
+        checkStale=false;
         intended.clear();
         waiting.hidden=true;body.hidden=false;
         translate();buildNav();render(!initial);
@@ -511,6 +524,7 @@
       if (gesture?.row.key===r.key) takeGesture();
       if (!saving) notice.textContent='';
       saving=true; ++request;
+      checkStale=check.disabled=mobileCheck.disabled=true;
       intended.set(r.key,st);
       // Serialize quick edits so a slow save never drops another word's click.
       const write=writes=writes.then(()=>api.set(r.key,st)).catch(err=>{

@@ -35,7 +35,11 @@ async function reader(browser,url,width) {
   await select();
   if (mobile) await page.click('.zw-minor');
   await page.selectOption('.zw-scope','unmarked');
-  const words = (await page.locator('.zw-han').allTextContents()).slice(0,4);
+  const eligible = '.zw-word:has(.zw-status[data-st="2"]) .zw-han';
+  const words = (await page.locator(eligible).allTextContents()).slice(0,5);
+  assert.deepEqual(words.slice(2,4),['常委会','全国人大常委会']);
+  const unknownCount = await page.textContent('.zw-filter[data-st="2"] .zw-amount');
+  assert.notEqual(await page.locator('.zw-han').first().textContent(),words[0]);
   const start = '.zw-start-check:visible';
   if (process.env.ZIKU_SHOTS) await page.screenshot({path:'../list-'+width+'.png'});
   await page.click(start);
@@ -43,6 +47,7 @@ async function reader(browser,url,width) {
   if (process.env.ZIKU_SHOTS) await page.screenshot({path:'../check-'+width+'.png'});
   const until = word => page.waitForFunction(w=>document.querySelector('.zw-check-word')?.textContent===w,word);
   await until(words[0]);
+  assert.equal(await page.textContent('.zw-check-count'),'1 / '+unknownCount);
   assert.match(await page.textContent('.zw-check-title'),/›/);
   assert(await page.locator('.zw-check').evaluate(el=>el.scrollWidth<=el.clientWidth));
   const rect = await page.locator('.zw-check-card').boundingBox();
@@ -69,18 +74,33 @@ async function reader(browser,url,width) {
   await page.click('[data-rate="1"]');
   await until(words[2]);
   await swipe(120);
-  await until(words[3]);
+  // Knowing 常委会 makes 全国人大常委会 inferred, even during this session.
+  await until(words[4]);
   await page.click('.zw-check-head button:last-child');
-  await until(words[2]);
-  await page.keyboard.press('ArrowRight');
-  await until(words[3]);
+  await until(words[1]);
+  await page.keyboard.press('ArrowDown');
+  await until(words[4]);
   await page.keyboard.press('Escape');
-  await page.waitForFunction(w=>document.querySelector('.zw-han')?.textContent===w,words[3]);
+  await page.waitForSelector('.zw-start-check:visible:enabled');
+  assert.equal(await page.locator(eligible).first().textContent(),words[4]);
   await page.selectOption('.zw-scope','all');
   await page.waitForSelector('.zw-status[data-st="1"]');
   await page.reload();
   await select();
-  assert.deepEqual((await page.locator('.zw-status').evaluateAll(els=>els.slice(0,3).map(el=>el.value))),['2','1','0']);
+  for (const [i,st] of ['2','1','0'].entries()) {
+    assert.equal(await page.locator('.zw-word:has([data-key="'+words[i]+'"]) .zw-status').inputValue(),st);
+  }
+  await page.click('.zw-filter[data-st="0"]');
+  assert(await page.isDisabled(start));
+  await page.click('.zw-filter[data-st="3"]');
+  assert(await page.isDisabled(start));
+  await page.click('.zw-filter[data-st="-1"]');
+  await page.click(start);
+  await until(words[0]);
+  await page.keyboard.press('ArrowLeft');
+  await until(words[1]);
+  await page.keyboard.press('ArrowDown');
+  await until(words[4]);
   assert.deepEqual(errors,[]);
   await page.close();
   console.log('Offline reader passed',width,words);
@@ -89,6 +109,7 @@ async function reader(browser,url,width) {
 async function extension(browser) {
   // Run the shared view against the Firefox background's actual lookup and save handlers.
   const {rpc} = env(true);
+  await rpc('setStatus',{key:'高兴',status:1});
   const page = await browser.newPage();
   page.setDefaultTimeout(8000);
   const writes=[];
@@ -116,18 +137,33 @@ async function extension(browser) {
   await page.click('.zw-as-grid');
   await page.fill('.zw-search','排位赛');
   await page.waitForSelector('.zw-tile[data-key="排位赛"]');
+  assert(await page.isDisabled('.zw-start-check:visible'));
+  await page.fill('.zw-search','高兴');
+  await page.waitForSelector('.zw-tile[data-key="高兴"][data-st="1"]');
+  await page.click('.zw-filter[data-st="1"]');
   await page.click('.zw-start-check:visible');
   await page.waitForSelector('.zw-check-section');
-  assert.match(await page.textContent('.zw-check-notes'),/Examples.*Collocations/);
+  assert.deepEqual((await page.locator('.zw-check-label').allTextContents()).slice(0,4),
+    ['Collocations','Synonyms','Antonyms','Examples']);
+  assert.match(await page.textContent('.zw-check-notes'),/开心.*难过/);
+  if (process.env.ZIKU_SHOTS) {
+    await page.locator('.zw-check').screenshot({path:'../related.png'});
+    await page.setViewportSize({width:390,height:780});
+    await page.locator('.zw-check').screenshot({path:'../related-phone.png'});
+    await page.setViewportSize({width:1280,height:720});
+  }
   assert.equal(await page.textContent('.zw-check-count'),'1 / 1');
   await page.keyboard.press('ArrowLeft');
   await page.waitForSelector('.zw-check-error:not(:empty)');
   assert.equal(writes.length,0);
-  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowRight');
   await page.waitForSelector('.zw-check-finish');
-  assert.deepEqual(writes,[{key:'排位赛',status:1}]);
+  assert.deepEqual(writes,[{key:'高兴',status:0}]);
+  assert(await page.isDisabled('.zw-check-head button:last-child'));
   await page.click('.zw-check-done');
-  await page.waitForSelector('.zw-tile[data-st="1"]');
+  await page.waitForSelector('.zw-start-check:disabled:visible');
+  await page.click('.zw-filter[data-st="-1"]');
+  await page.waitForSelector('.zw-tile[data-key="高兴"][data-st="0"]');
   await page.close();
   console.log('Firefox background, grid, failed save, retry and completion passed');
 }

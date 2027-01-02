@@ -2,22 +2,26 @@
 (function(root) {
   'use strict';
 
-  function open({dialog, rows, title, api, node, button, L, fmt, labels, traditional, onClose}) {
-    // Keep the order fixed even if a rating removes a word from the active filter.
-    const deck = rows.slice();
+  function open({dialog, deck, title, api, node, button, L, fmt, labels, traditional, onClose}) {
     const ratings = [];
     let index = 0, busy = false, drag = null;
+    // Keep session totals, but skip cards marked Known in either direction.
+    function nextIndex(step) {
+      let i = index + step;
+      while (ratings[i] === 0) i += step;
+      return i;
+    }
     const view = node('dialog','check');
     view.setAttribute('aria-label', L('划卡认词','Word check') + ' · ' + title);
     const head = node('div','check-head');
     const exit = button('plain', L('‹ 词表','‹ Words'), () => view.close());
     const previous = button('plain', L('上一张','Previous'), () => {
-      if (!busy && index > 0) { index--; draw(); }
+      const prior = nextIndex(-1);
+      if (!busy && prior >= 0) { index = prior; draw(-1); }
     });
     const count = node('span','check-count');
     head.append(exit, node('strong','check-title',title), count, previous);
     const progress = node('progress','check-progress');
-    progress.max = deck.length;
     progress.setAttribute('aria-label', L('已认词数','Words checked'));
     const card = node('div','check-card');
     card.tabIndex = 0;
@@ -38,49 +42,67 @@
     const done = button('check-done', L('返回词表','Back to words'), () => view.close());
     view.append(head,progress,card,error,hint,actions,done);
     dialog.append(view);
-    view.oncancel = e => { if (busy) e.preventDefault(); };
+    view.oncancel = e => { if (exit.disabled) e.preventDefault(); };
     view.onclose = () => { view.remove(); onClose(); };
 
-    async function details(r, box) {
-      try {
-        const info = await api.lookup(r.key);
-        if (!box.isConnected) return;
-        box.replaceChildren();
-        function section(name, values, inline=false) {
-          if (!values.length) return;
-          const block = node('div','check-section');
-          block.append(node('small','check-label',name));
-          for (const value of values) {
-            const line = node('div',inline?'check-phrase':'check-text');
-            const at = value.indexOf(r.key);
-            if (at < 0) line.textContent = value;
-            else line.append(value.slice(0,at),node('b','check-match',r.key),value.slice(at+r.key.length));
-            block.append(line);
-          }
-          box.append(block);
-        }
-        const terms = list => (list || []).slice(0,4).map(x => x.t || x);
-        section(L('例句','Examples'), (info.examples || []).map(x => x.text));
-        section(L('搭配','Collocations'), terms(info.colls), true);
-        if (info.expl) section(L('中文释义','Chinese definition'), [info.expl]);
-        for (const [name,list] of [[L('近义词','Synonyms'),info.synonyms],[L('反义词','Antonyms'),info.antonyms]]) {
-          if (list?.length) section(name,[terms(list).join('、')]);
-        }
-      } catch {
+    function details(r, box, info) {
+      if (!info) {
         box.textContent = L('暂时无法加载词典。','Dictionary unavailable.');
+        return;
       }
+      function section(name, values, inline=false) {
+        if (!values.length) return;
+        const block = node('div','check-section');
+        if (inline) block.classList.add('zw-check-terms');
+        block.append(node('small','check-label',name));
+        for (const value of values) {
+          const line = node('div',inline?'check-phrase':'check-text');
+          const at = value.indexOf(r.key);
+          if (at < 0) line.textContent = value;
+          else line.append(value.slice(0,at),node('b','check-match',r.key),value.slice(at+r.key.length));
+          block.append(line);
+        }
+        box.append(block);
+      }
+      const terms = list => (list || []).slice(0,4).map(x => x.t || x);
+      section(L('搭配','Collocations'), terms(info.colls), true);
+      section(L('近义词','Synonyms'), terms(info.synonyms), true);
+      section(L('反义词','Antonyms'), terms(info.antonyms), true);
+      section(L('例句','Examples'), (info.examples || []).map(x => x.text));
+      if (info.expl) section(L('中文释义','Chinese definition'), [info.expl]);
     }
 
-    function draw() {
+    async function draw(step = 1) {
       resetDrag();
       error.textContent = '';
+      busy = true;
+      done.hidden = true;
+      previous.disabled = true;
+      for (const b of choices) b.disabled = true;
+      card.replaceChildren();
+      let info;
+      // A swipe can make a later compound known by its parts. Both lookup
+      // implementations return the live tracker status, including inference.
+      while (deck[index]) {
+        try { info = await api.lookup(deck[index].key); }
+        catch { info = null; }
+        if (!view.open) return;
+        if (info?.status !== 0 && info?.status !== 3) break;
+        deck.splice(index,1);
+        ratings.splice(index,1);
+        info = null;
+        if (step < 0 && nextIndex(-1) >= 0) index = nextIndex(-1);
+        else if (ratings[index] === 0) index = nextIndex(1);
+      }
+      busy = false;
+      for (const b of choices) b.disabled = false;
       const r = deck[index];
-      previous.disabled = index === 0;
+      previous.disabled = nextIndex(-1) < 0;
+      progress.max = Math.max(1,deck.length);
       count.textContent = fmt(Math.min(index+1,deck.length)) + ' / ' + fmt(deck.length);
       progress.value = ratings.length;
       hint.hidden = actions.hidden = !r;
       done.hidden = !!r;
-      card.replaceChildren();
       if (!r) {
         card.append(node('strong','check-finish',L('本组已完成','All words checked')));
         for (const st of [2,1,0]) {
@@ -90,7 +112,7 @@
         return;
       }
       const meta = [r.hsk ? 'HSK ' + (r.hsk===7?'7–9':r.hsk) : '', r.rank ? '#'+fmt(r.rank) : '',
-        labels[ratings[index] ?? r.status]].filter(Boolean);
+        labels[info?.status ?? ratings[index] ?? r.status]].filter(Boolean);
       const forms = r.trad ? [r.key, ...r.trad.split(' · ')] : [r.key];
       if (traditional && forms.length > 1) [forms[0],forms[1]] = [forms[1],forms[0]];
       const word = node('strong','check-word',forms[0]);
@@ -99,9 +121,9 @@
       if (r.py) card.append(node('div','check-pinyin',r.py));
       if (forms.length>1) card.append(node('div','check-trad',forms.slice(1).join(' · ')));
       if (r.meaning) card.append(node('div','check-gloss',r.meaning));
-      const box = node('div','check-notes',L('正在查词…','Looking up word…'));
+      const box = node('div','check-notes');
       card.append(box);
-      details(r,box);
+      details(r,box,info);
       card.scrollTop = 0;
       card.focus({preventScroll:true});
     }
@@ -114,14 +136,15 @@
       for (const b of [exit,previous,...choices]) b.disabled = true;
       try {
         await api.set(deck[index].key,st);
-        ratings[index++] = st;
+        ratings[index] = st;
+        index = nextIndex(1);
       } catch {
         error.textContent = L('保存失败，请重试。','Could not save. Please try again.');
         return;
       } finally {
         busy = false;
         for (const b of [exit,previous,...choices]) b.disabled = false;
-        previous.disabled = index === 0;
+        previous.disabled = nextIndex(-1) < 0;
       }
       draw();
     }

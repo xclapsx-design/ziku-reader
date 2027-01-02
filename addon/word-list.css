@@ -358,6 +358,18 @@ dialog.zw-dialog{--zw-green:#159774;--zw-amber:#c08612;--zw-gray:#8c99ab;box-siz
 .zw-check-label{display:block;font-weight:600;margin-bottom:4px}
 .zw-check-text+.zw-check-text{margin-top:5px}
 .zw-check-phrase{display:inline-block;vertical-align:top;margin-right:1em}
+.zw-check-terms{margin-top:10px}
+.zw-check-terms .zw-check-label{display:inline-block;min-width:6em;margin:0 10px 0 0;vertical-align:middle}
+.zw-check-terms .zw-check-phrase{vertical-align:middle;margin-right:.75em}
+@media(min-width:601px) and (max-height:850px){
+  .zw-check-card{padding-block:16px}
+  .zw-check-word{margin:6px 0 2px;font-size:46px}
+  .zw-check-gloss,.zw-check-notes:not(:empty){margin-top:10px}
+}
+@media(max-width:600px){
+  .zw-check-terms .zw-check-label{min-width:0}
+  .zw-check-terms .zw-check-phrase{margin-right:.55em}
+}
 .zw-check-match{color:var(--zw-blue);font-weight:600}
 .zw-check-hint,.zw-check-error{text-align:center;margin-bottom:10px}
 .zw-check-error{color:var(--no)}

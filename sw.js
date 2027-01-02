@@ -1,5 +1,5 @@
 // Offline support: keep the app and dictionary on the phone.
-const VERSION = 'ziku-reader-1.28.1-word-check';
+const VERSION = 'ziku-reader-1.29.0-word-check-page';
 const FILES = [
   'addon/usage.json', 'addon/collocations.tsv', 'addon/lib/lexicon.js',
   'addon/credits/SOURCES.txt', 'addon/credits/conciseddict_10312.pdf', 'addon/credits/reviseddict_10312.pdf',

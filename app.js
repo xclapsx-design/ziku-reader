@@ -134,6 +134,7 @@
     if (name === 'words') openWordTable();
   }
   window.addEventListener('popstate', () => {
+    if (browserList.navigateCheck()) return;
     // a popup was open: close it and stay on this page (put the page's history step back)
     const stay = () => { for (const v of ['reader', 'settings', 'stats', 'review', 'words']) if (!$(v).hidden) { history.pushState({ v }, ''); return; } };
     if (!$('toc').hidden) { $('toc').hidden = true; stay(); return; }
@@ -1666,12 +1667,13 @@
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { /* optional */ }
     await call('init', { words: wordsMap(), custom: customLists(), settings: { hskSet: settings.hskSet, splitKnown: settings.splitKnown } });
     $('loading').hidden = true;
-    history.replaceState({ v: 'library' }, '');
+    if (!history.state?.zwCheck) history.replaceState({ v: 'library' }, '');
     showView('library', false);
     syncNow(false);
     if (bauth) setTimeout(() => syncBooks(), 1500);
     const q = new URLSearchParams(location.search);
-    if (['grid','ranges'].includes(q.get('words')) && !['share_text','share_url','share_title'].some(k=>q.has(k))) {
+    const checkingWords = browserList.navigateCheck();
+    if (!checkingWords && ['grid','ranges'].includes(q.get('words')) && !['share_text','share_url','share_title'].some(k=>q.has(k))) {
       // A link opens the actual tracker without writing a view, language or theme preference.
       history.replaceState({v:'library'},'',location.pathname);
       showView('settings');
@@ -1679,7 +1681,7 @@
       const rank=Number(q.get('start'));
       browserList.open({view:'grid',lang:q.get('lang'),dark:q.get('theme')==='dark',
         rank:q.get('words')==='ranges'?0:(Number.isSafeInteger(rank) && rank>0?rank:1)});
-    } else handleShare().catch(e => toast('分享失败：' + e.message, 5000));
+    } else if (!checkingWords) handleShare().catch(e => toast('分享失败：' + e.message, 5000));
     setTimeout(() => weekReport(false).catch(() => {}), 1200);
     {
       const r = self.ZK_RELEASE || {}, t = r.version ? `v${r.version}${r.title ? ' · ' + r.title : ''}` : '';

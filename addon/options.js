@@ -225,6 +225,8 @@
       loadStats(); loadList();
     }
   });
+  window.addEventListener('popstate',browserList.navigateCheck);
+  browserList.navigateCheck();
   let refreshListTimer;
   browser.storage.onChanged.addListener((changes, area) => {
     if (area !== 'local' || !browserList.isOpen()) return;

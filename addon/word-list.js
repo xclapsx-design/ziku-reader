@@ -269,11 +269,7 @@
       if (f.startsWith('h')) return r.hsk===Number(f.slice(1));
       return r.rank>0 && r.rank<=Number(f);
     }
-    function render(keepScroll=false) {
-      if (!data) return;
-      const selected = current<0?all():label(data.domains[current]);
-      title.textContent=selected;
-      picker.textContent=L('领域  ·  ','Domain  ·  ')+selected+'  ▾';
+    function collect(status) {
       const buckets=[[],[],[],[],[],[],[],[]], counts=[0,0,0,0];
       const text=fold(search.value), f=scope.value;
       const numbered=/[1-5]/.test(text);
@@ -285,9 +281,17 @@
         const n=score(r,query);
         if (!n) continue;
         ++counts[r.status];
-        if (filter===-1 || r.status===filter) buckets[n].push(r);
+        if (status===-1 || r.status===status) buckets[n].push(r);
       }
-      found=buckets.reverse().flat();
+      return {rows:buckets.reverse().flat(),counts,text,f};
+    }
+    function render(keepScroll=false) {
+      if (!data) return;
+      const selected = current<0?all():label(data.domains[current]);
+      title.textContent=selected;
+      picker.textContent=L('领域  ·  ','Domain  ·  ')+selected+'  ▾';
+      const {rows,counts,text,f}=collect(filter);
+      found=rows;
       const count=counts.reduce((a,b)=>a+b,0);
       topics.replaceChildren();
       if (current>=0) {
@@ -404,24 +408,95 @@
     search.oninput=()=>{clearTimeout(timer);timer=setTimeout(refilter,100);};
     // Only Unknown and Learning qualify. Inferred is separate from Unknown.
     const checkable=r=>r.status===2 || r.status===1;
-    let checking=false, checkStale=false;
+    let checking=false, checkStale=false, checkPage, oldTitle;
+    const checkPath=mode=>mode===1?'#word-check/learning':'#word-check/unknown';
     function startCheck() {
       if (checking || saving || checkStale) return;
       clearTimeout(timer);
       render(true);
-      const deck=found.filter(checkable);
-      if (!deck.length) return;
-      const name=sub<0 ? title.textContent : title.textContent+' › '+label(data.topics[sub]);
+      if (!found.some(checkable)) return;
+      const mode=filter===1 || !found.some(r=>r.status===2) ? 1 : 2;
+      // Keep personal search text and list settings out of the address.
+      const zwCheck={current,sub,filter,page,compact,en,scope:scope.value,size:size.value,
+        search:search.value,dark:dialog.classList.contains('zw-dark')};
+      history.pushState({zwCheck},'',checkPath(mode));
+      enterCheck(mode,false);
+    }
+    function enterCheck(mode,reload) {
       checking=true;
-      ++request;
-      root.ZkWordCheck.open({dialog,deck,title:name,api,node,button,L,fmt,labels,
-        traditional:compact && readPref('script')==='traditional',
-        onClose() {
-          checking=false;
-          // Don't reopen against pre-swipe statuses while the tracker is refreshing.
-          checkStale=check.disabled=mobileCheck.disabled=true;
-          refresh();
+      clearTimeout(timer);
+      if (dialog.open) dialog.close();
+      const state=history.state?.zwCheck;
+      if (state) {
+        ({current,sub,filter,page,compact,en}=state);
+        translate();
+        scope.value=state.scope; size.value=state.size; search.value=state.search;
+        dialog.classList.toggle('zw-dark',state.dark);
+      }
+      oldTitle=document.title;
+      document.title=L('划卡认词','Word check')+' · ZIKU';
+      checkPage=node('main','check-page');
+      checkPage.lang=dialog.lang;
+      checkPage.setAttribute('data-raw','');
+      checkPage.classList.toggle('zw-dark',dialog.classList.contains('zw-dark'));
+      document.body.append(checkPage);
+      showDeck(mode,reload);
+    }
+    function backToWords() {
+      if (history.state?.zwCheck) history.back();
+      else {
+        history.replaceState(history.state,'',location.pathname+location.search);
+        navigateCheck();
+      }
+    }
+    async function showDeck(mode,reload) {
+      const ticket=++request;
+      const host=checkPage;
+      host.onkeydown=null;
+      host.replaceChildren();
+      if (reload) {
+        host.append(node('div','waiting',L('正在整理词表…','Loading words…')));
+        try {
+          const snapshot=await api.get(!data);
+          if (ticket!==request) return;
+          apply(snapshot);
+        } catch {
+          if (ticket!==request) return;
+          host.replaceChildren(node('div','waiting',L('无法读取词表。','Could not load words.')),
+            button('plain',L('重试','Try again'),()=>showDeck(mode,true)),
+            button('plain',L('返回词表','Back to words'),backToWords));
+          return;
+        }
+      }
+      const {rows,counts}=collect(mode);
+      const domain=current<0 ? all() : label(data.domains[current]);
+      const name=sub<0 ? domain : domain+' › '+label(data.topics[sub]);
+      host.replaceChildren();
+      root.ZkWordCheck.open({host,deck:rows,counts,mode,title:name,api,node,button,L,fmt,labels,
+        unmarkedOnly:scope.value==='unmarked',
+        traditional:compact && readPref('script')==='traditional',backToWords,
+        switchMode(next) {
+          history.replaceState(history.state,'',checkPath(next));
+          showDeck(next,true);
         }});
+    }
+    // The reader and Firefox settings share the same page and history behavior.
+    function navigateCheck() {
+      if (/^#word-check(\/(learning|unknown))?$/.test(location.hash)) {
+        const mode=location.hash.endsWith('/learning')?1:2;
+        if (checking) showDeck(mode,true);
+        else enterCheck(mode,true);
+        return true;
+      }
+      if (!checking) return false;
+      ++request;
+      checking=false;
+      checkPage.remove();
+      document.title=oldTitle;
+      checkStale=check.disabled=mobileCheck.disabled=true;
+      dialog.showModal();
+      refresh();
+      return true;
     }
     function exportRows() {
       clearTimeout(timer); render(true);
@@ -537,7 +612,7 @@
       await refresh();
     }
     function open(options={}) {
-      if (dialog.open) return;
+      if (dialog.open || checking) return;
       if (options.view==='grid') {
         compact=true;
         grid.start(options.rank ?? 1);
@@ -548,13 +623,16 @@
       waiting.hidden=false;body.hidden=true;setNav(false);
       translate();dialog.showModal();refresh();
     }
-    dialog.addEventListener('close',()=>{++request;finishGesture();grid.hide();api.onClose?.();});
+    dialog.addEventListener('close',()=>{
+      if (checking || dialog.open) return;
+      ++request;finishGesture();grid.hide();api.onClose?.();
+    });
     dialog.addEventListener('cancel',e=>{
       if (body.classList.contains('zw-picker-open')) {e.preventDefault();setNav(false);picker.focus();}
     });
     trigger.onclick=open;
     translate();
-    return {open,refresh,isOpen:()=>dialog.open};
+    return {open,refresh,navigateCheck,isOpen:()=>dialog.open};
   }
   root.ZkWordList={mount};
 })(self);

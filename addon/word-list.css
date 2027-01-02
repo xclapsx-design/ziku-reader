@@ -1,4 +1,4 @@
-.zw-open,.zw-dialog{--zw-line:color-mix(in srgb,var(--fg) 13%,var(--bg));--zw-soft:color-mix(in srgb,var(--acc) 8%,var(--bg));--zw-dim:color-mix(in srgb,var(--fg) 67%,var(--bg));--zw-blue:color-mix(in srgb,var(--acc) 80%,var(--fg))}
+.zw-open,.zw-dialog,.zw-check-page{--zw-line:color-mix(in srgb,var(--fg) 13%,var(--bg));--zw-soft:color-mix(in srgb,var(--acc) 8%,var(--bg));--zw-dim:color-mix(in srgb,var(--fg) 67%,var(--bg));--zw-blue:color-mix(in srgb,var(--acc) 80%,var(--fg))}
 button.zw-open{display:flex;align-items:center;gap:14px;width:100%;border:1px solid var(--zw-line);border-radius:14px;margin:14px 0 18px;padding:16px 18px;box-sizing:border-box;cursor:pointer;background:var(--card,var(--bg));color:var(--fg);text-align:left;transition:border-color .16s}
 button.zw-open:hover{border-color:var(--acc)}
 .zw-logo{display:grid;place-items:center;width:44px;height:44px;border-radius:12px;color:var(--zw-blue);background:var(--zw-soft);font-size:24px;font-weight:650}
@@ -146,7 +146,7 @@ dialog.zw-dialog{--zw-green:#159774;--zw-amber:#c08612;--zw-gray:#8c99ab;box-siz
 @media(min-width:761px) and (max-width:1100px){.zw-dialog .zw-filter{font-size:12px;padding:4px;gap:3px}.zw-legend{gap:1px}}
 
 /* A view choice in the same browser keeps all the active filters. */
-.zw-dialog.zw-dark{color-scheme:dark;--bg:#141518;--fg:#f1f2f5;--card:#1c1d21;--acc:#8dbbff}
+.zw-dialog.zw-dark,.zw-check-page.zw-dark{color-scheme:dark;--bg:#141518;--fg:#f1f2f5;--card:#1c1d21;--acc:#8dbbff}
 .zw-switch{display:inline-flex;align-items:stretch;gap:2px;flex:none;background:color-mix(in srgb,var(--fg) 6%,var(--bg));border:1px solid var(--zw-line);padding:3px;border-radius:10px}
 .zw-switch button{display:flex;align-items:center;justify-content:center;gap:7px;padding:5px 13px;color:var(--zw-dim);border-radius:7px;font-size:13px;font-weight:550;line-height:20px}
 .zw-switch button[aria-pressed=true]{color:var(--fg);background:var(--card,var(--bg));box-shadow:0 1px 4px #0002,0 0 0 1px var(--zw-line)}
@@ -314,22 +314,38 @@ dialog.zw-dialog{--zw-green:#159774;--zw-amber:#c08612;--zw-gray:#8c99ab;box-siz
 
 /* Domain word check. Keep the three choices reachable while long notes scroll. */
 .zw-heading .zw-domain{margin-right:auto}
-.zw-dialog .zw-start-check,.zw-dialog .zw-check-done{
+.zw-dialog .zw-start-check,.zw-check-page .zw-check-done{
   color:var(--bg);background:var(--zw-blue);font-weight:650;text-align:center;flex:none
 }
-.zw-dialog :is(.zw-start-check,.zw-check-done):hover:not(:disabled){background:var(--fg)}
+.zw-dialog .zw-start-check:hover:not(:disabled),.zw-check-done:hover{background:var(--fg)}
 .zw-dialog .zw-start-check{padding:9px 13px;font-size:13px}
-.zw-dialog .zw-check{
-  width:min(590px,96vw);height:min(780px,94dvh);max-width:none;max-height:none;
-  margin:auto;padding:16px 22px 22px;border:1px solid var(--zw-line);border-radius:20px;
+body:has(> .zw-check-page)>:not(.zw-check-page),.zw-check-page [hidden]{display:none!important}
+.zw-check-page,.zw-check-page *{box-sizing:border-box}
+.zw-check-page{
+  height:100dvh;display:flex;flex-direction:column;
+  font:14px/1.45 system-ui,"Noto Sans CJK SC","PingFang SC",sans-serif;
   background:color-mix(in srgb,var(--acc) 4%,var(--bg));color:var(--fg);
-  overflow:hidden;box-shadow:0 18px 80px #0003;
+  overflow:hidden;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
   --no:light-dark(#b13d38,#ff9991);--yes:light-dark(#10724e,#72deb4)
 }
-.zw-check::backdrop{background:#080e1c80}
-.zw-check[open]{display:flex;flex-direction:column}
+.zw-check-page button{font:inherit;cursor:pointer;min-width:0;border:0;border-radius:9px;padding:8px 10px;background:transparent;color:var(--fg)}
+.zw-check-page :focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.zw-check-page button:disabled{opacity:.48;cursor:default}
+.zw-check-page .zw-plain{font-size:14px;color:var(--zw-blue)}
+.zw-check-page .zw-plain:hover:not(:disabled){background:var(--zw-soft)}
+.zw-check-bar{
+  display:flex;align-items:center;gap:16px;padding:14px max(16px,calc((100% - 960px)/2));
+  background:var(--card,var(--bg));border-bottom:1px solid var(--zw-line)
+}
+.zw-check-name{font-size:21px;font-weight:650;letter-spacing:-.4px;margin:0 auto 0 0}
+.zw-check-modes{display:flex;gap:4px;padding:4px;background:var(--zw-soft);border-radius:12px}
+.zw-check-modes .zw-check-mode{display:flex;justify-content:center;align-items:center;gap:9px;font-weight:600;padding-inline:16px;color:var(--zw-dim)}
+.zw-check-mode[aria-pressed=true]{color:var(--zw-blue);background:var(--card,var(--bg));box-shadow:0 1px 4px #0002}
+.zw-check-mode:hover{color:var(--zw-blue)}
+.zw-check-amount{font-size:12px;font-variant-numeric:tabular-nums;padding:1px 6px;border-radius:6px;background:var(--zw-soft)}
+.zw-check{width:min(100%,780px);min-height:0;flex:1;display:flex;flex-direction:column;margin:0 auto;padding:14px 24px 24px}
 .zw-check-head,.zw-check-actions{display:flex;align-items:center;gap:8px}
-.zw-check-head{margin:0 -8px 10px}
+.zw-check-head{margin:0 0 8px}
 .zw-check-head .zw-plain,.zw-check-count{flex:none}
 .zw-check-title{flex:1;overflow-wrap:anywhere;line-height:1.3}
 .zw-check-count,.zw-check-meta,.zw-check-hint,.zw-check-trad,.zw-check-label{
@@ -386,10 +402,14 @@ dialog.zw-dialog{--zw-green:#159774;--zw-amber:#c08612;--zw-gray:#8c99ab;box-siz
 .zw-check:has([data-direction=right]) [data-rate="0"]{background:var(--ink);color:var(--bg)}
 .zw-check-finish{font-size:26px;margin:12vh 0 18px}
 .zw-check-total{font-size:18px;line-height:2}
-.zw-dialog .zw-check-done{padding:14px}
+.zw-check-page .zw-check-done{padding:14px}
 @media(max-width:600px){
-  .zw-dialog .zw-check{width:100%;height:100dvh;border:0;border-radius:0;
-    padding:calc(8px + env(safe-area-inset-top)) 12px calc(14px + env(safe-area-inset-bottom))}
+  .zw-check-bar{display:grid;grid-template-columns:1fr auto 1fr;padding:5px 12px 10px;gap:5px}
+  .zw-check-bar .zw-plain{justify-self:start;padding-left:0}
+  .zw-check-name{font-size:17px}
+  .zw-check-modes{grid-column:1/-1}
+  .zw-check-modes .zw-check-mode{flex:1;padding:7px 3px;gap:6px}
+  .zw-check{padding:4px 12px 14px}
   .zw-check-head,.zw-check-actions{gap:5px}
   .zw-check-head .zw-plain,.zw-dialog .zw-start-check{padding-inline:7px}
   .zw-dialog .zw-picker{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
@@ -404,7 +424,12 @@ dialog.zw-dialog{--zw-green:#159774;--zw-amber:#c08612;--zw-gray:#8c99ab;box-siz
   .zw-check-trad{margin-top:0}
 }
 @media(max-height:540px){
-  .zw-dialog .zw-check{padding-block:4px}
+  .zw-check{padding-block:4px}
+  .zw-check-bar{display:flex;padding-block:3px;gap:5px}
+  .zw-check-name{display:none}
+  .zw-check-modes{margin-left:auto}
+  .zw-check-modes .zw-check-mode{padding:4px;font-size:12px}
+  .zw-check-amount{display:none}
   .zw-check-hint{display:none}
   .zw-check-head{margin-bottom:3px}
   .zw-check-card{margin:6px 0}

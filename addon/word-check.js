@@ -2,25 +2,56 @@
 (function(root) {
   'use strict';
 
-  function open({dialog, deck, title, api, node, button, L, fmt, labels, traditional, onClose}) {
+  function open({host, deck, counts, mode, title, api, node, button, L, fmt, labels,
+      traditional, unmarkedOnly, backToWords, switchMode}) {
     const ratings = [];
     let index = 0, busy = false, drag = null;
-    // Keep session totals, but skip cards marked Known in either direction.
+    // Keep session totals, but skip cards that have left this group.
     function nextIndex(step) {
       let i = index + step;
-      while (ratings[i] === 0) i += step;
+      while (ratings[i] != null && ratings[i] !== mode) i += step;
       return i;
     }
-    const view = node('dialog','check');
-    view.setAttribute('aria-label', L('划卡认词','Word check') + ' · ' + title);
+    const view = node('section','check');
+    const bar = node('div','check-bar');
+    const exit = button('plain', L('‹ 词表','‹ Words'), backToWords);
+    const pageTitle = node('h1','check-name',L('划卡认词','Word check'));
+    const modes = node('div','check-modes');
+    modes.setAttribute('role','group');
+    modes.setAttribute('aria-label',L('选择学习状态','Choose word status'));
+    const tabs = [2,1].map(st=>{
+      const b=button('check-mode',labels[st],()=>{
+        if (st!==mode && !exit.disabled) switchMode(st);
+      });
+      b.setAttribute('aria-pressed',String(mode===st));
+      b.dataset.mode=st;
+      const amount=node('span','check-amount');
+      b.append(amount);
+      modes.append(b);
+      return {b,amount,st};
+    });
+    function updateCounts() {
+      for (const {amount,st} of tabs) amount.textContent=fmt(counts[st]);
+    }
+    function recordChange(status) {
+      // A manual rating always removes a word from the Unmarked filter.
+      if (unmarkedOnly) {
+        if (ratings[index] == null) counts[mode]--;
+      } else if (status !== mode) {
+        counts[mode]--;
+        counts[status]++;
+      }
+      updateCounts();
+    }
+    updateCounts();
+    bar.append(exit,pageTitle,modes);
     const head = node('div','check-head');
-    const exit = button('plain', L('‹ 词表','‹ Words'), () => view.close());
     const previous = button('plain', L('上一张','Previous'), () => {
       const prior = nextIndex(-1);
       if (!busy && prior >= 0) { index = prior; draw(-1); }
     });
     const count = node('span','check-count');
-    head.append(exit, node('strong','check-title',title), count, previous);
+    head.append(node('strong','check-title',title), count, previous);
     const progress = node('progress','check-progress');
     progress.setAttribute('aria-label', L('已认词数','Words checked'));
     const card = node('div','check-card');
@@ -39,11 +70,9 @@
       actions.append(b);
       return b;
     });
-    const done = button('check-done', L('返回词表','Back to words'), () => view.close());
+    const done = button('check-done', L('返回词表','Back to words'), backToWords);
     view.append(head,progress,card,error,hint,actions,done);
-    dialog.append(view);
-    view.oncancel = e => { if (exit.disabled) e.preventDefault(); };
-    view.onclose = () => { view.remove(); onClose(); };
+    host.append(bar,view);
 
     function details(r, box, info) {
       if (!info) {
@@ -86,13 +115,14 @@
       while (deck[index]) {
         try { info = await api.lookup(deck[index].key); }
         catch { info = null; }
-        if (!view.open) return;
-        if (info?.status !== 0 && info?.status !== 3) break;
+        if (!view.isConnected) return;
+        if (info?.status == null || info.status === mode) break;
+        recordChange(info.status);
         deck.splice(index,1);
         ratings.splice(index,1);
         info = null;
         if (step < 0 && nextIndex(-1) >= 0) index = nextIndex(-1);
-        else if (ratings[index] === 0) index = nextIndex(1);
+        else if (ratings[index] != null && ratings[index] !== mode) index = nextIndex(1);
       }
       busy = false;
       for (const b of choices) b.disabled = false;
@@ -104,9 +134,15 @@
       hint.hidden = actions.hidden = !r;
       done.hidden = !!r;
       if (!r) {
-        card.append(node('strong','check-finish',L('本组已完成','All words checked')));
-        for (const st of [2,1,0]) {
-          card.append(node('div','check-total',labels[st] + ' · ' + fmt(ratings.filter(x => x === st).length)));
+        if (!ratings.length) {
+          card.append(node('strong','check-finish',mode===1
+            ? L('没有学习中的词','No Learning words') : L('没有不认识的词','No Unknown words')),
+            node('div','check-meta',L('切换学习状态，或返回词表更改筛选。','Switch groups or go back to change your filters.')));
+        } else {
+          card.append(node('strong','check-finish',L('本组已完成','All words checked')));
+          for (const st of [2,1,0]) {
+            card.append(node('div','check-total',labels[st] + ' · ' + fmt(ratings.filter(x => x === st).length)));
+          }
         }
         done.focus();
         return;
@@ -133,9 +169,12 @@
       busy = true;
       resetDrag();
       error.textContent = '';
-      for (const b of [exit,previous,...choices]) b.disabled = true;
+      const controls = [exit,previous,...choices,...tabs.map(tab=>tab.b)];
+      for (const b of controls) b.disabled = true;
       try {
         await api.set(deck[index].key,st);
+        if (!view.isConnected) return;
+        recordChange(st);
         ratings[index] = st;
         index = nextIndex(1);
       } catch {
@@ -143,12 +182,13 @@
         return;
       } finally {
         busy = false;
-        for (const b of [exit,previous,...choices]) b.disabled = false;
+        for (const b of controls) b.disabled = false;
         previous.disabled = nextIndex(-1) < 0;
       }
       draw();
     }
-    view.onkeydown = e => {
+    host.onkeydown = e => {
+      if (e.key==='Escape' && !exit.disabled) { e.preventDefault(); backToWords(); return; }
       if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || !deck[index]) return;
       const st = {ArrowLeft:2,ArrowDown:1,ArrowRight:0}[e.key];
       if (st === undefined) return;
@@ -189,7 +229,6 @@
       resetDrag();
       if (side) rate(side === 'right' ? 0 : 2);
     };
-    view.showModal();
     draw();
   }
   root.ZkWordCheck = {open};

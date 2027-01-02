@@ -34,9 +34,9 @@ Tap 领域词表 on the bookshelf, just above 成语填字. You can also open it
 
 Switch between List and Grid at the top. One tap leaves the word unchanged. Double-tap to toggle between Known and Unknown. Triple-tap to mark it Learning. To look up a word without changing its status, tap the three dots in Grid or the definition in List.
 
-Choose **Word check** (划卡认词) to go through **Unknown** and **Learning** words that match your filters. The button is disabled when none match. Known and Inferred words stay in the list and grid. Below the pronunciation and meaning, cards show collocations, synonyms, antonyms, examples and the Chinese definition when available.
+Choose **Word check** (划卡认词) to open a dedicated page. Select **Unknown** or **Learning** at the top to practice one group at a time. Switching groups starts a new pass through the selected domain, topic and search filters. The list's status filter chooses the starting group. With both available and no status selected, Unknown opens first. Known and Inferred words stay out of both groups. Below the pronunciation and meaning, cards show collocations, synonyms, antonyms, examples and the Chinese definition when available.
 
-Swipe left for **Don’t know**, tap the center for **Learning**, or swipe right for **Know**. The three buttons also respond to the left, down and right arrow keys. Each choice saves immediately to ZIKU. **Previous** skips words marked Known. You can correct a Known rating in the word list. Filter by **Unmarked** to continue with words you haven't rated.
+Swipe left for **Don’t know**, tap the center for **Learning**, or swipe right for **Know**. The three buttons also respond to the left, down and right arrow keys. Each choice saves immediately to ZIKU. **Previous** skips words that have left this group. Use **Words** or Back to return to your filtered list. You can also open [Unknown](./#word-check/unknown) or [Learning](./#word-check/learning) across all domains directly.
 
 [Open the grid](./?words=grid) or [browse all frequency ranges](./?words=ranges). Expand a range for its words. Green checks mean Known, blue dashes mean Learning, gray cards mean Unknown and purple dots mean Inferred. The text follows the reader’s tone color setting. Switching between simplified and traditional display keeps the same progress.
 

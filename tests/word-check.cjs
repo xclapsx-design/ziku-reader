@@ -17,7 +17,8 @@ const server = http.createServer((req,res) => {
 
 async function reader(browser,url,width) {
   const mobile = width < 700;
-  const page = await browser.newPage({viewport:{width,height:mobile?710:860},hasTouch:mobile,isMobile:mobile});
+  const context = await browser.newContext({viewport:{width,height:mobile?710:860},hasTouch:mobile,isMobile:mobile});
+  const page = await context.newPage();
   page.setDefaultTimeout(12000);
   const errors = [];
   page.on('pageerror',e=>errors.push(e.message));
@@ -43,6 +44,15 @@ async function reader(browser,url,width) {
   const start = '.zw-start-check:visible';
   if (process.env.ZIKU_SHOTS) await page.screenshot({path:'../list-'+width+'.png'});
   await page.click(start);
+  await page.waitForSelector('.zw-check-section');
+  assert.equal(new URL(page.url()).hash,'#word-check/unknown');
+  assert.equal(await page.locator('dialog[open]').count(),0);
+  assert(await page.isVisible('main.zw-check-page'));
+  assert.equal(await page.getAttribute('[data-mode="2"]','aria-pressed'),'true');
+  await page.click('[data-mode="1"]');
+  await page.waitForSelector('.zw-check-finish');
+  assert.equal(await page.locator('.zw-check-word').count(),0);
+  await page.click('[data-mode="2"]');
   await page.waitForSelector('.zw-check-section');
   if (process.env.ZIKU_SHOTS) await page.screenshot({path:'../check-'+width+'.png'});
   const until = word => page.waitForFunction(w=>document.querySelector('.zw-check-word')?.textContent===w,word);
@@ -73,12 +83,13 @@ async function reader(browser,url,width) {
   await until(words[1]);
   await page.click('[data-rate="1"]');
   await until(words[2]);
+  assert.equal(await page.textContent('[data-mode="1"] .zw-check-amount'),'0');
   await swipe(120);
   // Knowing 常委会 makes 全国人大常委会 inferred, even during this session.
   await until(words[4]);
   await page.click('.zw-check-head button:last-child');
-  await until(words[1]);
-  await page.keyboard.press('ArrowDown');
+  await until(words[0]);
+  await page.keyboard.press('ArrowLeft');
   await until(words[4]);
   await page.keyboard.press('Escape');
   await page.waitForSelector('.zw-start-check:visible:enabled');
@@ -98,11 +109,42 @@ async function reader(browser,url,width) {
   await page.click(start);
   await until(words[0]);
   await page.keyboard.press('ArrowLeft');
-  await until(words[1]);
-  await page.keyboard.press('ArrowDown');
   await until(words[4]);
+  await page.click('[data-mode="1"]');
+  await until(words[1]);
+  assert.equal(await page.textContent('.zw-check-count'),'1 / 1');
+  assert.equal(new URL(page.url()).hash,'#word-check/learning');
+  const domain=await page.textContent('.zw-check-title');
+  await page.reload();
+  await until(words[1]);
+  assert.equal(await page.textContent('.zw-check-title'),domain);
+  await page.goBack();
+  await page.waitForSelector('.zw-list:visible');
+  assert.equal(await page.locator('.zw-check-page').count(),0);
+  await page.goForward();
+  await until(words[1]);
+  await page.click('.zw-check-bar .zw-plain');
+  await page.waitForSelector('.zw-list:visible');
+  await page.click('.zw-filter[data-st="1"]');
+  await page.click(start);
+  await until(words[1]);
+  assert.equal(await page.getAttribute('[data-mode="1"]','aria-pressed'),'true');
+  await page.click('[data-mode="2"]');
+  await until(words[0]);
+  await page.goBack();
+  await page.waitForSelector('.zw-filter[data-st="1"][aria-pressed=true]:visible');
+  if (width===390) {
+    const direct=await page.context().newPage();
+    await direct.goto(url+'#word-check/learning');
+    await direct.waitForSelector('.zw-check-word');
+    assert.equal(await direct.textContent('.zw-check-word'),words[1]);
+    assert.equal(await direct.locator('dialog[open]').count(),0);
+    await direct.click('.zw-check-bar .zw-plain');
+    await direct.waitForSelector('.zw-word');
+    await direct.close();
+  }
   assert.deepEqual(errors,[]);
-  await page.close();
+  await context.close();
   console.log('Offline reader passed',width,words);
 }
 
@@ -124,13 +166,14 @@ async function extension(browser) {
   for (const file of ['word-grid','word-check','word-list']) await page.addScriptTag({path:'addon/'+file+'.js'});
   await page.evaluate(()=>{
     let fail=true;
-    ZkWordList.mount(document.querySelector('#open'),{
+    const list=ZkWordList.mount(document.querySelector('#open'),{
       lang:'en',get:includeWords=>rpc('wordCatalog',{includeWords}),lookup:key=>rpc('lookup',{key}),
       async set(key,status) {
         if (fail) { fail=false; throw Error('Test failure'); }
         await rpc('setStatus',{key,status});
       }
     });
+    window.addEventListener('popstate',list.navigateCheck);
   });
   await page.click('#open');
   await page.waitForSelector('.zw-word');
@@ -147,9 +190,9 @@ async function extension(browser) {
     ['Collocations','Synonyms','Antonyms','Examples']);
   assert.match(await page.textContent('.zw-check-notes'),/开心.*难过/);
   if (process.env.ZIKU_SHOTS) {
-    await page.locator('.zw-check').screenshot({path:'../related.png'});
+    await page.screenshot({path:'../related.png'});
     await page.setViewportSize({width:390,height:780});
-    await page.locator('.zw-check').screenshot({path:'../related-phone.png'});
+    await page.screenshot({path:'../related-phone.png'});
     await page.setViewportSize({width:1280,height:720});
   }
   assert.equal(await page.textContent('.zw-check-count'),'1 / 1');

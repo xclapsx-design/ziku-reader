@@ -1,0 +1,143 @@
+// Run from the repo root with Playwright and Chrome. Only temporary profiles are used.
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const fs = require('node:fs');
+const http = require('node:http');
+const {chromium} = require('playwright');
+const {env} = require('../tools/wordlist/check.cjs');
+const root = path.resolve(__dirname,'..');
+const types = {'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.json':'application/json'};
+const server = http.createServer((req,res) => {
+  const url = new URL(req.url,'http://localhost');
+  const file = path.resolve(root,'.'+(url.pathname==='/'?'/index.html':url.pathname));
+  if (!file.startsWith(root+path.sep) || !fs.statSync(file,{throwIfNoEntry:false})?.isFile()) return res.writeHead(404).end();
+  res.setHeader('Content-Type',types[path.extname(file)] || 'application/octet-stream');
+  fs.createReadStream(file).pipe(res);
+});
+
+async function reader(browser,url,width) {
+  const mobile = width < 700;
+  const page = await browser.newPage({viewport:{width,height:mobile?710:860},hasTouch:mobile,isMobile:mobile});
+  page.setDefaultTimeout(12000);
+  const errors = [];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.goto(url);
+  await page.waitForSelector('#openDomains');
+  await page.evaluate(()=>navigator.serviceWorker.ready.then(()=>true));
+  await page.context().setOffline(true);
+  async function select() {
+    await page.click('#openDomains');
+    await page.waitForSelector('.zw-word');
+    if (mobile) await page.click('.zw-picker');
+    await page.locator('.zw-item').nth(1).click();
+    await page.locator('.zw-tag').nth(1).click();
+  }
+  await select();
+  if (mobile) await page.click('.zw-minor');
+  await page.selectOption('.zw-scope','unmarked');
+  const words = (await page.locator('.zw-han').allTextContents()).slice(0,4);
+  const start = '.zw-start-check:visible';
+  if (process.env.ZIKU_SHOTS) await page.screenshot({path:'../list-'+width+'.png'});
+  await page.click(start);
+  await page.waitForSelector('.zw-check-section');
+  if (process.env.ZIKU_SHOTS) await page.screenshot({path:'../check-'+width+'.png'});
+  const until = word => page.waitForFunction(w=>document.querySelector('.zw-check-word')?.textContent===w,word);
+  await until(words[0]);
+  assert.match(await page.textContent('.zw-check-title'),/›/);
+  assert(await page.locator('.zw-check').evaluate(el=>el.scrollWidth<=el.clientWidth));
+  const rect = await page.locator('.zw-check-card').boundingBox();
+  const x=rect.x+rect.width/2,y=rect.y+rect.height/2;
+  const cdp = await page.context().newCDPSession(page);
+  async function swipe(dx) {
+    if (mobile) {
+      const send = (type,at) => cdp.send('Input.dispatchTouchEvent',{type,touchPoints:at==null?[]:[{x:at,y}]});
+      await send('touchStart',x);
+      await send('touchMove',x+dx/2);
+      await send('touchMove',x+dx);
+      await send('touchEnd');
+    } else {
+      await page.mouse.move(x,y);
+      await page.mouse.down();
+      await page.mouse.move(x+dx,y,{steps:6});
+      await page.mouse.up();
+    }
+  }
+  await swipe(15);
+  assert.equal(await page.textContent('.zw-check-word'),words[0]);
+  await swipe(-120);
+  await until(words[1]);
+  await page.click('[data-rate="1"]');
+  await until(words[2]);
+  await swipe(120);
+  await until(words[3]);
+  await page.click('.zw-check-head button:last-child');
+  await until(words[2]);
+  await page.keyboard.press('ArrowRight');
+  await until(words[3]);
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(w=>document.querySelector('.zw-han')?.textContent===w,words[3]);
+  await page.selectOption('.zw-scope','all');
+  await page.waitForSelector('.zw-status[data-st="1"]');
+  await page.reload();
+  await select();
+  assert.deepEqual((await page.locator('.zw-status').evaluateAll(els=>els.slice(0,3).map(el=>el.value))),['2','1','0']);
+  assert.deepEqual(errors,[]);
+  await page.close();
+  console.log('Offline reader passed',width,words);
+}
+
+async function extension(browser) {
+  // Run the shared view against the Firefox background's actual lookup and save handlers.
+  const {rpc} = env(true);
+  const page = await browser.newPage();
+  page.setDefaultTimeout(8000);
+  const writes=[];
+  await page.exposeFunction('rpc',async(type,args)=>{
+    const result = await rpc(type,args);
+    if (type==='wordCatalog') result.status=Array.from(result.status);
+    if (type==='setStatus') writes.push(args);
+    return result;
+  });
+  await page.setContent('<button id="open"></button>');
+  for (const css of ['ui','word-list']) await page.addStyleTag({path:'addon/'+css+'.css'});
+  for (const file of ['word-grid','word-check','word-list']) await page.addScriptTag({path:'addon/'+file+'.js'});
+  await page.evaluate(()=>{
+    let fail=true;
+    ZkWordList.mount(document.querySelector('#open'),{
+      lang:'en',get:includeWords=>rpc('wordCatalog',{includeWords}),lookup:key=>rpc('lookup',{key}),
+      async set(key,status) {
+        if (fail) { fail=false; throw Error('Test failure'); }
+        await rpc('setStatus',{key,status});
+      }
+    });
+  });
+  await page.click('#open');
+  await page.waitForSelector('.zw-word');
+  await page.click('.zw-as-grid');
+  await page.fill('.zw-search','排位赛');
+  await page.waitForSelector('.zw-tile[data-key="排位赛"]');
+  await page.click('.zw-start-check:visible');
+  await page.waitForSelector('.zw-check-section');
+  assert.match(await page.textContent('.zw-check-notes'),/Examples.*Collocations/);
+  assert.equal(await page.textContent('.zw-check-count'),'1 / 1');
+  await page.keyboard.press('ArrowLeft');
+  await page.waitForSelector('.zw-check-error:not(:empty)');
+  assert.equal(writes.length,0);
+  await page.keyboard.press('ArrowDown');
+  await page.waitForSelector('.zw-check-finish');
+  assert.deepEqual(writes,[{key:'排位赛',status:1}]);
+  await page.click('.zw-check-done');
+  await page.waitForSelector('.zw-tile[data-st="1"]');
+  await page.close();
+  console.log('Firefox background, grid, failed save, retry and completion passed');
+}
+
+server.listen(0,'127.0.0.1',async()=>{
+  let browser;
+  try {
+    browser=await chromium.launch({channel:'chrome'});
+    for (const width of [390,320,1100]) await reader(browser,'http://127.0.0.1:'+server.address().port+'/',width);
+    await extension(browser);
+  } catch(e) { console.error(e); process.exitCode=1; }
+  finally { await browser?.close(); server.close(); }
+});

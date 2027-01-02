@@ -1,5 +1,5 @@
 // Offline support: keep the app and dictionary on the phone.
-const VERSION = 'ziku-reader-1.27.0-bookshelf-domains-1';
+const VERSION = 'ziku-reader-1.28.0-word-check';
 const FILES = [
   'addon/usage.json', 'addon/collocations.tsv', 'addon/lib/lexicon.js',
   'addon/credits/SOURCES.txt', 'addon/credits/conciseddict_10312.pdf', 'addon/credits/reviseddict_10312.pdf',
@@ -14,7 +14,7 @@ const FILES = [
   'reader-progress.js', 'addon/lib/relations.js', 'addon/lib/modern.js',
   './', 'index.html', 'release.js', 'addon/lib/patterns.js', 'addon/lib/engine.js', 'app.css', 'app.js', 'books.js', 'worker.js', 'manifest.webmanifest',
   'addon/idioms.html', 'addon/idioms.css', 'addon/idioms.js', 'addon/idiom-bank.js',
-  'addon/word-list.css', 'addon/word-grid.js', 'addon/word-list.js', 'addon/lib/word-catalog.js',
+  'addon/word-list.css', 'addon/word-grid.js', 'addon/word-check.js', 'addon/word-list.js', 'addon/lib/word-catalog.js',
   'addon/lib/dict.js', 'addon/word-catalog.json', 'addon/word-supplement.json',
   'fflate.min.js', 'sync.js', 'segmenter.js', 'zhuyin.js',
   'seg.tsv', 'cedict.tsv', 'hsk.json', 'hsk9.json', 'expl.json',

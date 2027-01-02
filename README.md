@@ -34,6 +34,8 @@ Tap 领域词表 on the bookshelf, just above 成语填字. You can also open it
 
 Switch between List and Grid at the top. One tap leaves the word unchanged. Double-tap to toggle between Known and Unknown. Triple-tap to mark it Learning. To look up a word without changing its status, tap the three dots in Grid or the definition in List.
 
+Choose **Word check** (划卡认词) to go through all matching words in order. Cards show the pronunciation and meaning, plus examples and collocations when available. Swipe left for **Don’t know**, tap the center for **Learning**, or swipe right for **Know**. The three buttons also respond to the left, down and right arrow keys. Each choice saves immediately to ZIKU. Use **Previous** to change a rating. Return to the list at any time and filter by **Unmarked** to continue with words you haven't rated.
+
 [Open the grid](./?words=grid) or [browse all frequency ranges](./?words=ranges). Expand a range for its words. Green checks mean Known, blue dashes mean Learning, gray cards mean Unknown and purple dots mean Inferred. The text follows the reader’s tone color setting. Switching between simplified and traditional display keeps the same progress.
 
 CSV includes all matches across pages. Ranks blend spoken and written word frequencies. The HSK 7–9 list is combined. Additional curated terms have no rank. See [method and checks](tools/wordlist/README.md) and [data credits](addon/WORDS-LICENSE.txt).

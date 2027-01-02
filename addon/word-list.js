@@ -89,7 +89,9 @@
     const picker = button('picker','',() => setNav(true));
     const heading = node('div','heading'), title = node('strong','domain');
     const reset = button('plain','',resetAll);
-    heading.append(title,reset);
+    const check = button('start-check','',startCheck);
+    const mobileCheck = button('start-check','',startCheck);
+    heading.append(title,check,reset);
     const topics = node('div','topics');
     const legend = node('div','legend'), bar = node('div','progress');
     const fields = node('div','fields');
@@ -102,7 +104,7 @@
     const explainInferred=()=>L('这个词的各部分你都认识，所以字库推测你可能认识整个词。这些词单独统计，不计入“认识”。',
       'When all parts of a word are Known, ZIKU guesses you may know the whole word. Inferred words are counted separately.');
     fields.append(search,scope,size,exportBtn);
-    pickerBar.append(picker,clearMobile);
+    pickerBar.append(picker,mobileCheck,clearMobile);
     tools.append(pickerBar,heading,topics,bar,legend,fields,notice,inferredHelp);
     const list = node('div','list'); list.setAttribute('role','list'); list.tabIndex=0;
     const footer = node('div','footer'), summary = node('span','summary');
@@ -203,6 +205,7 @@
       search.setAttribute('aria-label',L('搜索词语','Search words'));
       reset.textContent=L('重置筛选','Reset filters');
       clearMobile.textContent=L('重置','Reset');
+      check.textContent=mobileCheck.textContent=L('划卡认词','Word check');
       exportBtn.title=L('导出全部筛选结果','Export all matching words');
       exportBtn.setAttribute('aria-label',exportBtn.title);
       prev.setAttribute('aria-label',L('上一页','Previous page'));
@@ -316,6 +319,7 @@
       inferredHelp.hidden=filter!==3 && f!=='implicit';
       inferredHelp.textContent=inferredHelp.hidden?'':explainInferred();
       exportBtn.disabled=!found.length;
+      check.disabled=mobileCheck.disabled=!found.length || saving;
       if (compact) {
         const byRank=current===-1 && !text && (f==='all' || /^\d+$/.test(f));
         grid.render(found,data,labels,byRank,JSON.stringify([current,sub,filter,f,size.value,text]),keepScroll);
@@ -394,6 +398,19 @@
     const refilter=()=>{page=0;expanded='';render();};
     scope.onchange=size.onchange=refilter;
     search.oninput=()=>{clearTimeout(timer);timer=setTimeout(refilter,100);};
+    let checking=false;
+    function startCheck() {
+      if (checking || saving) return;
+      clearTimeout(timer);
+      render(true);
+      if (!found.length) return;
+      const name=sub<0 ? title.textContent : title.textContent+' › '+label(data.topics[sub]);
+      checking=true;
+      ++request;
+      root.ZkWordCheck.open({dialog,rows:found,title:name,api,node,button,L,fmt,labels,
+        traditional:compact && readPref('script')==='traditional',
+        onClose() { checking=false; refresh(); }});
+    }
     function exportRows() {
       clearTimeout(timer); render(true);
       const esc = v => {
@@ -469,7 +486,7 @@
       };
     }
     async function refresh() {
-      if (!dialog.open || saving) return;
+      if (!dialog.open || saving || checking) return;
       if (gesture) { refreshDeferred=true; return; }
       refreshDeferred=false;
       const ticket=++request, initial=body.hidden;

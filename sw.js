@@ -1,5 +1,5 @@
 // Offline support: keep the app and dictionary on the phone.
-const VERSION = 'ziku-reader-1.27.0-lexicon-1';
+const VERSION = 'ziku-reader-1.27.0-bookshelf-domains-1';
 const FILES = [
   'addon/usage.json', 'addon/collocations.tsv', 'addon/lib/lexicon.js',
   'addon/credits/SOURCES.txt', 'addon/credits/conciseddict_10312.pdf', 'addon/credits/reviseddict_10312.pdf',

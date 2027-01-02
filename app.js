@@ -683,6 +683,7 @@
     },
     onClose() { if (!$('words').hidden) openWordTable(); }
   });
+  $('openDomains').onclick = browserList.open;
   $('wlDomains').onclick = browserList.open;
   $('openWords').onclick = () => showView('words');
   $('closeWords').onclick = () => history.back();

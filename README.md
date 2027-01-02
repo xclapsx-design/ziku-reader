@@ -30,7 +30,7 @@ In Firefox, hover over an unknown or learning word as usual. For a known word, h
 
 ## Words by domain
 
-Open 设置 → 领域词表 or tap 词 → 按领域浏览词表. Choose a domain, then a subdomain. Look up simplified or traditional Chinese, pinyin (with or without tones), or an English gloss. The list includes 27,913 headwords across 47 domains and 172 subdomains, plus your personal words. Each word has one status across its topics. The reader may infer that a word is familiar from its parts. Those words have a separate count. Choosing a status saves it through the regular ZIKU word tracker.
+Tap 领域词表 on the bookshelf, just above 成语填字. You can also open it from 设置 → 领域词表 or 词 → 按领域浏览词表. Choose a domain, then a subdomain. Look up simplified or traditional Chinese, pinyin (with or without tones), or an English gloss. The list includes 27,913 headwords across 47 domains and 172 subdomains, plus your personal words. Each word has one status across its topics. The reader may infer that a word is familiar from its parts. Those words have a separate count. Choosing a status saves it through the regular ZIKU word tracker.
 
 Switch between List and Grid at the top. One tap leaves the word unchanged. Double-tap to toggle between Known and Unknown. Triple-tap to mark it Learning. To look up a word without changing its status, tap the three dots in Grid or the definition in List.
 

@@ -149,11 +149,16 @@ button.icon { background: transparent; color: var(--fg); font-size: 24px; paddin
 .stBook .prog, .book .prog { height: 6px; background: var(--line); border-radius: 3px; margin-top: 6px; overflow: hidden; }
 .stBook .prog > div { height: 100%; background: var(--acc, #4a90e2); border-radius: 3px; }
 
-.idiomLaunch { display:flex; align-items:center; gap:10px; margin-bottom:14px; padding:10px 14px; background:var(--card); color:var(--fg); border:1px solid var(--line); border-radius:12px; text-decoration:none; }
-.idiomLaunch span { display:grid; place-items:center; width:32px; height:32px; border-radius:7px; background:#145749; color:#fff5dc; font:700 22px serif; }
-.idiomLaunch small { margin-left:auto; color:var(--mut); font-size:12px; }
-.idiomLaunch strong { font-size:21px; color:var(--mut); }
-.idiomLaunch:hover { border-color:var(--acc); }
+.libLaunch { display:flex; align-items:center; gap:10px; width:100%; margin-bottom:14px; padding:10px 14px; background:var(--card); color:var(--fg); border:1px solid var(--line); border-radius:12px; text-decoration:none; cursor:pointer; }
+.libLaunch span { display:grid; place-items:center; flex:none; width:32px; height:32px; border-radius:7px; background:#145749; color:#fff5dc; font:700 22px serif; }
+#openDomains span { background:var(--acc); color:var(--bar); }
+.libLaunch b { white-space:nowrap; }
+.libLaunch small { margin-left:auto; color:var(--mut); font-size:12px; text-align:right; }
+.libLaunch strong { font-size:21px; color:var(--mut); }
+.libLaunch:hover { border-color:var(--acc); }
+@media (max-width: 350px) {
+  .libLaunch { gap:6px; padding-inline:8px; }
+}
 .revBtn { display: block; width: 100%; margin-bottom: 12px; }
 .book .cov { font-size: 12px; font-weight: 600; padding: 2px 7px; border-radius: 8px; white-space: nowrap; }
 .cov.g, .pct.g { color: #1e9e55; } .cov.y, .pct.y { color: #c08a00; } .cov.r, .pct.r { color: #d24b4b; }
